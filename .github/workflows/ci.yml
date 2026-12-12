@@ -33,3 +33,7 @@ jobs:
 
       - name: Unit tests
         run: composer test
+
+      # what runs on a managed site must load on the oldest PHP of the connectors
+      - name: Lint the satellites on PHP 7.4
+        run: docker run --rm -v "$PWD/satellites:/s:ro" php:7.4-cli sh -c 'for f in $(find /s -name "*.php"); do php -l "$f" >/dev/null || exit 1; done'

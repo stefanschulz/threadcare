@@ -10,7 +10,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 
 | Phase | Content | State |
 |---|---|---|
-| 0 | Spikes ([docs/PHASE0.md](docs/PHASE0.md)) | spikes 1, 2, 3 and 5 done; 4 open |
+| 0 | Spikes ([docs/PHASE0.md](docs/PHASE0.md)) | spikes 1, 2, 3 and 5 done; 4 postponed until before stage 2 |
 | stage 1 to 4 | see [docs/CONCEPT.md](docs/CONCEPT.md) section 10 | not started |
 
 Stage 2 needs ThreadSafe's phase 19 (`../threadsafe/docs/PHASE19.md`), which is a concept and not built.
@@ -52,4 +52,4 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 
 ## Next steps
 
-Spike 4 (download keys), see [docs/PHASE0.md](docs/PHASE0.md).
+Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work package 1 (protocol, [docs/CONNECTOR.md](docs/CONNECTOR.md)) is built; next is package 2 (Joomla connector). Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) before stage 2.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 1, work package 1: the connector protocol (signature, pairing, inventory).
 - Project set up: concept, repository layout, Docker development stack.
 - Phase 0, spike 1: Panopticon is not continued by anybody.
 - Phase 0, spike 2: Joomla 5 and 6 can be read and updated from a plugin.

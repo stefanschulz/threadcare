@@ -1,0 +1,73 @@
+# The connector protocol, version 1
+
+How ThreadCare talks to the update connector on a site. The code of both sides is in [satellites/shared/](../satellites/shared/) and runs on PHP 7.4 and newer. No connector is built yet.
+
+## 1. Pairing
+
+The connector is off until the administrator of the site switches pairing on. It then makes a secret of 32 random bytes (64 hex digits) and shows a **pairing string**, which is pasted into ThreadCare:
+
+```
+tc1:<base64url of {"v":1,"url":"<address of the connector>","secret":"<secret>","fp":"<fingerprint>"}>
+```
+
+The fingerprint (16 hex digits of a hash of the secret, in groups of four) is shown on both sides to be compared. The string holds the secret: it is not logged, and the connector shows it only to an administrator. A new pairing replaces the secret; the old one stops working at once.
+
+## 2. A request
+
+`POST` to the address of the connector, with a JSON body `{"call":"inventory"}` and three headers:
+
+| Header | Content |
+|---|---|
+| `X-ThreadCare-Time` | Unix time in seconds |
+| `X-ThreadCare-Nonce` | 16 to 64 characters of `A-Z a-z 0-9 _ -`, never used twice |
+| `X-ThreadCare-Signature` | base64url (no padding) of HMAC-SHA256, keyed with the 64 characters of the secret, over the text below |
+
+The signed text is these six lines, joined by a line feed:
+
+```
+TC1
+POST
+<path and query as requested, for example /index.php?threadcare=1>
+<time>
+<nonce>
+<SHA-256 of the body, hex>
+```
+
+The connector refuses a request whose signature is wrong, whose time differs from its own by more than 120 seconds, or whose nonce it has seen. It answers every refused request, and every request while it is not paired, with its system's plain **404**. A nonce store that cannot be written refuses everything.
+
+## 3. The call `inventory`
+
+It changes nothing on the site except the caches of the system's update check. The answer is `200` with `application/json`:
+
+| Field | Type | Content |
+|---|---|---|
+| `protocol` | int | `1` |
+| `connector` | string | version of the connector |
+| `system` | string | `joomla` or `wordpress` |
+| `version`, `php` | string | versions of the system and of PHP |
+| `memoryLimit` | int | bytes, `-1` for no limit |
+| `maxExecutionTime` | int | seconds, `0` for no limit |
+| `components` | list, at most 5000 | see below |
+| `checkedAt` | int or null | when the site last asked its update sources successfully |
+| `problems` | list of strings | update sources that failed |
+
+A component:
+
+| Field | Content |
+|---|---|
+| `kind` | `core`, `extension` (Joomla), `plugin` (WordPress), `theme`, `translation` |
+| `id` | unique within the kind on this site, and what a later `update` will name |
+| `name` | for people |
+| `installed` | installed version |
+| `offered` | the version the system offers, or null |
+| `enabled` | whether it is active |
+
+An offer that is not newer than the installed version counts as none. Translations are the exception: they are renewed under the same version.
+
+## 4. What is not protected
+
+The answer is not signed: it relies on HTTPS. ThreadCare checks its content and treats every text in it as untrusted. Over plain HTTP the list of a site's versions can be read and forged on the way; HTTP is meant for local test sites only.
+
+## 5. Changes of the protocol
+
+A change that an older side would misread raises the number. ThreadCare shows a site with another number as refused.

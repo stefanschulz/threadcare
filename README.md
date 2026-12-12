@@ -26,4 +26,4 @@ All code, comments and documentation are written in English.
 
 ## License
 
-Not decided yet (recommended: GPL-3.0-or-later, see [docs/CONCEPT.md](docs/CONCEPT.md) section 12). Until then no license is granted.
+GPL-3.0-or-later, see [LICENSE](LICENSE).

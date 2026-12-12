@@ -4,5 +4,6 @@ What is installed on a managed site: the update connectors ([docs/CONCEPT.md](..
 
 | Directory | Content | State |
 |---|---|---|
+| `shared/` | protocol code of both connectors and of ThreadCare, PHP 7.4 ([docs/CONNECTOR.md](../docs/CONNECTOR.md)) | built |
 | `joomla/` | the Joomla extension | not started (spike 2 done) |
 | `wordpress/` | the WordPress plugin | not started (spike 3 done) |

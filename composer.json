@@ -2,7 +2,7 @@
     "name": "stefanschulz/threadcare",
     "description": "Update management for remote Joomla and WordPress sites, the update companion of ThreadSafe.",
     "type": "project",
-    "license": "proprietary",
+    "license": "GPL-3.0-or-later",
     "require": {
         "php": "^8.4",
         "ext-json": "*",
@@ -15,7 +15,8 @@
     },
     "autoload": {
         "psr-4": {
-            "ThreadCare\\": "src/"
+            "ThreadCare\\": "src/",
+            "ThreadCare\\Protocol\\": "satellites/shared/"
         }
     },
     "autoload-dev": {
@@ -28,7 +29,7 @@
         "optimize-autoloader": true
     },
     "scripts": {
-        "lint": "parallel-lint --colors src tests public",
+        "lint": "parallel-lint --colors src satellites tests public",
         "stan": "phpstan analyse --memory-limit=512M",
         "test": "phpunit --testsuite unit",
         "check": [

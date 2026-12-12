@@ -18,6 +18,7 @@
     <source>
         <include>
             <directory>src</directory>
+            <directory>satellites/shared</directory>
         </include>
     </source>
 </phpunit>

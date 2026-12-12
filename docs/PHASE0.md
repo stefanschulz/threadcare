@@ -1,13 +1,13 @@
 # Phase 0 - Spikes before stage 1
 
-Status: **in progress.** Spikes 1, 2, 3 and 5 are done, spike 4 is open.
+Status: **done, except spike 4, which is postponed** (owner, 2026-12-12): it has to be run before stage 2.
 
 | # | Question | State |
 |---|---|---|
 | 1 | Does somebody continue Panopticon (AGPL) as a community project? If so, compare before building. | **done: no** (2026-12-12) |
 | 2 | Joomla 5 and 6: read the inventory and update an extension and the core from a plugin of one's own, within the limits of a web request. | **done: yes**, with limits (2026-12-12) |
 | 3 | WordPress: the same for core, plugins, themes and translations. | **done: yes**, with limits (2026-12-12) |
-| 4 | Paid extensions with download keys: does the system's updater work with the keys stored on the site? | open |
+| 4 | Paid extensions with download keys: does the system's updater work with the keys stored on the site? | **postponed** |
 | 5 | An update that dies halfway (time limit, memory): what state is left, and how is it recognised? | **done** (2026-12-12) |
 
 The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../tests/stack/README.md). Throw-away code of the spikes goes to `tools/spikes/`.
@@ -38,7 +38,7 @@ The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../t
 ### What it means for ThreadCare
 
 - The connectors of Panopticon are a **reference** for spikes 2 and 3: they show how inventory and updates are done in Joomla and WordPress. They are not a base: nobody will follow new versions of the systems with them.
-- They are AGPL. GPL-3.0 code and AGPL-3.0 code may be combined, but the AGPL parts stay AGPL, with its duty to offer the source to users over a network. So **read, do not copy**, unless the owner decides otherwise together with the license ([CONCEPT.md](CONCEPT.md) 12.2).
+- They are AGPL. GPL-3.0 code and AGPL-3.0 code may be combined, but the AGPL parts stay AGPL, with its duty to offer the source to users over a network. So **read, do not copy**, unless the owner decides otherwise otherwise ([CONCEPT.md](CONCEPT.md) 12).
 
 ## Spike 2: Joomla 5 and 6 from a plugin
 
@@ -155,3 +155,9 @@ The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../t
 - A full disk, a lost database connection, a death during database changes (the finishing step of Joomla, `wp_upgrade()`).
 - A Joomla major upgrade, where a half-copied tree is more likely to break the site; a dead Joomla extension update.
 - Whether WordPress recovers by itself after `.maintenance` expires (10 minutes) or puts the plugin back from `upgrade-temp-backup/`.
+
+## Spike 4: paid extensions with download keys
+
+**Postponed** (2026-12-12). Stage 1 only reads the inventory; updates start in stage 2, so it has to be run before that.
+
+The candidate is AcyMailing, the one paid licence at hand. According to the vendor ([licence](https://docs.acymailing.com/setup/configuration/license), [pricing](https://www.acymailing.com/pricing/)), a licence is attached to one website at a time and can be moved; automatic updates and the web cron work only there. Moving it to a test site therefore takes both away from the live site for that time. Whether a `localhost` site can be attached is not stated.

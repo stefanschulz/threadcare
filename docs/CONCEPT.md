@@ -149,15 +149,15 @@ The web application is the smaller part. Lasting work are the connectors: new ve
 - Its own repository (this one).
 - Project and documentation language is English (2026-12-12).
 - The layout of the repository follows ThreadSafe (2026-12-12).
+- License: GPL-3.0-or-later (2026-12-12).
+- Storage: files, as ThreadSafe; reconsider if the history needs queries (2026-12-12).
+- PHP of the connectors: Joomla 5 and 6 on PHP 8.1, WordPress 6.0 on PHP 7.4 (2026-12-12).
+- Mail: SMTP, with the mail function of PHP as the simple choice (2026-12-12).
 
 ### 12.2 Open, with a recommendation
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | License | GPL-3.0-or-later, so that code of ThreadSafe can be used |
-| 2 | Reuse of code (signature, pairing, scheduler, login) | Copy at the start, make a library when both have settled |
-| 3 | Storage | Files, as ThreadSafe; reconsider if the history needs queries |
-| 4 | PHP of the web application | 8.4, as ThreadSafe |
-| 5 | PHP of the connectors | Older versions too (to be fixed after the spikes): the sites that need updates most are often old |
-| 6 | Mail | SMTP, with the mail function of PHP as the simple choice |
-| 7 | Sites on the same server as ThreadCare | Treated like any other, through the connector |
+| 1 | Reuse of code (signature, pairing, scheduler, login) | Copy at the start, make a library when both have settled |
+| 2 | PHP of the web application | 8.4, as ThreadSafe |
+| 3 | Sites on the same server as ThreadCare | Treated like any other, through the connector |
