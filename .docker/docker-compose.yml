@@ -1,0 +1,132 @@
+# Development stack of ThreadCare. Ports are in the 87xx range.
+#
+#   docker compose up -d --build                the web interface and Mailpit
+#   tests/stack/seed-joomla.sh                  the Joomla test sites (profile "joomla")
+#   tests/stack/seed-wordpress.sh               the WordPress test sites (profile "wordpress")
+#
+# Web interface: http://localhost:8700    Mailpit: http://localhost:8701
+# All passwords here are throw-away values of local test sites.
+name: threadcare-dev
+
+x-site: &site
+  restart: "no"
+  depends_on:
+    db:
+      condition: service_healthy
+
+x-joomla-environment: &joomla-environment
+  JOOMLA_DB_HOST: db
+  JOOMLA_DB_USER: root
+  JOOMLA_DB_PASSWORD: ${DB_ROOT_PASSWORD:-threadcare}
+  JOOMLA_ADMIN_USER: Seeded Administrator
+  JOOMLA_ADMIN_USERNAME: seedadmin
+  JOOMLA_ADMIN_PASSWORD: ${SITE_ADMIN_PASSWORD:-Seed-admin-0123456789}
+  JOOMLA_ADMIN_EMAIL: admin@example.com
+
+services:
+  web:
+    image: php:8.4-apache
+    command: ["bash", "-c", "a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8700}:80"
+    volumes:
+      - ..:/srv/threadcare:ro
+      - ./web-site.conf:/etc/apache2/sites-available/000-default.conf:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.30.7
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8701}:8025"
+
+  db:
+    profiles: ["joomla", "wordpress"]
+    image: ${DB_IMAGE:-mariadb:10.11}
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-threadcare}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - db_data:/var/lib/mysql
+
+  # The test sites. Each one also listens on its published port inside the container (site.conf), so that the address it was
+  # installed with works for its own loopback requests, which updaters make.
+  joomla5:
+    <<: *site
+    profiles: ["joomla"]
+    image: joomla:${JOOMLA5_TAG:-5.4-php8.3-apache}
+    ports:
+      - "127.0.0.1:8710:80"
+    environment:
+      <<: *joomla-environment
+      JOOMLA_DB_NAME: joomla5
+      JOOMLA_SITE_NAME: Seeded Joomla 5
+      LOOPBACK_PORT: 8710
+    volumes:
+      - joomla5_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
+  joomla6:
+    <<: *site
+    profiles: ["joomla"]
+    image: joomla:${JOOMLA6_TAG:-6-php8.4-apache}
+    ports:
+      - "127.0.0.1:8711:80"
+    environment:
+      <<: *joomla-environment
+      JOOMLA_DB_NAME: joomla6
+      JOOMLA_SITE_NAME: Seeded Joomla 6
+      LOOPBACK_PORT: 8711
+    volumes:
+      - joomla6_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
+  # No WORDPRESS_* variables: tests/stack/seed-wordpress.sh writes wp-config.php and installs with WP-CLI.
+  wordpress7:
+    <<: *site
+    profiles: ["wordpress"]
+    image: wordpress:${WORDPRESS7_TAG:-7.1-php8.4-apache}
+    ports:
+      - "127.0.0.1:8720:80"
+    environment:
+      LOOPBACK_PORT: 8720
+    volumes:
+      - wordpress7_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
+  # the older major, so that there is a core update to offer
+  wordpress6:
+    <<: *site
+    profiles: ["wordpress"]
+    image: wordpress:${WORDPRESS6_TAG:-6-php8.4-apache}
+    ports:
+      - "127.0.0.1:8721:80"
+    environment:
+      LOOPBACK_PORT: 8721
+    volumes:
+      - wordpress6_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
+  # PHP tooling; not started by "up":
+  #   docker compose --profile tools run --rm tools composer install
+  #   docker compose --profile tools run --rm tools composer check
+  tools:
+    profiles: ["tools"]
+    build: ./php
+    working_dir: /app
+    volumes:
+      - ..:/app
+      - composer_cache:/composer
+      # the WordPress sites, for WP-CLI
+      - wordpress7_data:/wordpress7
+      - wordpress6_data:/wordpress6
+
+volumes:
+  db_data:
+  joomla5_data:
+  joomla6_data:
+  wordpress7_data:
+  wordpress6_data:
+  composer_cache:

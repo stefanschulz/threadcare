@@ -1,0 +1,55 @@
+# Working on ThreadCare
+
+For anyone - person or coding agent - who continues work on this project without having followed its history. Read this first, then [docs/CONCEPT.md](docs/CONCEPT.md) (what and why) and the plan of the current phase ([docs/PHASE0.md](docs/PHASE0.md)).
+
+## What this is
+
+A PHP web application for the update management of remote Joomla and WordPress sites: one overview, and updates by rule with a backup before them. The update companion of ThreadSafe (a separate repository, usually next to this one as `../threadsafe`). PHP 8.4+.
+
+## Where the project stands
+
+| Phase | Content | State |
+|---|---|---|
+| 0 | Spikes ([docs/PHASE0.md](docs/PHASE0.md)) | spike 1 done; 2 to 5 open |
+| stage 1 to 4 | see [docs/CONCEPT.md](docs/CONCEPT.md) section 10 | not started |
+
+Stage 2 needs ThreadSafe's phase 19 (`../threadsafe/docs/PHASE19.md`), which is a concept and not built.
+
+## Rules
+
+- **Language:** everything in the repository - documentation, comments, identifiers, CLI output, commit messages - is English.
+- **No real data in the repository.** Site addresses, inventories and backups of real sites never enter the repository, logs or documentation. `data/`, `*.zip` and `*.sql` (except `tests/fixtures`) are ignored; keep it that way.
+- **Secrets:** passwords are never command line options, never in logs or reports.
+- **Commit only when asked, never push.** The owner pushes. Commit messages: `Phase N, work package M: <what>`, a body that says why, the tests that prove it.
+- **Do not widen scope.** The plan's work packages are the unit of work. When the plan turns out wrong, fix the plan text in the same commit as the code.
+- **Documentation is part of the work.**
+- **ThreadSafe stays as it is.** Changes there belong to its own repository and its own plan.
+
+## Running the checks
+
+The host PHP is not the reference. Use the `tools` container:
+
+```bash
+cd .docker
+docker compose --profile tools run --rm tools composer install     # once
+docker compose --profile tools run --rm tools composer check        # lint + PHPStan level 8 + unit tests
+```
+
+The test sites (Joomla, WordPress) are described in [tests/stack/README.md](tests/stack/README.md).
+
+## Map of the code
+
+| Path | Content |
+|---|---|
+| `public/` | the only directory that is served; `index.php` is the front controller |
+| `src/` | the application, PSR-4 `ThreadCare\` |
+| `satellites/` | what is installed on a managed site: the update connectors |
+| `tests/Unit`, `tests/Integration` | PHPUnit; integration tests need the stack |
+| `tests/stack/` | scripts that set up the Docker test sites |
+| `tools/spikes/` | throw-away code of the spikes |
+| `.docker/` | the development stack |
+| `data/` | working data of a running instance (ignored) |
+
+## Next steps
+
+Spike 2 (Joomla) and spike 3 (WordPress), see [docs/PHASE0.md](docs/PHASE0.md).

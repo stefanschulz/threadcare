@@ -1,0 +1,7 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - tests
+    # public/index.php is left out: its check for an old PHP is "always false" for an analysis on 8.4 (lint covers it).
+    tmpDir: .cache/phpstan

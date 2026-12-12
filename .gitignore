@@ -1,0 +1,31 @@
+# IDE
+.idea/
+.vscode/
+
+# Dependencies / build
+/vendor/
+/build/
+/dist/
+
+# Local environment
+.docker/.env
+*.local
+
+# Data of real sites must NEVER enter the repository
+/private/
+/resources/
+*.zip
+*.sql
+*.sql.gz
+
+# Tool caches
+/.cache/
+
+# Test fixtures (SQL seed) are the exception to the *.sql rule above
+!/tests/fixtures/*.sql
+
+# ThreadCare's own working data: sites (hold secrets), runs, history, locks
+/data/
+
+.claude/handoff/
+.claude/worktrees/

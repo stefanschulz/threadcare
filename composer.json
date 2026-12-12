@@ -1,0 +1,46 @@
+{
+    "name": "stefanschulz/threadcare",
+    "description": "Update management for remote Joomla and WordPress sites, the update companion of ThreadSafe.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.4",
+        "ext-json": "*",
+        "ext-mbstring": "*"
+    },
+    "require-dev": {
+        "php-parallel-lint/php-parallel-lint": "^1.4",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "ThreadCare\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ThreadCare\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "scripts": {
+        "lint": "parallel-lint --colors src tests public",
+        "stan": "phpstan analyse --memory-limit=512M",
+        "test": "phpunit --testsuite unit",
+        "check": [
+            "@lint",
+            "@stan",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "lint": "Syntax check of all PHP files",
+        "stan": "Static analysis (PHPStan)",
+        "test": "Unit tests",
+        "check": "Lint, static analysis, unit tests"
+    }
+}
