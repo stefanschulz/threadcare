@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="system" method="upgrade">
+    <name>plg_system_threadcare</name>
+    <version>0.1.0</version>
+    <author>Stefan Schulz</author>
+    <license>GPL-3.0-or-later</license>
+    <description>PLG_SYSTEM_THREADCARE_DESCRIPTION</description>
+    <namespace path="src">ThreadCare\Joomla</namespace>
+    <files>
+        <folder plugin="threadcare">services</folder>
+        <folder>src</folder>
+        <folder>shared</folder>
+        <folder>language</folder>
+    </files>
+    <languages folder="language">
+        <language tag="en-GB">en-GB/plg_system_threadcare.ini</language>
+        <language tag="en-GB">en-GB/plg_system_threadcare.sys.ini</language>
+    </languages>
+    <config>
+        <fields name="params" addfieldprefix="ThreadCare\Joomla\Field">
+            <fieldset name="basic">
+                <field name="pairing" type="radio" layout="joomla.form.field.radio.switcher" default="0" filter="int"
+                    label="PLG_SYSTEM_THREADCARE_PAIRING" description="PLG_SYSTEM_THREADCARE_PAIRING_DESC">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+                <field name="pairingstring" type="pairingstring" label="PLG_SYSTEM_THREADCARE_STRING" />
+            </fieldset>
+        </fields>
+    </config>
+</extension>

@@ -8,8 +8,11 @@ Compose file: `.docker/docker-compose.yml`, project `threadcare-dev`. All ports 
 | `mailpit` | http://localhost:8701 (SMTP inside the stack: `mailpit:1025`) | `docker compose up -d` |
 | `joomla5` (5.4, PHP 8.3) | http://localhost:8710 | `tests/stack/seed-joomla.sh` |
 | `joomla6` (6, PHP 8.4) | http://localhost:8711 | `tests/stack/seed-joomla.sh` |
+| `joomlafloor` (5.2, PHP 8.1) | http://localhost:8712 | `tests/stack/seed-joomla.sh` |
 | `wordpress7` (7.1, PHP 8.4) | http://localhost:8720 | `tests/stack/seed-wordpress.sh` |
 | `wordpress6` (6, PHP 8.4) | http://localhost:8721 | `tests/stack/seed-wordpress.sh` |
+
+`tests/stack/pair-joomla.sh` installs the connector in the Joomla sites; then `docker compose --profile tools run --rm tools composer test:integration` runs the tests against them.
 
 The administrator of every test site is `seedadmin`; the password is the default of `SITE_ADMIN_PASSWORD` in the compose file.
 

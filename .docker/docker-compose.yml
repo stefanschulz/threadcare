@@ -83,6 +83,22 @@ services:
       - joomla6_data:/var/www/html
       - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
 
+  # the oldest PHP the Joomla connector supports
+  joomlafloor:
+    <<: *site
+    profiles: ["joomla"]
+    image: joomla:${JOOMLAFLOOR_TAG:-5.2-php8.1-apache}
+    ports:
+      - "127.0.0.1:8712:80"
+    environment:
+      <<: *joomla-environment
+      JOOMLA_DB_NAME: joomlafloor
+      JOOMLA_SITE_NAME: Seeded Joomla on PHP 8.1
+      LOOPBACK_PORT: 8712
+    volumes:
+      - joomlafloor_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
   # No WORDPRESS_* variables: tests/stack/seed-wordpress.sh writes wp-config.php and installs with WP-CLI.
   wordpress7:
     <<: *site
@@ -127,6 +143,7 @@ volumes:
   db_data:
   joomla5_data:
   joomla6_data:
+  joomlafloor_data:
   wordpress7_data:
   wordpress6_data:
   composer_cache:

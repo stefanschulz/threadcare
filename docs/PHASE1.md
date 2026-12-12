@@ -1,6 +1,6 @@
 # Phase 1 - Overview and mails, read only (stage 1)
 
-Status: **in progress (2026-12-12). Work package 1 is built.** The decisions of section 7 are settled.
+Status: **in progress (2026-12-12). Work packages 1 and 2 are built.** The decisions of section 7 are settled.
 
 ## 1. Goal
 

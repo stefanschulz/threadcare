@@ -1,0 +1,94 @@
+<?php
+
+namespace ThreadCare\Joomla\Inventory;
+
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Extension\ExtensionHelper;
+use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseInterface;
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+
+/** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
+final class Collector
+{
+    private const VERSION = '0.1.0';
+    /** Seconds for which the result of the last search for updates is good enough. */
+    private const CACHE = 3600;
+
+    public function collect(): Inventory
+    {
+        $app = Factory::getApplication();
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $problems = [];
+        $before = \count($app->getMessageQueue());
+        $core = null;
+
+        try {
+            $this->model('com_installer')->findUpdates(0, self::CACHE);
+            $update = $this->model('com_joomlaupdate');
+            $update->refreshUpdates();
+            $core = $update->getUpdateInformation()['latest'] ?? null;
+        } catch (\Throwable $e) {
+            $problems[] = $e->getMessage();
+        }
+        foreach (\array_slice($app->getMessageQueue(), $before) as $message) {
+            $problems[] = strip_tags((string) $message['message']);
+        }
+
+        $offers = [];
+        foreach ($db->setQuery('SELECT extension_id, version FROM #__updates WHERE extension_id <> 0')->loadObjectList() as $row) {
+            $id = (int) $row->extension_id;
+            if (!isset($offers[$id]) || version_compare($row->version, $offers[$id], '>')) {
+                $offers[$id] = (string) $row->version;
+            }
+        }
+
+        $components = [new Component('core', 'joomla', 'Joomla', JVERSION, $core, true)];
+        $query = 'SELECT extension_id, name, type, element, folder, client_id, enabled, manifest_cache FROM #__extensions';
+        foreach ($db->setQuery($query)->loadObjectList() as $row) {
+            // what comes with Joomla is updated with the core
+            if (ExtensionHelper::checkIfCoreExtension($row->type, $row->element, (int) $row->client_id, $row->folder)) {
+                continue;
+            }
+            $manifest = json_decode((string) $row->manifest_cache);
+            $components[] = new Component(
+                $row->type === 'template' ? 'theme' : 'extension',
+                implode(':', [$row->type, $row->folder, $row->element, $row->client_id]),
+                mb_substr((string) ($manifest->name ?? $row->name), 0, 200),
+                mb_substr((string) ($manifest->version ?? ''), 0, 100),
+                $offers[(int) $row->extension_id] ?? null,
+                (bool) $row->enabled
+            );
+        }
+
+        $checked = (int) $db->setQuery('SELECT MIN(last_check_timestamp) FROM #__update_sites WHERE enabled = 1')->loadResult();
+
+        return new Inventory(
+            self::VERSION,
+            'joomla',
+            JVERSION,
+            PHP_VERSION,
+            $this->bytes((string) \ini_get('memory_limit')),
+            (int) \ini_get('max_execution_time'),
+            $components,
+            $checked > 0 ? $checked : null,
+            array_values(array_unique($problems))
+        );
+    }
+
+    private function model(string $component): object
+    {
+        return Factory::getApplication()->bootComponent($component)->getMVCFactory()
+            ->createModel('Update', 'Administrator', ['ignore_request' => true]);
+    }
+
+    private function bytes(string $limit): int
+    {
+        $number = (int) $limit;
+        $unit = strtoupper(substr(trim($limit), -1));
+
+        return $number < 0 ? -1 : $number * (['K' => 1024, 'M' => 1048576, 'G' => 1073741824][$unit] ?? 1);
+    }
+}

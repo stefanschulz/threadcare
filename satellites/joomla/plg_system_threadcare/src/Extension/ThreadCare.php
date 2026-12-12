@@ -1,0 +1,77 @@
+<?php
+
+namespace ThreadCare\Joomla\Extension;
+
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\Event\SubscriberInterface;
+use Joomla\Router\Exception\RouteNotFoundException;
+use ThreadCare\Joomla\Inventory\Collector;
+use ThreadCare\Protocol\ReplayStore;
+use ThreadCare\Protocol\SecretFile;
+use ThreadCare\Protocol\Signature;
+
+/** The door of ThreadCare: index.php?threadcare=1 (docs/CONNECTOR.md). */
+final class ThreadCare extends CMSPlugin implements SubscriberInterface
+{
+    public static function getSubscribedEvents(): array
+    {
+        return ['onAfterInitialise' => 'answer', 'onExtensionAfterSave' => 'forget'];
+    }
+
+    /** Pairing switched off: the secret goes, so that switching it on again makes a new one. */
+    public function forget($event): void
+    {
+        $arguments = array_values($event->getArguments());
+        $table = $arguments[1] ?? null;
+        if (
+            ($arguments[0] ?? '') === 'com_plugins.plugin'
+            && ($table->element ?? '') === 'threadcare' && ($table->folder ?? '') === 'system'
+            && !(json_decode((string) $table->params)->pairing ?? 0)
+        ) {
+            $this->secretFile()->delete();
+        }
+    }
+
+    public function answer(): void
+    {
+        $app = $this->getApplication();
+        if (!$app->isClient('site') || $app->getInput()->get->get('threadcare') === null) {
+            return;
+        }
+
+        $secret = $this->params->get('pairing') ? $this->secretFile()->read() : null;
+        $body = (string) file_get_contents('php://input', false, null, 0, 4096);
+        $server = $app->getInput()->server;
+        $refused = $secret === null || $server->getMethod() !== 'POST' || Signature::verify(
+            new ReplayStore(\dirname(__DIR__, 2) . '/data/nonces'),
+            $secret,
+            'POST',
+            (string) ($_SERVER['REQUEST_URI'] ?? ''),
+            $body,
+            (string) ($_SERVER['HTTP_X_THREADCARE_TIME'] ?? ''),
+            (string) ($_SERVER['HTTP_X_THREADCARE_NONCE'] ?? ''),
+            (string) ($_SERVER['HTTP_X_THREADCARE_SIGNATURE'] ?? ''),
+            time()
+        ) !== null;
+
+        if ($refused || (json_decode($body, true)['call'] ?? null) !== 'inventory') {
+            throw new RouteNotFoundException(Text::_('JERROR_PAGE_NOT_FOUND'), 404);
+        }
+
+        $app->getLanguage()->load('lib_joomla', JPATH_ADMINISTRATOR);
+        $json = (new Collector())->collect()->toJson();
+        $app->setHeader('Content-Type', 'application/json; charset=utf-8', true);
+        $app->setHeader('Cache-Control', 'no-store', true);
+        $app->sendHeaders();
+        echo $json;
+        $app->close();
+    }
+
+    private function secretFile(): SecretFile
+    {
+        return new SecretFile(\dirname(__DIR__, 2) . '/data/secret.php');
+    }
+}

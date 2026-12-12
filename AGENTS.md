@@ -52,4 +52,4 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 
 ## Next steps
 
-Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work package 1 (protocol, [docs/CONNECTOR.md](docs/CONNECTOR.md)) is built; next is package 2 (Joomla connector). Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) before stage 2.
+Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; next is package 3 (WordPress connector). Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh`, then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) before stage 2.

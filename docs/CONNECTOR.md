@@ -1,6 +1,6 @@
 # The connector protocol, version 1
 
-How ThreadCare talks to the update connector on a site. The code of both sides is in [satellites/shared/](../satellites/shared/) and runs on PHP 7.4 and newer. No connector is built yet.
+How ThreadCare talks to the update connector on a site. The code of both sides is in [satellites/shared/](../satellites/shared/) and runs on PHP 7.4 and newer. The Joomla connector is built (section 6), the WordPress one is not yet.
 
 ## 1. Pairing
 
@@ -71,3 +71,14 @@ The answer is not signed: it relies on HTTPS. ThreadCare checks its content and 
 ## 5. Changes of the protocol
 
 A change that an older side would misread raises the number. ThreadCare shows a site with another number as refused.
+
+## 6. The Joomla connector
+
+`satellites/joomla/plg_system_threadcare/`, a system plugin for Joomla 5 and 6 on PHP 8.1 and newer. `php tools/build-connector.php joomla` builds the archive in `dist/`. Install it, open the plugin, set *Pairing* to Yes, enable it and save; then copy the pairing string. Setting *Pairing* to No and saving deletes the secret.
+
+- Address: `<site>/index.php?threadcare=1`. It is meant to answer while the site is offline, too (not tested).
+- The secret and the seen nonces lie in the plugin's `data/` directory, the secret in a PHP file that shows nothing when fetched.
+- Extensions that come with Joomla are left out: they are updated with the core. Templates are reported as `theme`, language packs as `extension`.
+- The search for updates is taken from Joomla's cache if it is less than an hour old.
+
+A system plugin that fails to load takes the whole site with it, and the command line installer too: a first build did that on Joomla 5.2. Every supported version therefore has a test site, and the tests ask for the front page with the connector enabled.
