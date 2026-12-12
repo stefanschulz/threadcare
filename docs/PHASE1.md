@@ -1,6 +1,6 @@
 # Phase 1 - Overview and mails, read only (stage 1)
 
-Status: **in progress (2026-12-12). Work packages 1 to 4 are built.** The decisions of section 7 are settled.
+Status: **in progress (2026-12-12). Work packages 1 to 5 are built.** The decisions of section 7 are settled.
 
 ## 1. Goal
 
@@ -41,7 +41,7 @@ An offered version counts only if it is newer than the installed one (spike 2: J
 ### 3.2 ThreadCare
 
 - **Sites:** name, address, connector secret, check text for later. One file per site under `data/`.
-- **Collecting:** a due inventory is one step, one site per step. The cron address does steps until its time is used up.
+- **Collecting:** a due inventory is one step, one site per step. The cron address does steps until its time is used up. A site is read every 12 hours, one that failed again after an hour. A call takes at most 50 s (less if PHP allows less), starts a further step only while half of that is left, and notes a site as tried before reading it, so that a site at which the server ends the call does not block the others.
 - **Classification:** patch, minor, major, unknown, per system (CONCEPT 6). Shown only; no rules act in this phase.
 - **State of a site:** fresh, stale (older than a set age), unreachable, or refused (signature, version). Only *fresh* can read as "up to date".
 - **Web interface:** login with a second factor; the overview table; a page per site; add and remove a site; "read now".

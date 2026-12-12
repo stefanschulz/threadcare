@@ -33,6 +33,21 @@ services:
       - ..:/srv/threadcare:ro
       - ./web-site.conf:/etc/apache2/sites-available/000-default.conf:ro
 
+  # the same on a tight host (tests/stack/cron-test.sh)
+  web-small:
+    image: php:8.4-apache
+    profiles: ["tools"]
+    command: ["bash", "-c", "a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
+    ports:
+      - "127.0.0.1:${WEB_SMALL_PORT:-8702}:80"
+    volumes:
+      - ..:/srv/threadcare:ro
+      - ./web-site.conf:/etc/apache2/sites-available/000-default.conf:ro
+      - ./web-small.ini:/usr/local/etc/php/conf.d/threadcare.ini:ro
+      - cron_data:/var/threadcare
+    environment:
+      THREADCARE_DATA: /var/threadcare
+
   mailpit:
     image: axllent/mailpit:v1.30.7
     ports:
@@ -148,6 +163,7 @@ services:
     volumes:
       - ..:/app
       - composer_cache:/composer
+      - cron_data:/cron-data
       # the WordPress sites, for WP-CLI
       - wordpress7_data:/wordpress7
       - wordpress6_data:/wordpress6
@@ -155,6 +171,7 @@ services:
 
 volumes:
   db_data:
+  cron_data:
   joomla5_data:
   joomla6_data:
   joomlafloor_data:

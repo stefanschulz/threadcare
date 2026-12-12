@@ -22,4 +22,13 @@ if (!is_file($autoload)) {
 }
 require $autoload;
 
-echo 'ThreadCare ' . ThreadCare\Core\Version::CURRENT . ": the web interface is not built yet.\n";
+header('Cache-Control: no-store');
+
+$data = getenv('THREADCARE_DATA') ?: dirname(__DIR__) . '/data';
+[$status, $text] = (new ThreadCare\Web\FrontController($data))->handle(
+    (string) ($_SERVER['REQUEST_URI'] ?? '/'),
+    $_GET,
+    (int) ini_get('max_execution_time'),
+);
+http_response_code($status);
+echo $text;

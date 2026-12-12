@@ -15,6 +15,8 @@ Compose file: `.docker/docker-compose.yml`, project `threadcare-dev`. All ports 
 
 `tests/stack/pair-joomla.sh` and `pair-wordpress.sh` install the connector in the test sites; then `docker compose --profile tools run --rm tools composer test:integration` runs the tests against them.
 
+`tests/stack/cron-test.sh` calls the cron address on `web-small` (http://localhost:8702, 5 s and 64 MB) until all paired sites are read.
+
 The administrator of every test site is `seedadmin`; the password is the default of `SITE_ADMIN_PASSWORD` in the compose file.
 
 The images are not the newest releases, so the sites have updates pending, which is what the spikes need. Automatic updates of WordPress are switched off so that they stay pending.

@@ -12,4 +12,5 @@ exit((new ThreadCare\Cli\Application(
     new ThreadCare\Remote\StreamTransport(),
     STDIN,
     STDOUT,
+    new ThreadCare\Schedule\Cron($data),
 ))->run(array_slice($argv, 1)));

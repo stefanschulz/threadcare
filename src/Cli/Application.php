@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
@@ -23,6 +24,7 @@ final class Application
         threadcare site show <id>                            the pending updates of one site
         threadcare site remove <id>
         threadcare check [<id>]                              read one site, or all of them, now
+        threadcare cron                                      the address to call regularly, and when it was called
 
         TEXT;
 
@@ -37,6 +39,7 @@ final class Application
         Transport $transport,
         private $in,
         private $out,
+        private readonly ?Cron $cron = null,
     ) {
         $this->checker = new Checker($store, $transport);
     }
@@ -59,6 +62,7 @@ final class Application
             array_slice($args, 0, 2) === ['site', 'show'] && count($args) === 3 => $this->show($args[2]),
             array_slice($args, 0, 2) === ['site', 'remove'] && count($args) === 3 => $this->remove($args[2]),
             ($args[0] ?? '') === 'check' && count($args) <= 2 => $this->check($args[1] ?? null),
+            $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
             default => $this->fail(self::USAGE),
         };
     }
@@ -188,6 +192,16 @@ final class Application
         }
 
         return $code;
+    }
+
+    private function cron(Cron $cron): int
+    {
+        $this->line('Call this address every few minutes, behind the address of your installation (keep it secret):');
+        $this->line('  ' . $cron->path());
+        $last = $cron->lastCall();
+        $this->line($last === null ? 'It has not been called yet.' : 'Last call: ' . gmdate('Y-m-d H:i', $last) . ' UTC');
+
+        return 0;
     }
 
     /** What a site sends must not steer the terminal. */
