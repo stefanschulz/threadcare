@@ -1,6 +1,6 @@
 # Phase 0 - Spikes before stage 1
 
-Status: **in progress.** Spikes 1 to 3 are done, spikes 4 and 5 are open.
+Status: **in progress.** Spikes 1, 2, 3 and 5 are done, spike 4 is open.
 
 | # | Question | State |
 |---|---|---|
@@ -8,7 +8,7 @@ Status: **in progress.** Spikes 1 to 3 are done, spikes 4 and 5 are open.
 | 2 | Joomla 5 and 6: read the inventory and update an extension and the core from a plugin of one's own, within the limits of a web request. | **done: yes**, with limits (2026-12-12) |
 | 3 | WordPress: the same for core, plugins, themes and translations. | **done: yes**, with limits (2026-12-12) |
 | 4 | Paid extensions with download keys: does the system's updater work with the keys stored on the site? | open |
-| 5 | An update that dies halfway (time limit, memory): what state is left, and how is it recognised? | open |
+| 5 | An update that dies halfway (time limit, memory): what state is left, and how is it recognised? | **done** (2026-12-12) |
 
 The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../tests/stack/README.md). Throw-away code of the spikes goes to `tools/spikes/`.
 
@@ -110,3 +110,48 @@ The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../t
 - Sites that need FTP credentials to write files.
 - A multisite, a localized core package, large or paid plugins (spike 4).
 - A slow or real shared host.
+
+## Spike 5: an update that dies halfway
+
+### Result
+
+**A dead update can be recognised, but not by the version number, and a WordPress site may be left in a state that nothing running inside it can repair.** The PHP processes of a test site were killed during updates (`tools/spikes/interrupt/`), at chosen delays after the first changed file. This stands for a host that ends a process; each case was run once.
+
+**WordPress**, core 6.9.4 to 7.2:
+
+| Killed after | Site | Left behind | Run again through the site |
+|---|---|---|---|
+| 0.1 s | works, files partly changed | `core_updater.lock`, `wp-content/upgrade/` | refused ("Another update is currently in progress"); works once the lock is deleted |
+| 1 s | **503** (maintenance); **500** once `.maintenance` is deleted | the same and `.maintenance`; 336 checksum warnings | **not possible** |
+| 2.5 s | works, update complete | nothing | "latest version" |
+
+**WordPress**, Akismet, killed at the first change: **503**, `.maintenance`, the plugin's directory gone (the old one lies in `wp-content/upgrade-temp-backup/`).
+
+**Joomla**, core 6.2.0 to 6.2.2:
+
+| Killed | Site | Left behind | Run again |
+|---|---|---|---|
+| in the extraction, 159 of 4540 files | front page and administrator 200 | `update.php`, the package in `tmp/`; version still 6.2.0 | succeeds |
+| in the extraction, 3491 of 4540 files | 200 | the same | succeeds |
+| extraction complete, not finalised | 200 | the same; **the version already says 6.2.2** | succeeds |
+| 64 MB memory limit | 200 | nothing: the download fails with a 500 before anything changes | - |
+
+### How to recognise it
+
+- **ThreadCare keeps the job.** An update that was started and did not report its end is failed or unknown, whatever the site says now.
+- **WordPress:** `.maintenance`, the `core_updater.lock` option, entries in `wp-content/upgrade/` and `upgrade-temp-backup/`; for the core, `get_core_checksums()` against the files. The clean test image already has one warning (`wp-config-docker.php`).
+- **Joomla:** `update.php` in `com_joomlaupdate`, the package in `tmp/`. The version alone misleads in both directions.
+- **From outside:** the check of CONCEPT 7 sees the 500 and the 503.
+
+### What it means for ThreadCare
+
+- **The backup before an update is what saves a site**, and restoring is a person's task, as the concept says. No automatic second try after a dead core update.
+- The connector cannot be relied on to answer after a failure: when WordPress is broken, the plugin does not run. A silent connector is a failure, not a reason to wait.
+- WordPress core updates carry the higher risk (one request, not resumable). Consider making major core updates manual only (already the default) and checking the free memory and time limit before any core update.
+- A repair script that runs without the CMS is conceivable; it is not part of the concept.
+
+### Not tested
+
+- A full disk, a lost database connection, a death during database changes (the finishing step of Joomla, `wp_upgrade()`).
+- A Joomla major upgrade, where a half-copied tree is more likely to break the site; a dead Joomla extension update.
+- Whether WordPress recovers by itself after `.maintenance` expires (10 minutes) or puts the plugin back from `upgrade-temp-backup/`.
