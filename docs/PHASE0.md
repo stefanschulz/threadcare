@@ -1,12 +1,12 @@
 # Phase 0 - Spikes before stage 1
 
-Status: **in progress.** Spikes 1 and 2 are done, spikes 3 to 5 are open.
+Status: **in progress.** Spikes 1 to 3 are done, spikes 4 and 5 are open.
 
 | # | Question | State |
 |---|---|---|
 | 1 | Does somebody continue Panopticon (AGPL) as a community project? If so, compare before building. | **done: no** (2026-12-12) |
 | 2 | Joomla 5 and 6: read the inventory and update an extension and the core from a plugin of one's own, within the limits of a web request. | **done: yes**, with limits (2026-12-12) |
-| 3 | WordPress: the same for core, plugins, themes and translations. | open |
+| 3 | WordPress: the same for core, plugins, themes and translations. | **done: yes**, with limits (2026-12-12) |
 | 4 | Paid extensions with download keys: does the system's updater work with the keys stored on the site? | open |
 | 5 | An update that dies halfway (time limit, memory): what state is left, and how is it recognised? | open |
 
@@ -74,3 +74,39 @@ The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../t
 - A large extension, a package or one with an install script; the dummy had no checksum (Joomla warned and went on).
 - A slow host: the download was fast, and `max_execution_time` on Linux does not count waiting.
 - A real shared host (`open_basedir`, file permissions, FTP-owned files, a web application firewall).
+
+## Spike 3: WordPress from a plugin
+
+### Result
+
+**It works through web requests, with WordPress's own upgraders.** A throw-away plugin (`tools/spikes/wordpress/`) read the inventory and updated a plugin, a theme, translations and the core (7.1.4 to 7.1.5, 6.9.4 to 7.2) under `max_execution_time=30` and `memory_limit=128M`. Afterwards front page and login page of both sites answered with 200. The site could write its files directly (`get_filesystem_method()` = `direct`).
+
+| Step | Duration | Peak memory |
+|---|---|---|
+| Inventory with a fresh search for updates | 0.9 s | 8 to 10 MB |
+| Plugin (Akismet) | 5.5 to 6.1 s | 6 MB |
+| Theme | 3.6 s | 4 MB |
+| Translations (4 packs) | 2.5 s | 6 MB |
+| Core, minor (partial package) | 3.7 s | 12 MB |
+| Core, major | 8.5 to 12 s | 20 to 24 MB |
+
+### How
+
+- **Inventory:** `wp_version_check()`, `wp_update_plugins()`, `wp_update_themes()`, then the `update_*` transients and `wp_get_translation_updates()`.
+- **Updates:** `Plugin_Upgrader`, `Theme_Upgrader`, `Language_Pack_Upgrader`, `Core_Upgrader` with `Automatic_Upgrader_Skin`, after including `wp-admin/includes/admin.php`, `upgrade.php` and `class-wp-upgrader.php`.
+
+### What it means for the connector
+
+- **`Plugin_Upgrader::upgrade()` leaves an active plugin deactivated.** `bulk_upgrade()` with one plugin kept it active. The connector uses `bulk_upgrade()` or reactivates, and checks the state afterwards.
+- **Core minor updates are hidden from `get_core_updates()`**: they are only in the `update_core` transient, as `autoupdate` offers. The inventory must read that.
+- **One step is one request and cannot be resumed.** Unlike Joomla's extractor, the core update runs in one go; 12 s here leaves little room on a slow host with a limit of 30 s (spike 5).
+- A plugin or theme update already updates translations on the way, and more translations can appear afterwards: translations come last in a run, and the list is read again.
+- A major core update can add bundled themes.
+- Automatic updates of WordPress must be off on a site under ThreadCare (as `AUTOMATIC_UPDATER_DISABLED` is on the test sites).
+
+### Not tested
+
+- A database upgrade by the connector itself: after the core update `db_version` was already current before `wp_upgrade()` was called, and what had upgraded it was not established. The connector should call it in a new request anyway and compare `db_version`.
+- Sites that need FTP credentials to write files.
+- A multisite, a localized core package, large or paid plugins (spike 4).
+- A slow or real shared host.

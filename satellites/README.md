@@ -5,4 +5,4 @@ What is installed on a managed site: the update connectors ([docs/CONCEPT.md](..
 | Directory | Content | State |
 |---|---|---|
 | `joomla/` | the Joomla extension | not started (spike 2 done) |
-| `wordpress/` | the WordPress plugin | not started (spike 3 first) |
+| `wordpress/` | the WordPress plugin | not started (spike 3 done) |
