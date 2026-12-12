@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="system" method="upgrade">
+    <name>plg_system_tcspike</name>
+    <version>0.0.1</version>
+    <namespace path="src">ThreadCare\Spike\Joomla</namespace>
+    <files>
+        <folder plugin="tcspike">services</folder>
+        <folder>src</folder>
+    </files>
+</extension>
