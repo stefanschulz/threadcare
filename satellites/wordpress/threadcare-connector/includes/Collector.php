@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\WordPress;
+
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+
+defined('ABSPATH') || exit;
+
+/** Reads what is installed and what WordPress's own update check offers (docs/PHASE0.md, spike 3). */
+final class Collector
+{
+    private const VERSION = '0.1.0';
+
+    public function collect(): Inventory
+    {
+        require_once ABSPATH . 'wp-admin/includes/admin.php';
+
+        $problems = [];
+        $watch = static function ($response, $context, $class, $args, $url) use (&$problems): void {
+            if (strpos((string) $url, 'api.wordpress.org') === false) {
+                return;
+            }
+            if (is_wp_error($response)) {
+                $problems[] = $response->get_error_message();
+            } elseif ((int) wp_remote_retrieve_response_code($response) !== 200) {
+                $problems[] = 'api.wordpress.org answered ' . wp_remote_retrieve_response_code($response);
+            }
+        };
+        add_action('http_api_debug', $watch, 10, 5);
+        // not forced: WordPress asks again only when its last answer is old
+        wp_version_check();
+        wp_update_plugins();
+        wp_update_themes();
+        remove_action('http_api_debug', $watch, 10);
+
+        $components = array_merge($this->core(), $this->plugins(), $this->themes(), $this->translations());
+
+        $checked = [];
+        foreach (['update_core', 'update_plugins', 'update_themes'] as $name) {
+            $checked[] = (int) (get_site_transient($name)->last_checked ?? 0);
+        }
+
+        return new Inventory(
+            self::VERSION,
+            'wordpress',
+            $this->version(),
+            PHP_VERSION,
+            $this->bytes((string) ini_get('memory_limit')),
+            (int) ini_get('max_execution_time'),
+            $components,
+            min($checked) > 0 ? min($checked) : null,
+            array_values(array_unique($problems))
+        );
+    }
+
+    private function version(): string
+    {
+        require ABSPATH . WPINC . '/version.php';
+
+        return $wp_version;
+    }
+
+    /**
+     * The core can have two offers: the newest of its own branch (6.9.x), and the newest of all.
+     *
+     * @return list<Component>
+     */
+    private function core(): array
+    {
+        $installed = $this->version();
+        $branch = implode('.', array_slice(explode('.', $installed), 0, 2));
+        $same = null;
+        $newest = null;
+        // the minor offers are only here, get_core_updates() leaves them out
+        foreach (get_site_transient('update_core')->updates ?? [] as $offer) {
+            $version = (string) ($offer->current ?? '');
+            if (version_compare($version, $installed, '<=')) {
+                continue;
+            }
+            if (($version === $branch || strpos($version, "$branch.") === 0) && ($same === null || version_compare($version, $same, '>'))) {
+                $same = $version;
+            }
+            if ($newest === null || version_compare($version, $newest, '>')) {
+                $newest = $version;
+            }
+        }
+
+        $components = [new Component('core', 'wordpress', 'WordPress', $installed, $same, true)];
+        if ($newest !== null && $newest !== $same) {
+            $components[] = new Component('core', 'wordpress-major', 'WordPress (new release)', $installed, $newest, true);
+        }
+
+        return $components;
+    }
+
+    /** @return list<Component> */
+    private function plugins(): array
+    {
+        $offers = get_site_transient('update_plugins')->response ?? [];
+        $components = [];
+        foreach (get_plugins() as $file => $data) {
+            $components[] = new Component(
+                'plugin',
+                $file,
+                mb_substr((string) $data['Name'], 0, 200),
+                (string) $data['Version'],
+                isset($offers[$file]->new_version) ? (string) $offers[$file]->new_version : null,
+                is_plugin_active($file)
+            );
+        }
+
+        return $components;
+    }
+
+    /** @return list<Component> */
+    private function themes(): array
+    {
+        $offers = get_site_transient('update_themes')->response ?? [];
+        $active = [get_stylesheet(), get_template()];
+        $components = [];
+        foreach (wp_get_themes() as $slug => $theme) {
+            $slug = (string) $slug;
+            $components[] = new Component(
+                'theme',
+                $slug,
+                mb_substr((string) $theme->get('Name'), 0, 200),
+                (string) $theme->get('Version'),
+                isset($offers[$slug]['new_version']) ? (string) $offers[$slug]['new_version'] : null,
+                in_array($slug, $active, true)
+            );
+        }
+
+        return $components;
+    }
+
+    /** @return list<Component> */
+    private function translations(): array
+    {
+        $components = [];
+        foreach (wp_get_translation_updates() as $pack) {
+            $id = "$pack->type:$pack->slug:$pack->language";
+            $components[$id] = new Component('translation', $id, "$pack->slug ($pack->language)", '', (string) $pack->version, true);
+        }
+
+        return array_values($components);
+    }
+
+    private function bytes(string $limit): int
+    {
+        $number = (int) $limit;
+        $unit = strtoupper(substr(trim($limit), -1));
+
+        return $number < 0 ? -1 : $number * (['K' => 1024, 'M' => 1048576, 'G' => 1073741824][$unit] ?? 1);
+    }
+}

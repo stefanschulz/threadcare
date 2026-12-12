@@ -1,6 +1,6 @@
 # The connector protocol, version 1
 
-How ThreadCare talks to the update connector on a site. The code of both sides is in [satellites/shared/](../satellites/shared/) and runs on PHP 7.4 and newer. The Joomla connector is built (section 6), the WordPress one is not yet.
+How ThreadCare talks to the update connector on a site. The code of both sides is in [satellites/shared/](../satellites/shared/) and runs on PHP 7.4 and newer. Both connectors are built (sections 6 and 7).
 
 ## 1. Pairing
 
@@ -82,3 +82,14 @@ A change that an older side would misread raises the number. ThreadCare shows a 
 - The search for updates is taken from Joomla's cache if it is less than an hour old.
 
 A system plugin that fails to load takes the whole site with it, and the command line installer too: a first build did that on Joomla 5.2. Every supported version therefore has a test site, and the tests ask for the front page with the connector enabled.
+
+## 7. The WordPress connector
+
+`satellites/wordpress/threadcare-connector/`, a plugin for WordPress 6.0 and newer on PHP 7.4 and newer. `php tools/build-connector.php wordpress` builds the archive in `dist/`. Install and activate it, open *Settings > ThreadCare*, switch pairing on and copy the pairing string. Switching pairing off deletes the secret; so does deleting the plugin.
+
+- Address: `<site>/?threadcare=1`. A refused request gets the theme's own "not found" page.
+- The secret is the option `threadcare_secret` (an update of the plugin replaces its directory); the seen nonces lie in `wp-content/uploads/threadcare/`.
+- The core has up to two entries: `wordpress` with the newest release of the installed branch (6.9.x), and `wordpress-major` with the newest release of all, if that is another one.
+- WordPress is asked for updates only as often as it asks itself; what it answered last is reported, with `checkedAt`.
+- `problems` lists failed requests to `api.wordpress.org`. Update checks of paid plugins with their own servers are not watched.
+- Must-use plugins and drop-ins are not reported. A multisite is not tested.

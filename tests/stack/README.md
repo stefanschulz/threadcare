@@ -11,8 +11,9 @@ Compose file: `.docker/docker-compose.yml`, project `threadcare-dev`. All ports 
 | `joomlafloor` (5.2, PHP 8.1) | http://localhost:8712 | `tests/stack/seed-joomla.sh` |
 | `wordpress7` (7.1, PHP 8.4) | http://localhost:8720 | `tests/stack/seed-wordpress.sh` |
 | `wordpress6` (6, PHP 8.4) | http://localhost:8721 | `tests/stack/seed-wordpress.sh` |
+| `wordpressfloor` (6.0, PHP 7.4) | http://localhost:8722 | `tests/stack/seed-wordpress.sh` |
 
-`tests/stack/pair-joomla.sh` installs the connector in the Joomla sites; then `docker compose --profile tools run --rm tools composer test:integration` runs the tests against them.
+`tests/stack/pair-joomla.sh` and `pair-wordpress.sh` install the connector in the test sites; then `docker compose --profile tools run --rm tools composer test:integration` runs the tests against them.
 
 The administrator of every test site is `seedadmin`; the password is the default of `SITE_ADMIN_PASSWORD` in the compose file.
 
@@ -20,4 +21,4 @@ The images are not the newest releases, so the sites have updates pending, which
 
 The scripts run in Git Bash (Windows), Linux or macOS and can be run again at any time. To start over, `docker compose --profile joomla --profile wordpress down -v` removes the sites and their databases.
 
-Open point: inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/` and so on, but they were installed as `localhost:<port>`, and WordPress redirects a front page asked for under another name. The first piece of ThreadCare that asks a site over HTTP has to settle this.
+Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/` and so on, but they were installed as `localhost:<port>`. Signed `POST` requests to the connectors work under both names; WordPress redirects a front page asked for under the other name, which the check after an update (stage 2) has to deal with.

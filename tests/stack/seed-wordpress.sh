@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Starts the WordPress test sites (7 on port 8720, 6 on port 8721) and installs them with WP-CLI. Idempotent.
+# Starts the WordPress test sites (7 on port 8720, 6 on port 8721, 6.0 on PHP 7.4 on port 8722) and installs them with WP-CLI. Idempotent.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-log "Starting the database and the two WordPress sites"
-start_db wp7 wp6
-dc up -d wordpress7 wordpress6 >/dev/null
+log "Starting the database and the WordPress sites"
+start_db wp7 wp6 wpfloor
+dc up -d wordpress7 wordpress6 wordpressfloor >/dev/null
 
 # wp_in <directory in the tools container> <arguments>: WP-CLI as www-data, so that the site can still update its own files
 wp_in() {
@@ -42,3 +42,4 @@ seed_site() {
 
 seed_site wordpress7 wp7 8720 "Seeded WordPress 7"
 seed_site wordpress6 wp6 8721 "Seeded WordPress 6"
+seed_site wordpressfloor wpfloor 8722 "Seeded WordPress 6.0"

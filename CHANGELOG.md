@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 1, work package 3: the WordPress connector with `inventory`.
 - Phase 1, work package 2: the Joomla connector with `inventory`.
 - Phase 1, work package 1: the connector protocol (signature, pairing, inventory).
 - Project set up: concept, repository layout, Docker development stack.

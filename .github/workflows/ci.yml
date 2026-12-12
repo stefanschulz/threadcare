@@ -35,7 +35,7 @@ jobs:
         run: composer test
 
       # what runs on a managed site must load on the oldest PHP of the connectors
-      - name: Lint the shared code on PHP 7.4 and the Joomla connector on PHP 8.1
+      - name: Lint the shared code and the WordPress connector on PHP 7.4, the Joomla connector on PHP 8.1
         run: |
-          docker run --rm -v "$PWD/satellites/shared:/s:ro" php:7.4-cli sh -c 'for f in $(find /s -name "*.php"); do php -l "$f" >/dev/null || exit 1; done'
+          docker run --rm -v "$PWD/satellites:/s:ro" php:7.4-cli sh -c 'for f in $(find /s/shared /s/wordpress -name "*.php"); do php -l "$f" >/dev/null || exit 1; done'
           docker run --rm -v "$PWD/satellites/joomla:/s:ro" php:8.1-cli sh -c 'for f in $(find /s -name "*.php"); do php -l "$f" >/dev/null || exit 1; done'

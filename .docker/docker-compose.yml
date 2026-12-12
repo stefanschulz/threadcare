@@ -125,6 +125,19 @@ services:
       - wordpress6_data:/var/www/html
       - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
 
+  # the oldest WordPress and PHP the connector supports
+  wordpressfloor:
+    <<: *site
+    profiles: ["wordpress"]
+    image: wordpress:${WORDPRESSFLOOR_TAG:-6.0-php7.4-apache}
+    ports:
+      - "127.0.0.1:8722:80"
+    environment:
+      LOOPBACK_PORT: 8722
+    volumes:
+      - wordpressfloor_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
   # PHP tooling; not started by "up":
   #   docker compose --profile tools run --rm tools composer install
   #   docker compose --profile tools run --rm tools composer check
@@ -138,6 +151,7 @@ services:
       # the WordPress sites, for WP-CLI
       - wordpress7_data:/wordpress7
       - wordpress6_data:/wordpress6
+      - wordpressfloor_data:/wordpressfloor
 
 volumes:
   db_data:
@@ -146,4 +160,5 @@ volumes:
   joomlafloor_data:
   wordpress7_data:
   wordpress6_data:
+  wordpressfloor_data:
   composer_cache:
