@@ -2,14 +2,29 @@
 
 Update management for remote websites (Joomla and WordPress): one overview over all sites, and updates by rule with a backup before them. The update companion of ThreadSafe. Written in plain PHP 8.4.
 
-> **Not usable yet.** The project is in its first phase (spikes). See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
+> **Early.** It reads sites from the command line; there is no web interface, no schedule and no update yet. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
 
 ## Documentation
 
 - [AGENTS.md](AGENTS.md): rules, how to run the checks, where the project stands
 - [docs/CONCEPT.md](docs/CONCEPT.md): what it is for and why it is built this way
 - [docs/PHASE0.md](docs/PHASE0.md): the spikes before stage 1
+- [docs/PHASE1.md](docs/PHASE1.md): the plan of stage 1
+- [docs/CONNECTOR.md](docs/CONNECTOR.md): the protocol and the two connectors
 - [tests/stack/README.md](tests/stack/README.md): the Docker test stack
+
+## Command line
+
+The first usable part. Install a connector on the site, switch pairing on there, then:
+
+```bash
+php bin/threadcare site add "My site" --pairing-file=pairing.txt   # or paste the pairing string when it waits
+php bin/threadcare site list
+php bin/threadcare site show my-site
+php bin/threadcare check                                            # read all sites now
+```
+
+Sites and what was read from them lie in `data/` (or the directory named by `THREADCARE_DATA`). The files under `data/sites/` hold the connector secrets: keep them private, and delete the pairing file after use.
 
 ## Development
 

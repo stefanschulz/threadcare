@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Site;
+
+use RuntimeException;
+use ThreadCare\Protocol\Inventory;
+
+/** One file per site under data/sites (holds the secret), one per last reading under data/readings. */
+final class SiteStore
+{
+    private const ID = '/^[a-z0-9][a-z0-9-]{0,62}$/D';
+
+    public function __construct(private readonly string $directory)
+    {
+    }
+
+    /** An id made from the name, not yet taken. */
+    public function freeId(string $name): string
+    {
+        $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
+        $base = substr($base === '' ? 'site' : $base, 0, 50);
+        $id = $base;
+        for ($n = 2; $this->find($id) !== null; $n++) {
+            $id = "$base-$n";
+        }
+
+        return $id;
+    }
+
+    public function save(Site $site): void
+    {
+        $this->write('sites', $site->id, ['name' => $site->name, 'url' => $site->url, 'secret' => $site->secret]);
+    }
+
+    public function find(string $id): ?Site
+    {
+        $data = $this->read('sites', $id);
+        if (!is_string($data['name'] ?? null) || !is_string($data['url'] ?? null) || !is_string($data['secret'] ?? null)) {
+            return null;
+        }
+
+        return new Site($id, $data['name'], $data['url'], $data['secret']);
+    }
+
+    /** @return list<Site> ordered by id */
+    public function all(): array
+    {
+        $sites = [];
+        foreach (glob($this->directory . '/sites/*.json') ?: [] as $file) {
+            $site = $this->find(basename($file, '.json'));
+            if ($site !== null) {
+                $sites[] = $site;
+            }
+        }
+
+        return $sites;
+    }
+
+    public function remove(string $id): void
+    {
+        foreach (['sites', 'readings'] as $kind) {
+            $file = $this->file($kind, $id);
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+    }
+
+    public function saveReading(string $id, Reading $reading): void
+    {
+        $this->write('readings', $id, [
+            'triedAt' => $reading->triedAt,
+            'failure' => $reading->failure?->value,
+            'error' => $reading->error,
+            'readAt' => $reading->readAt,
+            'inventory' => $reading->inventory?->toJson(),
+        ]);
+    }
+
+    public function reading(string $id): Reading
+    {
+        $data = $this->read('readings', $id);
+        if ($data === []) {
+            return new Reading();
+        }
+
+        return new Reading(
+            is_int($data['triedAt'] ?? null) ? $data['triedAt'] : null,
+            is_string($data['failure'] ?? null) ? SiteState::tryFrom($data['failure']) : null,
+            is_string($data['error'] ?? null) ? $data['error'] : '',
+            is_int($data['readAt'] ?? null) ? $data['readAt'] : null,
+            is_string($data['inventory'] ?? null) ? Inventory::fromJson($data['inventory']) : null,
+        );
+    }
+
+    private function file(string $kind, string $id): string
+    {
+        if (preg_match(self::ID, $id) !== 1) {
+            throw new RuntimeException('Not a site id.');
+        }
+
+        return "$this->directory/$kind/$id.json";
+    }
+
+    /** @return array<mixed> empty if there is no usable file */
+    private function read(string $kind, string $id): array
+    {
+        if (preg_match(self::ID, $id) !== 1 || !is_file($this->file($kind, $id))) {
+            return [];
+        }
+        $data = json_decode((string) file_get_contents($this->file($kind, $id)), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    /** @param array<string, mixed> $data */
+    private function write(string $kind, string $id, array $data): void
+    {
+        $file = $this->file($kind, $id);
+        $directory = dirname($file);
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new RuntimeException("Cannot make $directory.");
+        }
+        // complete or not at all
+        $temporary = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if (file_put_contents($temporary, '') === false || !chmod($temporary, 0600)
+            || file_put_contents($temporary, $json) !== strlen($json) || !rename($temporary, $file)
+        ) {
+            @unlink($temporary);
+
+            throw new RuntimeException("Cannot write $file.");
+        }
+    }
+}

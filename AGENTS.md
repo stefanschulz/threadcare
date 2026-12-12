@@ -44,6 +44,7 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 | `public/` | the only directory that is served; `index.php` is the front controller |
 | `src/` | the application, PSR-4 `ThreadCare\` |
 | `satellites/` | what is installed on a managed site: the update connectors |
+| `bin/threadcare` | command line (`src/Cli/`) |
 | `tests/Unit`, `tests/Integration` | PHPUnit; integration tests need the stack |
 | `tests/stack/` | scripts that set up the Docker test sites |
 | `tools/spikes/` | throw-away code of the spikes |
@@ -52,4 +53,4 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 
 ## Next steps
 
-Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; package 3 (WordPress connector) is built too; next is package 4 (site store, client, command line). Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh` (the same for `wordpress`), then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) before stage 2.
+Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; package 3 (WordPress connector) is built too; package 4 (site store, client, classification, `bin/threadcare`) too; next is package 5 (cron address, collecting in steps). Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh` (the same for `wordpress`), then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) before stage 2.

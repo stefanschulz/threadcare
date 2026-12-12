@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Tests\Unit\Cli;
+
+use PHPUnit\Framework\TestCase;
+use ThreadCare\Cli\Application;
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+use ThreadCare\Protocol\Pairing;
+use ThreadCare\Remote\ReadFailed;
+use ThreadCare\Remote\Transport;
+use ThreadCare\Site\Reading;
+use ThreadCare\Site\SiteState;
+use ThreadCare\Site\SiteStore;
+
+final class ApplicationTest extends TestCase implements Transport
+{
+    private string $directory;
+    /** @var array{int, string}|null null for no answer */
+    private ?array $answer;
+
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/tc-cli-' . bin2hex(random_bytes(6));
+        $inventory = new Inventory('0.1.0', 'joomla', '5.4.10', '8.3.0', -1, 0, [
+            new Component('core', 'joomla', "Joomla\x1b[2J", '5.4.10', '5.4.12', true),
+        ], 1, []);
+        $this->answer = [200, $inventory->toJson()];
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->directory . '/*/*') ?: [] as $file) {
+            unlink($file);
+        }
+        foreach (glob($this->directory . '/*') ?: [] as $sub) {
+            rmdir($sub);
+        }
+        @rmdir($this->directory);
+    }
+
+    public function post(string $url, array $headers, string $body): array
+    {
+        return $this->answer ?? throw new ReadFailed(SiteState::Unreachable, 'No answer.');
+    }
+
+    public function testASiteIsAddedReadAndListed(): void
+    {
+        $pairing = Pairing::encode('https://example.org/index.php?threadcare=1', str_repeat('c', 64));
+
+        [$code, $out] = $this->command(['site', 'add', 'My Site'], "$pairing\n");
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('my-site: read, 1 patch', $out);
+        self::assertStringNotContainsString(str_repeat('c', 64), $out);
+
+        self::assertStringContainsString('fresh', $this->command(['site', 'list'])[1]);
+        self::assertStringNotContainsString("\x1b", $this->command(['site', 'show', 'my-site'])[1]);
+        self::assertStringContainsString('my-site-2', $this->command(['site', 'add', 'My Site'], "$pairing\n")[1]);
+    }
+
+    public function testASiteThatDoesNotAnswerKeepsItsOldListButIsNotUpToDate(): void
+    {
+        $this->command(['site', 'add', 'a'], Pairing::encode('https://example.org/', str_repeat('c', 64)));
+
+        foreach ([[null, 'unreachable'], [[500, ''], 'unreachable'], [[404, ''], 'refused'], [[200, '<html>'], 'refused']] as [$answer, $state]) {
+            $this->answer = $answer;
+            [$code, $out] = $this->command(['check']);
+            self::assertSame(1, $code);
+            self::assertStringContainsString("a: $state", $out);
+            self::assertStringContainsString('1 patch (old)', $this->command(['site', 'list'])[1]);
+        }
+    }
+
+    public function testAnOldInventoryIsStale(): void
+    {
+        $store = new SiteStore($this->directory);
+        $this->command(['site', 'add', 'a'], Pairing::encode('https://example.org/', str_repeat('c', 64)));
+        $reading = $store->reading('a');
+
+        self::assertSame(SiteState::Stale, $reading->state((int) $reading->readAt + Reading::STALE_AFTER + 1));
+    }
+
+    public function testWrongUse(): void
+    {
+        self::assertSame(2, $this->command(['site', 'add', 'a'], "nonsense\n")[0]);
+        self::assertSame(2, $this->command(['check', 'none'])[0]);
+        self::assertSame(2, $this->command(['site', 'remove', '../x'])[0]);
+        self::assertSame(2, $this->command([])[0]);
+    }
+
+    /**
+     * @param list<string> $args
+     * @return array{int, string}
+     */
+    private function command(array $args, string $input = ''): array
+    {
+        $in = fopen('php://memory', 'w+');
+        $out = fopen('php://memory', 'w+');
+        self::assertNotFalse($in);
+        self::assertNotFalse($out);
+        fwrite($in, $input);
+        rewind($in);
+        $code = (new Application(new SiteStore($this->directory), $this, $in, $out))->run($args);
+
+        return [$code, (string) stream_get_contents($out, -1, 0)];
+    }
+}

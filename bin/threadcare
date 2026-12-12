@@ -1,0 +1,15 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$data = getenv('THREADCARE_DATA') ?: dirname(__DIR__) . '/data';
+
+exit((new ThreadCare\Cli\Application(
+    new ThreadCare\Site\SiteStore($data),
+    new ThreadCare\Remote\StreamTransport(),
+    STDIN,
+    STDOUT,
+))->run(array_slice($argv, 1)));

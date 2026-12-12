@@ -1,6 +1,6 @@
 # Phase 1 - Overview and mails, read only (stage 1)
 
-Status: **in progress (2026-12-12). Work packages 1 to 3 are built.** The decisions of section 7 are settled.
+Status: **in progress (2026-12-12). Work packages 1 to 4 are built.** The decisions of section 7 are settled.
 
 ## 1. Goal
 
@@ -62,7 +62,7 @@ An offered version counts only if it is newer than the installed one (spike 2: J
 
 The order is the order of work. After package 4 ThreadCare is usable from the command line.
 
-One point of the stack comes with package 4: the test sites have to be reachable from the `web` container under the address they were installed with ([tests/stack/README.md](../tests/stack/README.md)).
+The open point of the stack is settled: the sites answer signed requests under the name of their service, although they were installed as `localhost:<port>` ([tests/stack/README.md](../tests/stack/README.md)).
 
 ## 5. Tests
 

@@ -72,6 +72,7 @@ A daily or weekly summary by e-mail, plus a mail at once when something failed.
 | Major (**x**) | manual |
 | Version that cannot be classified | manual |
 
+- The core of WordPress counts differently: a new x.y (6.8 to 6.9) is a major update. A renewed translation counts as a patch.
 - A rule per site, with exceptions per component (never, manual, automatic).
 - A maintenance window per site.
 - Optional waiting time: only versions that are some days old.
