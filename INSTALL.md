@@ -46,7 +46,7 @@ php tools/build-connector.php wordpress
 They lie in `dist/`.
 
 - **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. Leave *ThreadCare may* on *Report only*: ThreadCare cannot start updates yet. Switch Joomla's automatic core updates off.
-- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string.
+- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. Leave *ThreadCare may* on *Report only*: ThreadCare cannot start updates yet.
 
 In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 

@@ -185,6 +185,19 @@ services:
       - wordpressfloor_data:/var/www/html
       - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
 
+  # thrown away and made anew by tests/stack/update-test-wordpress-core.sh, which updates its WordPress
+  wordpresscore:
+    <<: *site
+    profiles: ["wordpress"]
+    image: wordpress:${WORDPRESSCORE_TAG:-7.1-php8.4-apache}
+    ports:
+      - "127.0.0.1:8723:80"
+    environment:
+      LOOPBACK_PORT: 8723
+    volumes:
+      - wordpresscore_data:/var/www/html
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
   # PHP tooling; not started by "up":
   #   docker compose --profile tools run --rm tools composer install
   #   docker compose --profile tools run --rm tools composer check
@@ -201,6 +214,7 @@ services:
       - wordpress7_data:/wordpress7
       - wordpress6_data:/wordpress6
       - wordpressfloor_data:/wordpressfloor
+      - wordpresscore_data:/wordpresscore
 
 networks:
   # the shared Traefik of the machine; without one: docker network create dev-proxy
@@ -217,4 +231,5 @@ volumes:
   wordpress7_data:
   wordpress6_data:
   wordpressfloor_data:
+  wordpresscore_data:
   composer_cache:

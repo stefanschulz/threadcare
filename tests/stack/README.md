@@ -38,3 +38,5 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 `tests/stack/update-test-joomla.sh`, after `pair-joomla.sh`, updates extensions and a template on the three Joomla sites under each setting of *ThreadCare may*. It makes its extensions and their update server (`tc-test/` in the site) anew on every run and leaves the sites on *Report only*.
 
 `tests/stack/update-test-joomla-core.sh [image tag]` updates Joomla itself, starting from 5.4, 6 and 5.2 on PHP 8.1. It makes a site of its own on port 8713 for each (service `joomlacore`, database `joomlacore`) and removes it again when all went well; the other sites keep their old releases, which the other tests rely on.
+
+`tests/stack/update-test-wordpress.sh`, after `pair-wordpress.sh`, does the same as the Joomla script for a plugin, a theme and a translation on the three WordPress sites. `tests/stack/update-test-wordpress-core.sh` updates WordPress itself on a throw-away site on port 8723 (service `wordpresscore`, database `wpcore`), from 6.0 on PHP 7.4, from 6 and from 7.1.

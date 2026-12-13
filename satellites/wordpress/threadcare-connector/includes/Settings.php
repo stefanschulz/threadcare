@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\WordPress;
 
+use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Pairing;
 
 defined('ABSPATH') || exit;
@@ -29,6 +30,11 @@ final class Settings
                 delete_option(Door::OPTION);
             }
         }
+        if (isset($_POST['threadcare_allows'])) {
+            check_admin_referer('threadcare_allows');
+            $choice = (string) wp_unslash($_POST['threadcare_allows']);
+            update_option('threadcare_allows', in_array($choice, Allows::ALL, true) ? $choice : Allows::REPORT, false);
+        }
         $secret = get_option(Door::OPTION);
         $paired = is_string($secret) && $secret !== '';
 
@@ -45,6 +51,18 @@ final class Settings
         wp_nonce_field('threadcare_pairing');
         echo '<input type="hidden" name="threadcare_pairing" value="' . ($paired ? 'off' : 'on') . '">';
         submit_button($paired ? 'Switch pairing off' : 'Switch pairing on', $paired ? 'delete' : 'primary');
+        echo '</form>';
+        echo '<form method="post"><h2>ThreadCare may</h2>';
+        wp_nonce_field('threadcare_allows');
+        foreach ([
+            Allows::REPORT => 'Report only',
+            Allows::SMALL => 'Install small updates (patch and minor, and translations)',
+            Allows::EVERYTHING => 'Install every update',
+        ] as $value => $label) {
+            echo '<p><label><input type="radio" name="threadcare_allows" value="' . esc_attr($value) . '"'
+                . checked(Collector::allows(), $value, false) . '> ' . esc_html($label) . '</label></p>';
+        }
+        submit_button('Save');
         echo '</form></div>';
     }
 }

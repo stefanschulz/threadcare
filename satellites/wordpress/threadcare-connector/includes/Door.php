@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\WordPress;
 
+use ThreadCare\Protocol\Call;
+use ThreadCare\Protocol\JobStore;
 use ThreadCare\Protocol\ReplayStore;
 use ThreadCare\Protocol\Signature;
 
@@ -16,7 +18,8 @@ final class Door
     public const OPTION = 'threadcare_secret';
 
     private static bool $answered = false;
-    private static ?bool $asked = null;
+    private static ?Call $asked = null;
+    private static bool $looked = false;
 
     /**
      * Called as the plugin is loaded. Another plugin may end a request of the backend before the answer is made, or while
@@ -28,7 +31,7 @@ final class Door
             return;
         }
         register_shutdown_function(static function (): void {
-            if (self::$answered || !self::asked()) {
+            if (self::$answered || self::asked() === null) {
                 return;
             }
             while (ob_get_level() > 0 && ob_end_clean()) {
@@ -43,7 +46,7 @@ final class Door
         if (!isset($_GET['threadcare'])) {
             return;
         }
-        if (!self::asked()) {
+        if (self::asked() === null) {
             // the theme's own "not found" page
             global $wp_query;
             $wp_query->set_404();
@@ -58,20 +61,25 @@ final class Door
     /** /wp-admin/admin-ajax.php?action=threadcare */
     public static function answerBackend(): void
     {
-        if (!self::asked()) {
+        if (self::asked() === null) {
             // as WordPress answers an action nobody has
             wp_die('0', 400);
         }
         self::send(true);
     }
 
-    /** Whether this is a request of ThreadCare that may be answered. Looked at once: a second look would be a replay. */
-    private static function asked(): bool
+    /** The call, if this is a request of ThreadCare that may be answered. Looked at once: a second look would be a replay. */
+    private static function asked(): ?Call
     {
-        return self::$asked ?? (self::$asked = self::verify());
+        if (!self::$looked) {
+            self::$looked = true;
+            self::$asked = self::verify();
+        }
+
+        return self::$asked;
     }
 
-    private static function verify(): bool
+    private static function verify(): ?Call
     {
         $secret = get_option(self::OPTION);
         $body = (string) file_get_contents('php://input', false, null, 0, 4096);
@@ -87,15 +95,20 @@ final class Door
             (string) ($_SERVER['HTTP_X_THREADCARE_SIGNATURE'] ?? ''),
             time()
         ) !== null;
-        $call = json_decode($body, true);
 
-        return !$refused && is_array($call) && ($call['call'] ?? null) === 'inventory';
+        return $refused ? null : Call::fromJson($body);
     }
 
     private static function send(bool $backend): void
     {
         ob_start();
-        $json = (new Collector())->collect($backend)->toJson();
+        $call = self::asked();
+        if ($call->name === Call::INVENTORY) {
+            $json = (new Collector())->collect($backend)->toJson();
+        } else {
+            $updater = new Updater(new JobStore(wp_upload_dir(null, false)['basedir'] . '/threadcare/jobs'), Collector::allows(), $backend);
+            $json = ($call->job !== null ? $updater->update($call->job) : $updater->status((string) $call->jobId))->toJson();
+        }
         self::$answered = true;
         // nothing that another plugin printed may get into the answer
         ob_end_clean();

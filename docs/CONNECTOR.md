@@ -69,7 +69,7 @@ An offer that is not newer than the installed version counts as none. Translatio
 
 ## 3a. The calls `update` and `status`
 
-The Joomla connector from 0.2.0 on answers them; WordPress follows (docs/PHASE2.md, package 5). An older connector answers them as it answers every unknown call, with "not found", and sends no `allows`. The number of the protocol stays: nothing is misread.
+The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on answer them. An older connector answers them as it answers every unknown call, with "not found", and sends no `allows`. The number of the protocol stays: nothing is misread.
 
 ```
 {"call":"update","job":"<16 to 64 of A-Za-z0-9_->","kind":"plugin","id":"akismet/akismet.php","from":"5.3","to":"5.4"}
@@ -132,4 +132,9 @@ A system plugin that fails to load takes the whole site with it, and the command
 - The same calls are answered at `<site>/wp-admin/admin-ajax.php?action=threadcare`, named in `backend`. There `is_admin()` is true from the start, so updaters that load only in the backend are seen. A refused request gets what WordPress answers to an unknown action (400, `0`). ThreadCare uses the path only on the scheme, host and port it is paired with, reads there once it knows it, and falls back to the paired address where it does not answer, saying so in the problems. Where a plugin ends the request before the answer, a paired caller is told where (the hook or the last file, and the folder).
 - WordPress is asked for updates only as often as it asks itself; what it answered last is reported, with `checkedAt`. In the backend, a search for plugins and themes that was not made by such a request, or is older than an hour, is made anew.
 - `problems` lists failed requests to `api.wordpress.org`. Update checks of paid plugins with their own servers are not watched. A plugin whose updater asks for a logged-in user is still not seen (docs/PHASE0.md, spike 4).
+- *Settings > ThreadCare* also sets what ThreadCare may do; *Report only* unless changed, also after updating the connector.
+- Updates run with WordPress's own upgraders, also in the backend. Before one, the search for plugins and themes is made anew, so that a changed download key is taken up. Refused where WordPress may not write its files directly, or PHP allows less than 64 MB or 30 s.
+- After any update WordPress installs pending translations by itself; a translation job asked for afterwards is refused, as it is no longer offered.
+- **WordPress itself** (`kind` `core`, `id` `wordpress` or `wordpress-major`) takes two steps: `update` replaces the files and leaves the job `running` with `step` `database`; `status` then brings the database up to the new code.
+- Jobs lie in `wp-content/uploads/threadcare/jobs/`.
 - Must-use plugins and drop-ins are not reported. A multisite is not tested.

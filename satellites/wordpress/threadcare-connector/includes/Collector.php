@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\WordPress;
 
+use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 
@@ -12,7 +13,7 @@ defined('ABSPATH') || exit;
 /** Reads what is installed and what WordPress's own update check offers (docs/PHASE0.md, spike 3). */
 final class Collector
 {
-    private const VERSION = '0.2.2';
+    private const VERSION = '0.3.0';
     /** Seconds after which the backend's own search for plugins and themes is made again. */
     private const FRESH = 3600;
     private const SEARCHED = 'threadcare_searched';
@@ -63,8 +64,31 @@ final class Collector
             min($checked) > 0 ? min($checked) : null,
             array_values(array_unique($problems)),
             // the path only: ThreadCare puts it on the host it is paired with
-            (string) wp_parse_url(admin_url('admin-ajax.php'), PHP_URL_PATH) . '?action=threadcare'
+            (string) wp_parse_url(admin_url('admin-ajax.php'), PHP_URL_PATH) . '?action=threadcare',
+            self::allows(),
+            $this->automatic()
         );
+    }
+
+    /** What the administrator set on Settings > ThreadCare. */
+    public static function allows(): string
+    {
+        $allows = get_option('threadcare_allows');
+
+        return in_array($allows, Allows::ALL, true) ? $allows : Allows::REPORT;
+    }
+
+    /** Before an update: the next search in the backend is made anew, as a changed download key is only taken up then. */
+    public static function forgetSearch(): void
+    {
+        delete_option(self::SEARCHED);
+    }
+
+    private function automatic(): bool
+    {
+        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+        return !(new \WP_Automatic_Updater())->is_disabled();
     }
 
     /**

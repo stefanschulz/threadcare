@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: ThreadCare Connector
- * Description: Lets ThreadCare read which updates are pending on this site. It changes nothing.
- * Version: 0.2.2
+ * Description: Lets ThreadCare read which updates are pending on this site. It installs them only if you allow it.
+ * Version: 0.3.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Stefan Schulz
@@ -16,6 +16,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__ . '/shared/load.php';
 require_once __DIR__ . '/includes/Door.php';
 require_once __DIR__ . '/includes/Collector.php';
+require_once __DIR__ . '/includes/Updater.php';
 require_once __DIR__ . '/includes/Settings.php';
 
 ThreadCare\WordPress\Door::watch();

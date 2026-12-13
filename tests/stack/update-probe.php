@@ -26,6 +26,9 @@ $body = match ($call) {
     'update' => Call::update(new Job($argv[3], $argv[4], $argv[5], $argv[6], $argv[7])),
     default => throw new InvalidArgumentException("Unknown call ."),
 };
+if (getenv('TC_BACKEND') !== false) {
+    $pairing['url'] = str_replace('/?threadcare=1', '/wp-admin/admin-ajax.php?action=threadcare', $pairing['url']);
+}
 $uri = parse_url($pairing['url'], PHP_URL_PATH) . '?' . parse_url($pairing['url'], PHP_URL_QUERY);
 [$status, $answer] = (new StreamTransport(90))->post($pairing['url'], Signature::headers($pairing['secret'], 'POST', $uri, $body), $body);
 echo "$status $answer\n";
