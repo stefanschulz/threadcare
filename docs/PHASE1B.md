@@ -1,6 +1,6 @@
 # Phase 1b: the frame of the web interface
 
-Status: **in progress (2026-12-13). Packages 1 and 2 are built.** It comes before stage 2, which adds pages and controls of its own and should find the menu and the look settled.
+Status: **in progress (2026-12-13). Packages 1 to 3 are built.** It comes before stage 2, which adds pages and controls of its own and should find the menu and the look settled.
 
 ## 1. Work packages
 
@@ -11,8 +11,9 @@ Each is useful by itself and is committed by itself.
 | 1 | **System** | One page *System* with the parts *Mail* and *Cron* (tabs, `?page=system&part=…`, no script). The menu entries *Mail* and *Cron* go; the menu is then *Sites*, *Add a site*, *System*. The hint in the overview, `INSTALL.md` and `docs/WEB.md` follow. |
 | 2 | **Light and dark** | A switch *Auto / Light / Dark* in the menu: a form that sets a cookie (with script, the page changes at once), from which the server writes `data-theme` on the page. *Auto* follows the system, as today. The login pages obey the cookie too. |
 | 3 | **Logo** | A logo of its own in place of the placeholder, of the same family as ThreadSafe's (graphite tile, brass thread): drafts first, the owner chooses. Then the mark in the menu, the favicon, and the files in `.design/`. |
+| 4 | **Menu** | An icon before every menu entry, and *Fold the menu* as in ThreadSafe: folded, the menu shows the icons only (the names stay for screen readers and as tooltips); on a narrow screen there is nothing to fold. The choice is kept per browser like the colour scheme: with script at once, without it a form. |
 
-**Done when:** mail and cron are set up from *System* alone, the chosen scheme holds across pages and logins, and the menu and the browser tab show the logo. The unit tests and the stack proof (`tests/Integration/WebTest.php`) pass.
+**Done when:** mail and cron are set up from *System* alone, the chosen scheme holds across pages and logins, the menu and the browser tab show the logo, and the menu folds to its icons. The unit tests and the stack proof (`tests/Integration/WebTest.php`) pass.
 
 ## 2. Decisions
 

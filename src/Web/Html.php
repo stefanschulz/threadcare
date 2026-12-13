@@ -9,9 +9,9 @@ use ThreadCare\Core\Version;
 /** The frame of every page. Addresses are relative ("?page=..."), so that any directory and any server works. */
 final class Html
 {
-    /** A placeholder until ThreadCare has a logo: a thread running round as an almost closed ring. */
-    private const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#1b232c"/>'
-        . '<circle cx="12" cy="12" r="6.5" fill="none" stroke="#e0a13d" stroke-width="2" stroke-dasharray="34 7"/></svg>';
+    /** The mark: the same as public/favicon.svg (see .design/README.md). */
+    public const LOGO_MARK = '<rect width="24" height="24" rx="4" fill="#1b232c"/><circle cx="12" cy="12" r="9" fill="none" stroke="#e0a13d" stroke-width="1.4"/><circle cx="8.6" cy="8.6" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><circle cx="15.4" cy="8.6" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><circle cx="8.6" cy="15.4" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><circle cx="15.4" cy="15.4" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><path d="M8.6 15.4L15.4 8.6M15.4 15.4L8.6 8.6" fill="none" stroke="#e0a13d" stroke-width="1.15" stroke-linecap="round"/>';
+    private const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true">' . self::LOGO_MARK . '</svg>';
 
     /** The colour schemes of the switch, with the icons of ThreadSafe. */
     private const THEMES = [
@@ -69,7 +69,7 @@ final class Html
 
         return Response::html(
             '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body>' . $frame . '</body></html>',
+            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );
     }

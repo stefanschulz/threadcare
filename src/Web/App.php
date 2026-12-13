@@ -46,7 +46,7 @@ final class App
         Html::theme($request->cookie(self::THEME_COOKIE));
 
         return $this->route($request)
-            ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
             ->withHeader('X-Content-Type-Options: nosniff')
             ->withHeader('Referrer-Policy: same-origin')
             ->withHeader('Cache-Control: no-store');

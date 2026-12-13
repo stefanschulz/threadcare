@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
+  <!-- For 16 px: the rim and the cross stitch, heavier, without the holes. -->
+  <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+  <path d="M8.5 15.5L15.5 8.5M15.5 15.5L8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

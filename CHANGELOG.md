@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A logo of its own, in the menu and as the favicon (.design/).
 - Colours of the states and the badges easier to tell apart, contrasts raised.
 - A switch Auto / Light / Dark in the menu.
 - The cron part of "System" with a crontab line, the command and Copy buttons (the first script of ThreadCare).

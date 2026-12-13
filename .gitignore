@@ -29,3 +29,5 @@
 
 .claude/handoff/
 .claude/worktrees/
+/.design/drafts/
+*.af~lock~
