@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The page of a site in tiles, like the overview.
 - The web interface in the style of ThreadSafe: menu on the left, figures, a filter and one tile for each site, a page for the cron address.
 - A hint about newer PHP releases, from php.net.
 - Development: the stack behind the local proxy (threadcare.localhost), demo sites in every state (tests/stack/demo.sh).

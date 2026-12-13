@@ -12,8 +12,6 @@ use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
-use ThreadCare\Update\Classifier;
-use ThreadCare\Update\Pending;
 use ThreadCare\Update\PhpReleases;
 
 /** The overview, the page of a site, adding, removing and reading one. For a logged-in administrator only (see {@see App}). */
@@ -89,53 +87,9 @@ final class SitePages
 
     private function site(Site $site, string $flash): Response
     {
-        $now = time();
-        $reading = $this->store->reading($site->id);
-        $state = $reading->state($now);
-        $inventory = $reading->inventory;
-        $facts = [
-            'State' => '<span class="state ' . $state->name . '">' . Html::e($state->value) . '</span>',
-            'Connector' => Html::e($site->url),
-            'Last attempt' => Html::time($reading->triedAt),
-            'Last read' => Html::time($reading->readAt),
-        ];
-        if ($inventory !== null) {
-            $memory = $inventory->memoryLimit < 0 ? 'no memory limit' : intdiv($inventory->memoryLimit, 1048576) . ' MB';
-            $facts['System'] = Html::e("$inventory->system $inventory->version");
-            $facts['PHP'] = Html::e($inventory->php) . ", $memory, $inventory->maxExecutionTime s";
-            $facts['Updates looked up'] = Html::time($inventory->checkedAt);
-            $facts['Pending'] = Html::e(Pending::summary($reading, $now));
-        }
-        $body = Html::notice($flash, 'ok') . Html::notice($reading->error) . '<dl>';
-        foreach ($facts as $term => $value) {
-            $body .= "<dt>$term</dt><dd>$value</dd>";
-        }
-        $body .= '</dl><form method="post" action="?page=check&amp;id=' . $site->id . '">' . Html::token($this->csrf) . '<button>Read now</button></form>';
-
-        if ($inventory !== null) {
-            foreach ($inventory->problems as $problem) {
-                $body .= Html::notice("The update check had a problem: $problem", 'warning');
-            }
-            $pending = '';
-            $all = '';
-            foreach ($inventory->components as $c) {
-                $cells = '<td>' . Html::e($c->kind) . '</td><th scope="row">' . Html::e($c->name) . '</th><td>' . Html::e($c->installed) . '</td>';
-                $all .= "<tr>$cells<td>" . ($c->enabled ? 'yes' : 'no') . '</td></tr>';
-                if ($c->offered !== null) {
-                    $kind = Classifier::classify($inventory->system, $c)->value;
-                    $pending .= "<tr><td><span class=\"kind $kind\">$kind</span></td>$cells<td>" . Html::e($c->offered) . '</td></tr>';
-                }
-            }
-            $body .= '<h2>Pending updates</h2>' . ($pending === '' ? '<p>None listed.</p>'
-                : '<div class="scroll"><table><thead><tr><th>Step</th><th>Kind</th><th>Name</th><th>Installed</th><th>Offered</th></tr></thead>'
-                    . "<tbody>$pending</tbody></table></div>")
-                . '<details><summary>Everything installed (' . count($inventory->components) . ')</summary>'
-                . '<div class="scroll"><table><thead><tr><th>Kind</th><th>Name</th><th>Installed</th><th>Enabled</th></tr></thead>'
-                . "<tbody>$all</tbody></table></div></details>";
-        }
-        $body .= '<h2>Remove</h2><form method="post" action="?page=remove&amp;id=' . $site->id . '">' . Html::token($this->csrf)
-            . '<label class="check"><input type="checkbox" name="sure" value="1"> Forget this site and its secret</label>'
-            . '<button class="danger">Remove the site</button></form>';
+        $overview = new Overview($this->store, $this->releases, $this->csrf);
+        // the error of the last attempt stands in the tile
+        $body = Html::notice($flash, 'ok') . $overview->detail($site, time());
 
         return $this->page($site->name, $body);
     }

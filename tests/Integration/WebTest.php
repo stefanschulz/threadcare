@@ -100,7 +100,7 @@ final class WebTest extends TestCase
         self::assertSame(count(self::SITES), substr_count($overview, 'data-state="Fresh"'));
         self::assertSame(1, substr_count($overview, 'data-state="Unreachable"'));
         self::assertStringNotContainsString('>Up to date</span></header>', $overview);
-        self::assertStringContainsString('Pending updates', $this->get('?page=site&id=joomla6')[1]);
+        self::assertStringContainsString('<h2>Installed</h2>', $this->get('?page=site&id=joomla6')[1]);
 
         // logged out, everything is closed
         $this->post('?page=logout', ['csrf' => $this->csrf($overview)]);

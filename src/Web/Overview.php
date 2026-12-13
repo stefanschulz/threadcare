@@ -14,7 +14,8 @@ use ThreadCare\Update\PhpReleases;
 use ThreadCare\Update\UpdateKind;
 
 /**
- * The body of the overview: figures, a filter and one tile for each site. There is no script; the filter is a group of radio
+ * The body of the overview (figures, a filter and one tile for each site) and of the page of a site, which is made of the same
+ * parts. There is no script; the filter is a group of radio
  * buttons that the stylesheet reads, so a new filter needs its rule in app.css.
  */
 final class Overview
@@ -68,8 +69,59 @@ final class Overview
             . '<a class="tile new" href="?page=add">+ Add a site</a></div>';
     }
 
+    /** The page of a site: its tile, how it is reached, its server, everything installed and the way to remove it. */
+    public function detail(Site $site, int $now): string
+    {
+        $reading = $this->store->reading($site->id);
+        $inventory = $reading->inventory;
+        $body = '<div class="tiles">' . $this->tile($site, $reading, $now, true)['html']
+            . self::facts('Connection', [
+                'Address' => $site->url,
+                'Last attempt' => Html::time($reading->triedAt),
+                'Last read' => Html::time($reading->readAt),
+                'Updates looked up' => Html::time($inventory?->checkedAt),
+            ]);
+        if ($inventory !== null) {
+            $body .= self::facts('Server', [
+                'Connector' => $inventory->connector,
+                'Memory limit' => $inventory->memoryLimit < 0 ? 'none' : intdiv($inventory->memoryLimit, 1048576) . ' MB',
+                'Time limit' => $inventory->maxExecutionTime > 0 ? "$inventory->maxExecutionTime s" : 'none',
+            ]);
+        }
+        $body .= '</div>';
+        if ($inventory !== null) {
+            $components = $inventory->components;
+            usort($components, static fn (Component $a, Component $b): int => [$a->kind !== 'core', $a->kind, strtolower($a->name)]
+                <=> [$b->kind !== 'core', $b->kind, strtolower($b->name)]);
+            $items = '';
+            foreach ($components as $c) {
+                $newer = $c->offered === null ? '<span></span><span></span>'
+                    : self::offer($c->offered, Classifier::classify($inventory->system, $c)->value);
+                $items .= '<li><span>' . Html::e($c->name) . '<small>' . Html::e($c->kind) . ($c->enabled ? '' : ', disabled') . '</small></span>'
+                    . '<span class="ver">' . Html::e($c->installed) . '</span>' . $newer . '</li>';
+            }
+            $body .= '<section class="tile wide"><header><h2>Installed</h2><span class="badge">' . count($components) . '</span></header>'
+                . '<ul class="installed">' . $items . '</ul></section>';
+        }
+
+        return $body . '<section class="tile wide"><header><h2>Remove</h2></header><form method="post" action="?page=remove&amp;id=' . Html::e($site->id) . '">'
+            . Html::token($this->csrf) . '<label class="check"><input type="checkbox" name="sure" value="1"> Forget this site and its secret</label>'
+            . '<button class="danger">Remove the site</button></form></section>';
+    }
+
+    /** @param array<string, string> $facts */
+    private static function facts(string $title, array $facts): string
+    {
+        $rows = '';
+        foreach ($facts as $label => $value) {
+            $rows .= '<div><dt>' . $label . '</dt><dd>' . Html::e($value) . '</dd></div>';
+        }
+
+        return '<section class="tile"><header><h2>' . $title . '</h2></header><dl class="rows facts-rows">' . $rows . '</dl></section>';
+    }
+
     /** @return array{name: string, rank: int, tags: list<string>, pending: int, major: int, html: string} */
-    private function tile(Site $site, Reading $reading, int $now): array
+    private function tile(Site $site, Reading $reading, int $now, bool $detail = false): array
     {
         $state = $reading->state($now);
         $inventory = $reading->inventory;
@@ -136,8 +188,8 @@ final class Overview
 
         $id = Html::e($site->id);
         $html = '<article class="tile ' . $level . ' t-' . implode(' t-', $tags) . '" data-state="' . $state->name . '">'
-            . '<header><h2>' . Html::e($site->name) . '</h2><span class="badge ' . $level . '">' . $word . '</span></header>' . $body
-            . '<div class="act"><a href="?page=site&amp;id=' . $id . '">Details</a><form method="post" action="?page=check&amp;id=' . $id . '">'
+            . '<header><h2>' . ($detail ? 'Status' : Html::e($site->name)) . '</h2><span class="badge ' . $level . '">' . $word . '</span></header>' . $body
+            . '<div class="act">' . ($detail ? '' : '<a href="?page=site&amp;id=' . $id . '">Details</a>') . '<form method="post" action="?page=check&amp;id=' . $id . '">'
             . Html::token($this->csrf) . '<button>Read now</button></form></div></article>';
 
         return ['name' => $site->name, 'rank' => $rank, 'tags' => $tags, 'pending' => $pending, 'major' => $major, 'html' => $html];
