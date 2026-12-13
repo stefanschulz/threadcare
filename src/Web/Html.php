@@ -31,7 +31,7 @@ final class Html
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {
             $menu = '';
-            foreach ($links ? ['' => 'Sites', 'add' => 'Add a site', 'mail' => 'Mail', 'cron' => 'Cron'] : [] as $page => $label) {
+            foreach ($links ? ['' => 'Sites', 'add' => 'Add a site', 'system' => 'System'] : [] as $page => $label) {
                 $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ">$label</a>";
             }
             $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'
@@ -41,9 +41,20 @@ final class Html
 
         return Response::html(
             '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="stylesheet" href="app.css"></head><body>' . $frame . '</body></html>',
+            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );
+    }
+
+    /** The parts of the page "System", one at a time. */
+    public static function systemTabs(string $current): string
+    {
+        $tabs = '';
+        foreach (['mail' => 'Mail', 'cron' => 'Cron'] as $part => $label) {
+            $tabs .= '<a href="?page=system&amp;part=' . $part . '"' . ($part === $current ? ' aria-current="page"' : '') . ">$label</a>";
+        }
+
+        return '<div class="tabs">' . $tabs . '</div>';
     }
 
     public static function token(string $csrf): string

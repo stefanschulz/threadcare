@@ -26,7 +26,7 @@ With a shell, the password can be set there instead, as the same user as the web
 
 ## 2. Regular reading
 
-The page *Cron* shows the address `…/cron/<secret>`. Let a cron job or a cron service call it every 5 to 15 minutes, for example:
+The page *System*, part *Cron*, shows the address `…/cron/<secret>`. Let a cron job or a cron service call it every 5 to 15 minutes, for example:
 
 ```bash
 */10 * * * * curl -fsS https://care.example.org/cron/<secret> >/dev/null
@@ -52,7 +52,7 @@ In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: 
 
 ## 4. Mail
 
-On the page *Mail*: recipient, sender, daily or weekly, and `mail()` or SMTP. Send the test mail.
+On the page *System*, part *Mail*: recipient, sender, daily or weekly, and `mail()` or SMTP. Send the test mail.
 
 ## Keeping it
 

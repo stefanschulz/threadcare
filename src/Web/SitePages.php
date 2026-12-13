@@ -40,7 +40,9 @@ final class SitePages
 
             return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash));
         }
-        if ($page === 'cron') {
+        if ($page === 'system') {
+            // the part "mail" is MailPage's
+
             return $this->cronPage();
         }
         if ($page === 'add') {
@@ -76,16 +78,30 @@ final class SitePages
         return $this->page('Not found', '<p>There is no such page.</p>', 404);
     }
 
+    /** A line with a button that copies it (app.js does the copying). */
+    private static function copyable(string $id, string $text): string
+    {
+        return '<p class="copyline"><code id="' . $id . '">' . Html::e($text) . '</code><button type="button" class="js-only" data-copy="#' . $id . '">Copy</button></p>';
+    }
+
     private function cronPage(): Response
     {
         $base = substr($this->request->path, 0, (int) strrpos($this->request->path, '/'));
         $base = str_ends_with($base, '/cron') ? '' : $base;
         $address = ($this->request->https ? 'https://' : 'http://') . $this->request->header('host') . $base . $this->cron->path();
         $last = $this->cron->lastCall();
-        $body = '<dl class="facts"><dt>Last call</dt><dd>' . Html::time($last) . '</dd><dt>Address</dt><dd><code>' . Html::e($address) . '</code></dd></dl>'
-            . '<p>Let a cron job or a cron service call this address every few minutes. Keep it secret.</p>';
+        $command = '*/10 * * * * php ' . dirname(__DIR__, 2) . '/bin/threadcare cron';
+        $body = Html::systemTabs('cron')
+            . ($last === null ? '<p class="notice warning">The cron address has not been called yet.</p>' : '<p>Last call: ' . Html::time($last) . '</p>')
+            . '<p class="hint">The sites are read and the mails are sent only when something calls ThreadCare every few minutes: a cron job that '
+            . 'fetches the address below, or one that runs the command. Either is enough.</p>'
+            . '<h2>The address</h2>' . self::copyable('cron-address', $address)
+            . self::copyable('cron-address-line', "*/10 * * * * curl -fsS '$address' >/dev/null")
+            . '<p class="hint">Keep the address secret. It is in every access log of the web server that sees it.</p>'
+            . '<h2>The command</h2>' . self::copyable('cron-command', $command)
+            . '<p class="hint">The line for a crontab, if the host has one. Run it as the user of the web server.</p>';
 
-        return $this->page('Cron', $body, 200, 'cron');
+        return $this->page('System', $body, 200, 'system');
     }
 
     private function site(Site $site, string $flash, string $error = ''): Response

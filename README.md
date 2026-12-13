@@ -36,7 +36,7 @@ Without the phone and the codes: `php bin/threadcare admin two-factor off`. A fo
 
 ## Mail
 
-The page *Mail* sets up where mails go, with `mail()` of the host or SMTP, and sends a test mail. ThreadCare sends a summary daily or weekly, also when there is nothing to report, and one mail when a site stops answering (two failed attempts in a row). Both leave with a call of the cron address: without it, nothing is mailed. `php bin/threadcare mail summary` sends the summary at once.
+The page *System*, part *Mail*, sets up where mails go, with `mail()` of the host or SMTP, and sends a test mail. ThreadCare sends a summary daily or weekly, also when there is nothing to report, and one mail when a site stops answering (two failed attempts in a row). Both leave with a call of the cron address: without it, nothing is mailed. `php bin/threadcare mail summary` sends the summary at once.
 
 ## Regular reading
 

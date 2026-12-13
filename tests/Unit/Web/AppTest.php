@@ -62,7 +62,7 @@ final class AppTest extends TestCase implements Transport
     {
         (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
 
-        foreach (['add', 'site', 'check', 'edit', 'remove', 'cron'] as $page) {
+        foreach (['add', 'site', 'check', 'edit', 'remove', 'system'] as $page) {
             self::assertContains('Location: ?page=login', $this->call('GET', $page)->headers, $page);
         }
         self::assertSame(403, $this->call('POST', 'login', ['password' => 'wrong password'])->status);
@@ -100,7 +100,9 @@ final class AppTest extends TestCase implements Transport
         self::assertStringContainsString('1 active', $overview);
         self::assertStringContainsString('1 update</span>', $overview);
         self::assertStringNotContainsString('<script>', $overview);
-        self::assertStringContainsString('/cron/', $this->call('GET', 'cron')->body);
+        $cron = $this->call('GET', 'system', query: ['part' => 'cron'])->body;
+        self::assertStringContainsString('/cron/', $cron);
+        self::assertStringContainsString('data-copy="#cron-address"', $cron);
 
         $id = ['id' => 'my-site'];
         self::assertSame(400, $this->call('POST', 'edit', ['csrf' => $csrf, 'name' => ''], query: $id)->status);
@@ -130,14 +132,14 @@ final class AppTest extends TestCase implements Transport
     public function testTheMailPasswordIsNeitherShownNorTakenToAnotherServer(): void
     {
         $this->logIn();
-        $form = ['csrf' => $this->csrf($this->call('GET', 'mail')->body), 'to' => 'to@example.org', 'from' => 'from@example.org',
+        $form = ['csrf' => $this->csrf($this->call('GET', 'system')->body), 'to' => 'to@example.org', 'from' => 'from@example.org',
             'summary' => 'daily', 'transport' => 'smtp', 'host' => 'mail.example', 'port' => '587', 'security' => 'starttls',
             'user' => 'me', 'password' => 'smtp-secret'];
-        self::assertStringNotContainsString('smtp-secret', $this->call('POST', 'mail', $form)->body);
+        self::assertStringNotContainsString('smtp-secret', $this->call('POST', 'system', $form)->body);
 
-        $this->call('POST', 'mail', ['password' => ''] + $form);
+        $this->call('POST', 'system', ['password' => ''] + $form);
         self::assertSame('smtp-secret', MailSettings::load($this->data)?->password);
-        $this->call('POST', 'mail', ['password' => '', 'host' => 'other.example'] + $form);
+        $this->call('POST', 'system', ['password' => '', 'host' => 'other.example'] + $form);
         self::assertSame('', MailSettings::load($this->data)->password);
     }
 

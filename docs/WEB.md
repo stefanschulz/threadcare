@@ -4,15 +4,15 @@ Installation: [INSTALL.md](../INSTALL.md). Code: `public/index.php`, `src/Web/`,
 
 ## Pages
 
-Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. There is no script. A menu stands on the left (on a narrow screen on top).
+Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script; the only one, `app.js`, adds the *Copy* buttons. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
 
 | Page | Content |
 |---|---|
 | overview | figures, a filter and one tile for each site, see below |
 | `?page=site&id=…` | the tile of the site, how it is reached, its server, everything installed with the newer versions, *Read now*; change the name or pair again (the id and what was read stay); remove |
 | `?page=add` | name and pairing string |
-| `?page=mail` | mail settings, test mail, the error of the last attempt to send |
-| `?page=cron` | the cron address and when it was last called |
+| `?page=system` (`&part=mail`) | mail settings, test mail, the error of the last attempt to send |
+| `?page=system&part=cron` | when it was last called; the cron address, a crontab line for it and the command, each with a *Copy* button |
 
 ## The overview
 

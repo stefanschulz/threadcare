@@ -43,7 +43,7 @@ final class App
     public function handle(Request $request): Response
     {
         return $this->route($request)
-            ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
             ->withHeader('X-Content-Type-Options: nosniff')
             ->withHeader('Referrer-Policy: same-origin')
             ->withHeader('Cache-Control: no-store');
@@ -104,7 +104,7 @@ final class App
         }
 
         $sites = new SitePages(new SiteStore($this->data), new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf);
-        $response = $page === 'mail'
+        $response = $page === 'system' && $request->query('part') !== 'cron'
             ? (new MailPage($this->data, $this->mailer, $request, $csrf))->handle()
             : $sites->handle($page, $session);
         $this->sessions->save($token, $session);

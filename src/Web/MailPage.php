@@ -79,11 +79,11 @@ final class MailPage
             return "$html</select></label>";
         };
 
-        return Html::page('Mail', Html::notice($error) . Html::notice($ok, 'ok')
+        return Html::page('System', Html::systemTabs('mail') . Html::notice($error) . Html::notice($ok, 'ok')
             . ($last === '' ? '' : Html::notice("The last mail was not sent. $last", 'warning'))
             . ($s === null ? '<p>No mail is sent until this is set up.</p>' : '')
             . '<p>A summary of all sites, and a mail when a site stops answering. Mails are sent by the cron address.</p>'
-            . '<form method="post" action="?page=mail" class="card">' . Html::token($this->csrf)
+            . '<form method="post" action="?page=system&amp;part=mail" class="card">' . Html::token($this->csrf)
             . $input('to', 'Recipient', $s->to ?? '', 'email')
             . $input('from', 'Sender', $s->from ?? '', 'email')
             . $select('summary', 'Summary', ['daily' => 'Daily', 'weekly' => 'Weekly'], $s->summary ?? 'weekly')
@@ -94,6 +94,6 @@ final class MailPage
             . $input('user', 'SMTP user', $s->user ?? '')
             . '<label>SMTP password' . (($s->password ?? '') === '' ? '' : ' (stored; leave empty to keep it)')
             . '<input type="password" name="password" autocomplete="new-password"></label>'
-            . '<button name="save" value="1">Save</button> <button name="test" value="1">Save and send a test mail</button></form>', $this->csrf, $status, true, 'mail');
+            . '<button name="save" value="1">Save</button> <button name="test" value="1">Save and send a test mail</button></form>', $this->csrf, $status, true, 'system');
     }
 }

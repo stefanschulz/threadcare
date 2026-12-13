@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The cron part of "System" with a crontab line, the command and Copy buttons (the first script of ThreadCare).
+- Mail and cron are parts of one page "System".
 - A site can be renamed and paired again.
 - The page of a site in tiles, like the overview.
 - The web interface in the style of ThreadSafe: menu on the left, figures, a filter and one tile for each site, a page for the cron address.

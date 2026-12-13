@@ -66,14 +66,14 @@ final class WebTest extends TestCase
         foreach ($pairings as $name => $pairing) {
             self::assertSame(303, $this->post('?page=add', ['csrf' => $csrf, 'name' => $name, 'pairing' => $pairing])[0], $name);
         }
-        self::assertSame(200, $this->post('?page=mail', [
+        self::assertSame(200, $this->post('?page=system&part=mail', [
             'csrf' => $csrf, 'to' => $mailbox, 'from' => 'threadcare@example.org', 'summary' => 'daily',
             'transport' => 'smtp', 'host' => 'mailpit', 'port' => '1025', 'security' => 'none',
         ])[0]);
 
         // nothing read yet, as far as ThreadCare knows: from here the cron address alone does the work
         array_map(unlink(...), glob(self::DATA . '/readings/*.json') ?: []);
-        preg_match('#/(cron/[0-9a-f]{64})#', $this->get('?page=cron')[1], $cron);
+        preg_match('#/(cron/[0-9a-f]{64})#', $this->get('?page=system&part=cron')[1], $cron);
         $this->cookies = [];
         $calls = 0;
         do {

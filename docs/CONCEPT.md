@@ -126,7 +126,7 @@ For ThreadSafe `done` means *written and complete*, not *proven restorable* (PHA
 
 ## 10. Stages
 
-Each stage is useful by itself.
+Each stage is useful by itself. The web interface may use small scripts of its own (the rule is in [PHASE1B.md](PHASE1B.md), section 2). Before stage 2 comes a small phase for the frame of the web interface ([PHASE1B.md](PHASE1B.md)). Updating ThreadCare itself is wanted later; it belongs to no stage yet.
 
 | Stage | Content | Needs ThreadSafe work |
 |---|---|---|

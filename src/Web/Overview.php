@@ -15,7 +15,7 @@ use ThreadCare\Update\UpdateKind;
 
 /**
  * The body of the overview (figures, a filter and one tile for each site) and of the page of a site, which is made of the same
- * parts. There is no script; the filter is a group of radio
+ * parts. The filter needs no script: it is a group of radio
  * buttons that the stylesheet reads, so a new filter needs its rule in app.css.
  */
 final class Overview
@@ -49,7 +49,7 @@ final class Overview
         usort($tiles, static fn (array $a, array $b): int => [$a['rank'], -$a['pending'], $a['name']] <=> [$b['rank'], -$b['pending'], $b['name']]);
 
         $body = Html::notice($flash, 'ok') . ($lastCall === null
-            ? '<p class="notice warning">The sites are not read by themselves yet: set up the <a href="?page=cron">cron address</a>.</p>'
+            ? '<p class="notice warning">The sites are not read by themselves yet: set up the <a href="?page=system&amp;part=cron">cron address</a>.</p>'
             : '<p class="hint">Last cron call ' . self::ago($now - $lastCall) . '</p>');
         if ($tiles === []) {
             return $body . '<p>No site yet. <a href="?page=add">Add the first one.</a></p>';
