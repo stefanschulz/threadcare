@@ -133,7 +133,7 @@ final class Overview
         $body .= $history . '<section class="tile wide"><header><h2>Edit</h2></header><form class="edit" method="post" action="?page=edit&amp;id=' . Html::e($site->id) . '">'
             . Html::token($this->csrf) . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>'
             . '<label>New pairing string (only to pair again)<textarea name="pairing" rows="4" autocomplete="off" spellcheck="false"></textarea></label>'
-            . '<label class="check"><input type="checkbox" name="backup" value="none"' . ($site->backup === NoBackup::NAME ? ' checked' : '') . '> '
+            . '<label class="check" id="backup"><input type="checkbox" name="backup" value="none"' . ($site->backup === NoBackup::NAME ? ' checked' : '') . '> '
             . 'Update this site without a backup</label><p><small>Without this, ThreadCare does not update the site. There is no other backup source yet: '
             . 'if an update breaks the site, you restore it from your own backup.</small></p>'
             . '<label>A text the front page must show (checked around an update)<input name="check" maxlength="200" value="' . Html::e($site->checkText) . '"></label>'

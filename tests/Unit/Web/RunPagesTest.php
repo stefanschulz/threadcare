@@ -38,7 +38,7 @@ final class RunPagesTest extends TestCase
         ], 1000, [], null, 'small')));
         $pages = new RunPages($store, new RunStore($directory), $directory, static fn (int $t): StreamTransport => new StreamTransport($t), Notifier::mailer(...), new Request(), 'token');
 
-        self::assertStringContainsString('No backup source is chosen', $pages->section($site));
+        self::assertStringContainsString('<a href="#backup">', $pages->section($site));
 
         $section = $pages->section(new Site('a', 'A', $site->url, $site->secret, 'none'));
         self::assertStringContainsString('value="extension small"> ', $section);

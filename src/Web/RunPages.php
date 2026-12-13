@@ -64,7 +64,7 @@ final class RunPages
             return self::tile('Update', '<p>The connector of this site is too old to update. Install its newest version.</p>');
         }
         if ($site->backup !== NoBackup::NAME) {
-            return self::tile('Update', '<p>No backup source is chosen for this site. Choose one below, under <em>Edit</em>.</p>');
+            return self::tile('Update', '<p>No backup source is chosen for this site. <a href="#backup">Choose one under <em>Edit</em></a>.</p>');
         }
         $rows = '';
         $free = 0;
