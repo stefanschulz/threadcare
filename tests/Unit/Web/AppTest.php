@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Tests\Unit\Web;
+
+use PHPUnit\Framework\TestCase;
+use ThreadCare\Auth\AccountStore;
+use ThreadCare\Auth\Totp;
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+use ThreadCare\Protocol\Pairing;
+use ThreadCare\Remote\Transport;
+use ThreadCare\Tests\Support\TempDirectory;
+use ThreadCare\Web\App;
+use ThreadCare\Web\Request;
+use ThreadCare\Web\Response;
+
+/** Who gets to see and change what. */
+final class AppTest extends TestCase implements Transport
+{
+    use TempDirectory;
+
+    private const PASSWORD = 'correct horse battery';
+
+    private string $data;
+    private string $cookie = '';
+
+    protected function setUp(): void
+    {
+        $this->data = $this->tempDirectory() . '/data';
+    }
+
+    protected function tearDown(): void
+    {
+        $this->cleanUpTempDirectories();
+    }
+
+    public function post(string $url, array $headers, string $body): array
+    {
+        return [200, (new Inventory('0.1.0', 'joomla', '5.4.10', '8.3.0', -1, 0, [
+            new Component('extension', 'x', '<script>alert(1)</script>', '1.0.0', '1.0.1', true),
+        ], 1, []))->toJson()];
+    }
+
+    public function testTheFirstVisitNeedsTheKeyFromTheFile(): void
+    {
+        self::assertStringContainsString('setup-key.php', $this->call('GET', '')->body);
+        $form = ['password' => self::PASSWORD, 'repeat' => self::PASSWORD];
+
+        self::assertSame(403, $this->call('POST', '', ['key' => str_repeat('0', 64)] + $form)->status);
+        self::assertFalse((new AccountStore($this->data . '/account.json'))->exists());
+
+        preg_match('/[0-9a-f]{64}/', (string) file_get_contents($this->data . '/setup-key.php'), $key);
+        self::assertSame(303, $this->call('POST', '', ['key' => $key[0] ?? ''] + $form)->status);
+        self::assertFileDoesNotExist($this->data . '/setup-key.php');
+        self::assertStringContainsString('name="password"', $this->call('GET', '')->body);
+    }
+
+    public function testNothingIsOpenWithoutPasswordAndSecondFactor(): void
+    {
+        (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
+
+        foreach (['add', 'site', 'check', 'remove'] as $page) {
+            self::assertContains('Location: ?page=login', $this->call('GET', $page)->headers, $page);
+        }
+        self::assertSame(403, $this->call('POST', 'login', ['password' => 'wrong password'])->status);
+        self::assertSame('', $this->cookie);
+        self::assertSame(303, $this->call('POST', 'login', ['password' => self::PASSWORD])->status);
+        self::assertNotSame('', $this->cookie);
+
+        // the password alone leads to the second factor, wherever one tries to go
+        $page = $this->call('GET', 'add')->body;
+        self::assertStringContainsString('Set up the second factor', $page);
+        self::assertStringNotContainsString('name="pairing"', $page);
+        self::assertStringNotContainsString('Add a site', $page);
+        $this->call('POST', 'add', ['csrf' => $this->csrf($page), 'name' => 'x', 'pairing' => $this->pairing()]);
+        self::assertDirectoryDoesNotExist($this->data . '/sites');
+    }
+
+    public function testALoggedInAdministratorAddsAndReadsASite(): void
+    {
+        $secret = $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+        $form = ['name' => 'My <site>', 'pairing' => $this->pairing()];
+
+        self::assertSame(403, $this->call('POST', 'add', $form)->status, 'no token');
+        self::assertSame(403, $this->call('POST', 'add', ['csrf' => $csrf] + $form, ['origin' => 'https://evil.example'])->status);
+        self::assertDirectoryDoesNotExist($this->data . '/sites');
+
+        self::assertSame(303, $this->call('POST', 'add', ['csrf' => $csrf] + $form)->status);
+        $site = $this->call('GET', 'site', query: ['id' => 'my-site'])->body;
+        self::assertStringContainsString('My &lt;site&gt;', $site);
+        self::assertStringContainsString('1.0.1', $site);
+        self::assertStringNotContainsString('<script>', $site);
+        self::assertStringNotContainsString(str_repeat('c', 64), $site);
+        self::assertStringContainsString('1 patch', $this->call('GET', '')->body);
+
+        $this->call('POST', 'remove', ['csrf' => $csrf], query: ['id' => 'my-site']);
+        self::assertFileExists($this->data . '/sites/my-site.json', 'not without the tick');
+        $this->call('POST', 'remove', ['csrf' => $csrf, 'sure' => '1'], query: ['id' => 'my-site']);
+        self::assertFileDoesNotExist($this->data . '/sites/my-site.json');
+
+        // the next login asks for the factor, and the code of the enrolment is spent
+        $this->call('POST', 'logout', ['csrf' => $csrf]);
+        $this->call('POST', 'login', ['password' => self::PASSWORD]);
+        $page = $this->call('GET', '')->body;
+        self::assertStringContainsString('Second factor', $page);
+        self::assertSame(403, $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()))])->status);
+        self::assertSame(303, $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()) + 1)])->status);
+        self::assertStringContainsString('Add a site', $this->call('GET', '')->body);
+    }
+
+    /** @return string the secret of the second factor */
+    private function logIn(): string
+    {
+        (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
+        $this->call('POST', 'login', ['password' => self::PASSWORD]);
+        $page = $this->call('GET', '')->body;
+        preg_match('#Key: <code>([A-Z2-7 ]+)</code>#', $page, $match);
+        $secret = str_replace(' ', '', $match[1] ?? '');
+        $done = $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()))]);
+        self::assertStringContainsString('Recovery codes', $done->body);
+
+        return $secret;
+    }
+
+    private function pairing(): string
+    {
+        return Pairing::encode('https://example.org/index.php?threadcare=1', str_repeat('c', 64));
+    }
+
+    private function csrf(string $page): string
+    {
+        preg_match('/name="csrf" value="([0-9a-f]+)"/', $page, $match);
+
+        return $match[1] ?? '';
+    }
+
+    /**
+     * @param array<string, string> $post
+     * @param array<string, string> $headers
+     * @param array<string, string> $query
+     */
+    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = []): Response
+    {
+        $request = new Request(
+            $method,
+            ($page === '' ? [] : ['page' => $page]) + $query,
+            $post,
+            $this->cookie === '' ? [] : ['tc_session' => $this->cookie],
+            $headers + ['host' => 'care.example'],
+            true,
+            '192.0.2.1',
+        );
+        $response = (new App($this->data, fn (int $timeout): Transport => $this))->handle($request);
+        foreach ($response->headers as $line) {
+            if (preg_match('/^Set-Cookie: tc_session=([0-9a-f]*);/', $line, $match) === 1) {
+                $this->cookie = $match[1];
+            }
+        }
+
+        return $response;
+    }
+}

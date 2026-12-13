@@ -26,18 +26,21 @@ x-joomla-environment: &joomla-environment
 services:
   web:
     image: php:8.4-apache
-    command: ["bash", "-c", "a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
+    command: ["bash", "-c", "mkdir -p /var/threadcare && chown www-data:www-data /var/threadcare && a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
     ports:
       - "127.0.0.1:${WEB_PORT:-8700}:80"
     volumes:
       - ..:/srv/threadcare:ro
       - ./web-site.conf:/etc/apache2/sites-available/000-default.conf:ro
+      - web_data:/var/threadcare
+    environment:
+      THREADCARE_DATA: /var/threadcare
 
   # the same on a tight host (tests/stack/cron-test.sh)
   web-small:
     image: php:8.4-apache
     profiles: ["tools"]
-    command: ["bash", "-c", "a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
+    command: ["bash", "-c", "mkdir -p /var/threadcare && chown www-data:www-data /var/threadcare && a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
     ports:
       - "127.0.0.1:${WEB_SMALL_PORT:-8702}:80"
     volumes:
@@ -164,6 +167,7 @@ services:
       - ..:/app
       - composer_cache:/composer
       - cron_data:/cron-data
+      - web_data:/web-data
       # the WordPress sites, for WP-CLI
       - wordpress7_data:/wordpress7
       - wordpress6_data:/wordpress6
@@ -171,6 +175,7 @@ services:
 
 volumes:
   db_data:
+  web_data:
   cron_data:
   joomla5_data:
   joomla6_data:

@@ -4,49 +4,40 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
-use ThreadCare\Core\Version;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
 use ThreadCare\Site\SiteStore;
 
-/** What public/index.php answers. */
+/** What public/index.php answers: the cron address, or a page of the web interface. */
 final class FrontController
 {
     public function __construct(private readonly string $data)
     {
     }
 
-    /**
-     * @param array<mixed> $query
-     * @return array{int, string} status and plain text
-     */
-    public function handle(string $uri, array $query, int $maxExecutionTime): array
+    public function handle(Request $request): Response
     {
-        $path = (string) parse_url($uri, PHP_URL_PATH);
+        $transport = static fn (int $timeout): StreamTransport => new StreamTransport($timeout);
         // the second form is for servers that do not rewrite addresses
-        $secret = preg_match('#/cron/([^/]*)/?$#D', $path, $match) === 1 ? $match[1] : ($query['cron'] ?? null);
+        $secret = preg_match('#/cron/([^/]*)/?$#D', $request->path, $match) === 1 ? $match[1] : $request->query('cron');
         if ($secret === null) {
-            return [200, 'ThreadCare ' . Version::CURRENT . ": the web interface is not built yet.\n"];
+            return (new App($this->data, $transport))->handle($request);
         }
         $cron = new Cron($this->data);
-        if (!is_string($secret) || !$cron->accepts($secret)) {
-            return [404, "Not found.\n"];
+        if (!$cron->accepts($secret)) {
+            return Response::text("Not found.\n", 404);
         }
         ignore_user_abort(true);
         // 0 means no limit; a caller of the address still does not wait for ever
-        $budget = min($maxExecutionTime > 0 ? $maxExecutionTime : 30, 50);
-        $round = new Round(
-            new SiteStore($this->data),
-            static fn (int $timeout): StreamTransport => new StreamTransport($timeout),
-            static fn (): float => microtime(true),
-        );
+        $budget = min($request->maxExecutionTime > 0 ? $request->maxExecutionTime : 30, 50);
+        $round = new Round(new SiteStore($this->data), $transport, static fn (): float => microtime(true));
 
         // no names of sites: the answer may end up in the log of a cron service
-        return [200, $cron->alone(static function () use ($round, $budget): string {
+        return Response::text($cron->alone(static function () use ($round, $budget): string {
             $result = $round->run($budget);
 
             return "read {$result['done']}, left {$result['left']}\n";
-        })];
+        }))->withHeader('Cache-Control: no-store');
     }
 }

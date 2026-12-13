@@ -17,6 +17,8 @@ Compose file: `.docker/docker-compose.yml`, project `threadcare-dev`. All ports 
 
 `tests/stack/cron-test.sh` calls the cron address on `web-small` (http://localhost:8702, 5 s and 64 MB) until all paired sites are read.
 
+`composer test:integration` also drives the web interface on `web-small` if it is running (`docker compose --profile tools up -d web-small`); that **empties the data of `web-small`**. The development instance on http://localhost:8700 keeps its data in the volume `web_data`; its setup key is `/var/threadcare/setup-key.php` in the `web` container.
+
 The administrator of every test site is `seedadmin`; the password is the default of `SITE_ADMIN_PASSWORD` in the compose file.
 
 The images are not the newest releases, so the sites have updates pending, which is what the spikes need. Automatic updates of WordPress are switched off so that they stay pending.

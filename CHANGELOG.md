@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 1, work package 6: the web interface with password and second factor, overview and site page.
 - Phase 1, work package 5: the cron address, reading the due sites in steps.
 - Phase 1, work package 4: sites, reading their inventories, sorting updates, command line.
 - Phase 1, work package 3: the WordPress connector with `inventory`.

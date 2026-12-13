@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace ThreadCare\Cli;
 
 use InvalidArgumentException;
+use ThreadCare\Auth\AccountException;
+use ThreadCare\Auth\AccountStore;
+use ThreadCare\Auth\TwoFactorStore;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\Site;
-use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
-use ThreadCare\Update\UpdateKind;
+use ThreadCare\Update\Pending;
+use ThreadCare\Web\Sessions;
 
 /** bin/threadcare. Exit codes: 0 done, 1 a site could not be read, 2 wrong use. */
 final class Application
@@ -25,6 +28,8 @@ final class Application
         threadcare site remove <id>
         threadcare check [<id>]                              read one site, or all of them, now
         threadcare cron                                      the address to call regularly, and when it was called
+        threadcare admin password                            set the password of the web interface (asked for, or from stdin)
+        threadcare admin two-factor off                      the way back when the phone is lost
 
         TEXT;
 
@@ -40,6 +45,7 @@ final class Application
         private $in,
         private $out,
         private readonly ?Cron $cron = null,
+        private readonly ?string $data = null,
     ) {
         $this->checker = new Checker($store, $transport);
     }
@@ -63,6 +69,8 @@ final class Application
             array_slice($args, 0, 2) === ['site', 'remove'] && count($args) === 3 => $this->remove($args[2]),
             ($args[0] ?? '') === 'check' && count($args) <= 2 => $this->check($args[1] ?? null),
             $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
+            $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
+            $args === ['admin', 'two-factor', 'off'] && $this->data !== null => $this->factorOff($this->data),
             default => $this->fail(self::USAGE),
         };
     }
@@ -101,42 +109,11 @@ final class Application
                 $state->value,
                 $inventory === null ? '-' : "$inventory->system $inventory->version",
                 $inventory === null ? '-' : substr($inventory->php, 0, 6),
-                $this->summary($site->id, $state),
+                Pending::summary($reading, time()),
             ));
         }
 
         return 0;
-    }
-
-    private function summary(string $id, SiteState $state): string
-    {
-        $inventory = $this->store->reading($id)->inventory;
-        if ($inventory === null) {
-            return '-';
-        }
-        $counts = [];
-        foreach ($inventory->components as $component) {
-            if ($component->offered !== null) {
-                $kind = Classifier::classify($inventory->system, $component)->value;
-                $counts[$kind] = ($counts[$kind] ?? 0) + 1;
-            }
-        }
-        $parts = [];
-        foreach (UpdateKind::cases() as $kind) {
-            if (isset($counts[$kind->value])) {
-                $parts[] = "{$counts[$kind->value]} $kind->value";
-            }
-        }
-        $text = implode(', ', $parts);
-        if ($state !== SiteState::Fresh) {
-            return ($text === '' ? 'unknown' : "$text (old)");
-        }
-        // a site whose update sources failed may have more than it says
-        if ($inventory->problems !== []) {
-            return ($text === '' ? 'unknown' : $text) . ' (update check incomplete)';
-        }
-
-        return $text === '' ? 'up to date' : $text;
     }
 
     private function show(string $id): int
@@ -184,7 +161,7 @@ final class Application
         foreach ($sites as $site) {
             $reading = $this->checker->check($site, time());
             if ($reading->failure === null) {
-                $this->line("$site->id: read, " . $this->summary($site->id, SiteState::Fresh));
+                $this->line("$site->id: read, " . Pending::summary($reading, time()));
             } else {
                 $code = 1;
                 $this->line("$site->id: {$reading->failure->value} - " . self::clean($reading->error));
@@ -200,6 +177,43 @@ final class Application
         $this->line('  ' . $cron->path());
         $last = $cron->lastCall();
         $this->line($last === null ? 'It has not been called yet.' : 'Last call: ' . gmdate('Y-m-d H:i', $last) . ' UTC');
+
+        return 0;
+    }
+
+    private function password(string $data): int
+    {
+        // typed input is hidden where the terminal allows it
+        $typed = stream_isatty($this->in);
+        $hide = $typed && PHP_OS_FAMILY !== 'Windows' && function_exists('shell_exec');
+        if ($typed) {
+            fwrite($this->out, $hide ? 'New password: ' : 'New password (it will be visible): ');
+        }
+        if ($hide) {
+            shell_exec('stty -echo');
+        }
+        $password = rtrim((string) fgets($this->in), "\r\n");
+        if ($hide) {
+            shell_exec('stty echo');
+            $this->line('');
+        }
+        try {
+            (new AccountStore("$data/account.json"))->setPassword(AccountStore::DEFAULT_USER, $password);
+        } catch (AccountException $e) {
+            return $this->fail($e->getMessage() . "\n");
+        }
+        // whoever was logged in with the old password is out
+        (new Sessions("$data/sessions"))->destroyExcept('');
+        $this->line('The password of "' . AccountStore::DEFAULT_USER . '" is set.');
+
+        return 0;
+    }
+
+    private function factorOff(string $data): int
+    {
+        $was = (new TwoFactorStore("$data/two-factor.json"))->disable(AccountStore::DEFAULT_USER);
+        (new Sessions("$data/sessions"))->destroyExcept('');
+        $this->line($was ? 'The second factor is off. It is set up again at the next login.' : 'The second factor was not on.');
 
         return 0;
     }

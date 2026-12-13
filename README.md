@@ -2,7 +2,7 @@
 
 Update management for remote websites (Joomla and WordPress): one overview over all sites, and updates by rule with a backup before them. The update companion of ThreadSafe. Written in plain PHP 8.4.
 
-> **Early.** It reads sites from the command line; there is no web interface and no update yet. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
+> **Early.** It shows the pending updates of your sites, in the browser and on the command line; there is no mail and no update yet. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
 
 ## Documentation
 
@@ -26,9 +26,15 @@ php bin/threadcare check                                            # read all s
 
 Sites and what was read from them lie in `data/` (or the directory named by `THREADCARE_DATA`). The files under `data/sites/` hold the connector secrets: keep them private, and delete the pairing file after use.
 
+## Web interface
+
+Point the document root of the web server at `public/` (PHP 8.4 with `openssl`), and use HTTPS. The first visit asks for the key in `data/setup-key.php`, which proves that the installation is yours, and for a password of at least 10 characters. After the first login a second factor is set up with an authenticator app; keep the recovery codes.
+
+Without the phone and the codes: `php bin/threadcare admin two-factor off`. A forgotten password: `php bin/threadcare admin password`.
+
 ## Regular reading
 
-One address does the work: `https://<your installation>/cron/<secret>` (or `index.php?cron=<secret>` where addresses are not rewritten). `php bin/threadcare cron` shows the path and when it was last called. Let a cron job or a cron service call it every few minutes; each call reads the sites that are due, as far as its time reaches.
+The overview shows the address. It does the work: `https://<your installation>/cron/<secret>` (or `index.php?cron=<secret>` where addresses are not rewritten). `php bin/threadcare cron` shows the path and when it was last called. Let a cron job or a cron service call it every few minutes; each call reads the sites that are due, as far as its time reaches.
 
 The web server and the command line share `data/`, whose files only their owner can read: run `bin/threadcare` as the same user as the web server.
 

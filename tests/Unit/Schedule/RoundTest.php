@@ -13,6 +13,7 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Web\FrontController;
+use ThreadCare\Web\Request;
 
 final class RoundTest extends TestCase implements Transport
 {
@@ -77,13 +78,14 @@ final class RoundTest extends TestCase implements Transport
     public function testTheAddressNeedsItsSecret(): void
     {
         $front = new FrontController($this->directory);
-        self::assertSame(404, $front->handle('/cron/' . str_repeat('0', 64), [], 5)[0], 'no secret made yet');
+        $call = static fn (string $path, array $query = []): int => $front->handle(new Request('GET', $query, path: $path, maxExecutionTime: 5))->status;
+        $wrong = '/cron/' . str_repeat('0', 64);
+        self::assertSame(404, $call($wrong), 'no secret made yet');
 
         $path = (new Cron($this->directory))->path();
-        self::assertSame(404, $front->handle('/cron/' . str_repeat('0', 64), [], 5)[0]);
-        self::assertSame(404, $front->handle('/index.php', ['cron' => ['x']], 5)[0]);
-        self::assertSame(200, $front->handle('/', [], 5)[0]);
         self::assertStringStartsWith('/cron/', $path);
+        self::assertSame(404, $call($wrong));
+        self::assertSame(404, $call('/index.php', ['cron' => 'x']));
     }
 
     /** @return array{done: int, left: int} */

@@ -13,4 +13,5 @@ exit((new ThreadCare\Cli\Application(
     STDIN,
     STDOUT,
     new ThreadCare\Schedule\Cron($data),
+    $data,
 ))->run(array_slice($argv, 1)));

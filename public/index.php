@@ -2,7 +2,8 @@
 
 /**
  * The only entry point of the web interface. Point the document root of the web server at this directory; everything else of
- * ThreadCare then cannot be fetched at all. So far it only says that nothing is built.
+ * ThreadCare then cannot be fetched at all. The cron address and the web interface
+ * start here.
  */
 declare(strict_types=1);
 
@@ -22,13 +23,12 @@ if (!is_file($autoload)) {
 }
 require $autoload;
 
-header('Cache-Control: no-store');
-
 $data = getenv('THREADCARE_DATA') ?: dirname(__DIR__) . '/data';
-[$status, $text] = (new ThreadCare\Web\FrontController($data))->handle(
-    (string) ($_SERVER['REQUEST_URI'] ?? '/'),
-    $_GET,
-    (int) ini_get('max_execution_time'),
-);
-http_response_code($status);
-echo $text;
+try {
+    (new ThreadCare\Web\FrontController($data))->handle(ThreadCare\Web\Request::fromGlobals())->send();
+} catch (Throwable $e) {
+    // an unreadable file must close the door, not open it; the message stays in the log of the server
+    error_log('ThreadCare: ' . $e);
+    http_response_code(500);
+    echo "Something went wrong. The log of the web server says what.\n";
+}
