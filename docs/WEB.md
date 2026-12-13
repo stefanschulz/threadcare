@@ -4,11 +4,12 @@ Installation: [INSTALL.md](../INSTALL.md). Code: `public/index.php`, `src/Web/`,
 
 ## Pages
 
-Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script; the only one, `app.js`, adds the *Copy* buttons, and switches the colour scheme and folds the menu without loading the page again. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
+Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script; the only one, `app.js`, adds the *Copy* buttons, switches the colour scheme and folds the menu without loading the page again, and shows on the reading buttons that they are at work. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
 
 | Page | Content |
 |---|---|
 | overview | figures, a filter and one tile for each site, see below |
+| `?page=readall` | *Read all* beside the title of the overview: reads every site, one after the other, for as long as a request may take (at most 50 s); what is left is read on pressing it again (a site read in the last minute is skipped). Sends no mail. |
 | `?page=site&id=…` | the tile of the site, how it is reached, its server, everything installed with the newer versions, *Read now*; change the name or pair again (the id and what was read stay); remove |
 | `?page=add` | name and pairing string |
 | `?page=system` (`&part=mail`) | mail settings, test mail, the error of the last attempt to send |

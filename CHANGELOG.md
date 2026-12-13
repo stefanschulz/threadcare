@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- *Read all* in the overview reads every site at once.
 - Icons in the menu, and the menu folds to them; the choice is kept per browser.
 - A logo of its own, in the menu and as the favicon (.design/).
 - Colours of the states and the badges easier to tell apart, contrasts raised.

@@ -12,7 +12,7 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 
 /**
- * One call of the cron address: reads the sites that are due, one site per step, as long as there is time.
+ * One call of the cron address, or "Read all": reads the sites that are due, one site per step, as long as there is time.
  * What is left over is done by the next call.
  */
 final class Round
@@ -21,6 +21,8 @@ final class Round
     public const EVERY = 12 * 3600;
     /** Seconds after which a site that could not be read is tried again. */
     public const RETRY = 3600;
+    /** Seconds for which "Read all" takes a site as just read, so that pressing it again goes on with the others. */
+    public const JUST_READ = 60;
 
     /**
      * @param Closure(int): Transport $transport makes a transport with this timeout in seconds
@@ -35,12 +37,13 @@ final class Round
 
     /**
      * @param int $budget seconds this call may take
+     * @param bool $all every site not read a moment ago, not only those due
      * @return array{done: int, left: int}
      */
-    public function run(int $budget): array
+    public function run(int $budget, bool $all = false): array
     {
         $start = ($this->clock)();
-        $due = $this->due((int) $start);
+        $due = $this->due((int) $start, $all);
         $done = 0;
         foreach ($due as $site) {
             $now = ($this->clock)();
@@ -60,12 +63,12 @@ final class Round
     }
 
     /** @return list<Site> the longest waiting first */
-    private function due(int $now): array
+    private function due(int $now, bool $all): array
     {
         $due = [];
         foreach ($this->store->all() as $site) {
             $reading = $this->store->reading($site->id);
-            $wait = $reading->failure === null ? self::EVERY : self::RETRY;
+            $wait = $all ? self::JUST_READ : ($reading->failure === null ? self::EVERY : self::RETRY);
             if ($reading->triedAt === null || $now - $reading->triedAt >= $wait) {
                 $due[] = [$reading->triedAt ?? 0, $site];
             }

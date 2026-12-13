@@ -62,7 +62,7 @@ final class AppTest extends TestCase implements Transport
     {
         (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
 
-        foreach (['add', 'site', 'check', 'edit', 'remove', 'system'] as $page) {
+        foreach (['add', 'site', 'check', 'readall', 'edit', 'remove', 'system'] as $page) {
             self::assertContains('Location: ?page=login', $this->call('GET', $page)->headers, $page);
         }
         self::assertSame(403, $this->call('POST', 'login', ['password' => 'wrong password'])->status);
@@ -113,6 +113,10 @@ final class AppTest extends TestCase implements Transport
         self::assertStringContainsString('1.0.1', $page, 'what was read is kept');
         self::assertSame(303, $this->call('POST', 'edit', ['csrf' => $csrf, 'name' => 'Renamed', 'pairing' => $this->pairing()], query: $id)->status);
         self::assertStringContainsString('Paired again', $this->call('GET', 'site', query: $id)->body);
+
+        $read = $this->call('POST', 'readall', ['csrf' => $csrf]);
+        self::assertStringContainsString('Location: ./', implode("\n", $read->headers));
+        self::assertMatchesRegularExpression('/Read \d+ sites?\./', $this->call('GET', '')->body);
 
         $this->call('POST', 'remove', ['csrf' => $csrf], query: ['id' => 'my-site']);
         self::assertFileExists($this->data . '/sites/my-site.json', 'not without the tick');

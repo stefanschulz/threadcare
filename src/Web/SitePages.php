@@ -10,6 +10,7 @@ use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
+use ThreadCare\Schedule\Round;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
@@ -38,7 +39,12 @@ final class SitePages
         if ($page === '') {
             $overview = new Overview($this->store, $this->releases, $this->csrf);
 
-            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash));
+            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash), action: $overview->readAllButton());
+        }
+        if ($page === 'readall' && $post) {
+            $session['flash'] = $this->readAll();
+
+            return Response::redirect('./');
         }
         if ($page === 'system') {
             // the part "mail" is MailPage's
@@ -174,19 +180,33 @@ final class SitePages
             . '<form method="post" action="?page=add" class="card">' . Html::token($this->csrf)
             . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($name) . '"></label>'
             . '<label>Pairing string<textarea name="pairing" rows="5" required autocomplete="off" spellcheck="false"></textarea></label>'
-            . '<button>Add and read</button></form>', $status, 'add');
+            . '<button data-busy="Reading…">Add and read</button></form>', $status, 'add');
     }
 
     private function check(Site $site): string
     {
-        $limit = min($this->request->maxExecutionTime > 0 ? $this->request->maxExecutionTime : 30, 50);
+        $limit = $this->limit();
         $reading = (new Checker($this->store, ($this->transport)(max(2, $limit - 1))))->check($site, time());
 
         return $reading->failure === null ? 'The site was read.' : 'The site could not be read.';
     }
 
-    private function page(string $title, string $body, int $status = 200, string $nav = ''): Response
+    private function readAll(): string
     {
-        return Html::page($title, $body, $this->csrf, $status, true, $nav);
+        $round = (new Round($this->store, $this->transport, static fn (): float => microtime(true)))->run($this->limit(), true);
+        $read = 'Read ' . $round['done'] . ($round['done'] === 1 ? ' site.' : ' sites.');
+
+        return $round['left'] === 0 ? $read : "$read {$round['left']} left: press Read all again.";
+    }
+
+    /** Seconds a request may spend on reading sites. */
+    private function limit(): int
+    {
+        return min($this->request->maxExecutionTime > 0 ? $this->request->maxExecutionTime : 30, 50);
+    }
+
+    private function page(string $title, string $body, int $status = 200, string $nav = '', string $action = ''): Response
+    {
+        return Html::page($title, $body, $this->csrf, $status, true, $nav, $action);
     }
 }

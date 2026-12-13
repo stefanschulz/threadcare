@@ -86,6 +86,9 @@ summary { cursor: pointer; }
 .qr { display: block; width: 14rem; height: 14rem; }
 code { font-family: var(--mono); }
 .hint { color: var(--muted); }
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; }
+.title h1 { margin: 0; }
+.title button { padding: .4rem .7rem; color: var(--text); background: none; border: 1px solid var(--line-strong); font: 600 .72rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 
 /* the parts of a page, one at a time */
 .tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: .5rem 0 1.5rem; border-bottom: 1px solid var(--line); }
@@ -194,3 +197,9 @@ input.f { position: absolute; width: 1px; opacity: 0; }
     .pending li { grid-template-columns: minmax(0, 1fr) auto; }
     .pending li > span:first-child { grid-column: 1 / -1; }
 }
+/* a button at work (app.js) */
+button[aria-busy="true"] { cursor: progress; opacity: .75; }
+button[aria-busy="true"]::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .5em; vertical-align: -.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn .8s linear infinite; }
+.act button[aria-busy="true"] { display: block; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::before { animation: none; } }

@@ -88,8 +88,20 @@ final class RoundTest extends TestCase implements Transport
         self::assertSame(404, $call('/index.php', ['cron' => 'x']));
     }
 
+    public function testReadAllReadsWhatIsNotDueAndGoesOnWhenPressedAgain(): void
+    {
+        $this->round(30);
+        self::assertSame(['done' => 0, 'left' => 0], $this->round(30, true));
+        $this->now += Round::JUST_READ;
+        $this->takes = 3.0;
+
+        self::assertSame(['done' => 1, 'left' => 2], $this->round(5, true));
+        self::assertSame(['done' => 1, 'left' => 1], $this->round(5, true));
+        self::assertSame(['done' => 1, 'left' => 0], $this->round(5, true));
+    }
+
     /** @return array{done: int, left: int} */
-    private function round(int $budget): array
+    private function round(int $budget, bool $all = false): array
     {
         $transport = function (int $timeout): Transport {
             $this->timeouts[] = $timeout;
@@ -97,6 +109,6 @@ final class RoundTest extends TestCase implements Transport
             return $this;
         };
 
-        return (new Round($this->store, $transport, fn (): float => $this->now))->run($budget);
+        return (new Round($this->store, $transport, fn (): float => $this->now))->run($budget, $all);
     }
 }

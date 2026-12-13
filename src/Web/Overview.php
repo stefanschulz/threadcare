@@ -30,6 +30,14 @@ final class Overview
     {
     }
 
+    public function readAllButton(): string
+    {
+        $sites = count($this->store->all());
+
+        return $sites === 0 ? '' : '<form method="post" action="?page=readall">' . Html::token($this->csrf)
+            . '<button data-busy="Reading ' . $sites . ($sites === 1 ? ' site' : ' sites') . '…">Read all</button></form>';
+    }
+
     public function render(int $now, ?int $lastCall, string $flash): string
     {
         $tiles = [];
@@ -195,7 +203,7 @@ final class Overview
         $html = '<article class="tile ' . $level . ' t-' . implode(' t-', $tags) . '" data-state="' . $state->name . '">'
             . '<header><h2>' . ($detail ? 'Status' : Html::e($site->name)) . '</h2><span class="badge ' . $level . '">' . $word . '</span></header>' . $body
             . '<div class="act">' . ($detail ? '' : '<a href="?page=site&amp;id=' . $id . '">Details</a>') . '<form method="post" action="?page=check&amp;id=' . $id . '">'
-            . Html::token($this->csrf) . '<button>Read now</button></form></div></article>';
+            . Html::token($this->csrf) . '<button data-busy="Reading…">Read now</button></form></div></article>';
 
         return ['name' => $site->name, 'rank' => $rank, 'tags' => $tags, 'pending' => $pending, 'major' => $major, 'html' => $html];
     }

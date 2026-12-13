@@ -73,10 +73,12 @@ final class Html
      * @param bool        $links whether the second factor is given, so that there is somewhere to go
      * @param string      $nav   the page to mark in the menu
      */
-    public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false, string $nav = ''): Response
+    public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false, string $nav = '', string $action = ''): Response
     {
         $mark = '<a class="brand" href="./" title="ThreadCare">' . self::LOGO . '<span class="label">ThreadCare</span></a>';
-        $main = '<main><h1>' . self::e($title) . '</h1>' . $body . '</main>';
+        $heading = '<h1>' . self::e($title) . '</h1>';
+        // what the whole page can do stands level with its title
+        $main = '<main>' . ($action === '' ? $heading : '<div class="title">' . $heading . $action . '</div>') . $body . '</main>';
         if ($csrf === null) {
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {

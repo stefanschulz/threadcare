@@ -1,6 +1,7 @@
 // The only script of ThreadCare, and no page needs it: <button data-copy="#id"> copies the text of that element (such buttons
 // are hidden until this file runs, class "js-only"), and the switch of the colour scheme and the folding of the
-// menu work without loading the page again (without this file they are forms). Copied in part from ThreadSafe.
+// menu work without loading the page again (without this file they are forms). A button that reads sites shows that it
+// is at it. Copied in part from ThreadSafe.
 (function () {
   'use strict';
   document.documentElement.classList.add('js');
@@ -61,6 +62,28 @@
     });
     keep('tc_theme', automatic ? '' : theme);
   };
+
+  // reading a site takes a while: the button says so until the next page is there
+  document.addEventListener('submit', function (event) {
+    var button = event.target.querySelector('button[data-busy]');
+    if (!button) {
+      return;
+    }
+    if (button.getAttribute('aria-busy') === 'true') {
+      event.preventDefault(); // not a second time
+      return;
+    }
+    button.setAttribute('data-label', button.textContent);
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = button.getAttribute('data-busy');
+  });
+  // "Back" may show the page as it was left
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('button[aria-busy]').forEach(function (button) {
+      button.removeAttribute('aria-busy');
+      button.textContent = button.getAttribute('data-label');
+    });
+  });
 
   document.addEventListener('click', function (event) {
     var folder = event.target.closest ? event.target.closest('.fold button') : null;
