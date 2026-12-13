@@ -32,3 +32,7 @@ The images are not the newest releases, so the sites have updates pending, which
 The scripts run in Git Bash (Windows), Linux or macOS and can be run again at any time. To start over, `docker compose --profile joomla --profile wordpress down -v` removes the sites and their databases.
 
 Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/` and so on, but they were installed as `localhost:<port>`. Signed `POST` requests to the connectors work under both names; WordPress redirects a front page asked for under the other name, which the check after an update (stage 2) has to deal with.
+
+## Updates
+
+`tests/stack/update-test-joomla.sh`, after `pair-joomla.sh`, updates extensions and a template on the three Joomla sites under each setting of *ThreadCare may*. It makes its extensions and their update server (`tc-test/` in the site) anew on every run and leaves the sites on *Report only*.

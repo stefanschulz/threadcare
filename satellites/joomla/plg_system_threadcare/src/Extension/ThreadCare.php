@@ -9,6 +9,10 @@ use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Router\Exception\RouteNotFoundException;
 use ThreadCare\Joomla\Inventory\Collector;
+use ThreadCare\Joomla\Update\Updater;
+use ThreadCare\Protocol\Allows;
+use ThreadCare\Protocol\Call;
+use ThreadCare\Protocol\JobStore;
 use ThreadCare\Protocol\ReplayStore;
 use ThreadCare\Protocol\SecretFile;
 use ThreadCare\Protocol\Signature;
@@ -57,12 +61,19 @@ final class ThreadCare extends CMSPlugin implements SubscriberInterface
             time()
         ) !== null;
 
-        if ($refused || (json_decode($body, true)['call'] ?? null) !== 'inventory') {
+        $call = $refused ? null : Call::fromJson($body);
+        if ($call === null) {
             throw new RouteNotFoundException(Text::_('JERROR_PAGE_NOT_FOUND'), 404);
         }
 
         $app->getLanguage()->load('lib_joomla', JPATH_ADMINISTRATOR);
-        $json = (new Collector())->collect()->toJson();
+        $allows = (string) $this->params->get('allows', Allows::REPORT);
+        if ($call->name === Call::INVENTORY) {
+            $json = (new Collector())->collect($allows)->toJson();
+        } else {
+            $updater = new Updater(new JobStore(\dirname(__DIR__, 2) . '/data/jobs'), $allows);
+            $json = ($call->job !== null ? $updater->update($call->job) : $updater->status((string) $call->jobId))->toJson();
+        }
         $app->setHeader('Content-Type', 'application/json; charset=utf-8', true);
         $app->setHeader('Cache-Control', 'no-store', true);
         $app->sendHeaders();

@@ -37,7 +37,7 @@ The connector refuses a request whose signature is wrong, whose time differs fro
 
 ## 3. The call `inventory`
 
-It changes nothing on the site except the caches of the system's update check. The answer is `200` with `application/json`:
+It changes nothing on the site except the caches of the system's update check (`update` and `status`: section 3a). The answer is `200` with `application/json`:
 
 | Field | Type | Content |
 |---|---|---|
@@ -69,7 +69,7 @@ An offer that is not newer than the installed version counts as none. Translatio
 
 ## 3a. The calls `update` and `status`
 
-The protocol has them; **no connector answers them yet** (docs/PHASE2.md, packages 3 to 5). An older connector answers them as it answers every unknown call, with "not found", and sends no `allows`. The number of the protocol stays: nothing is misread.
+The Joomla connector from 0.2.0 on answers them for extensions and templates; Joomla itself and WordPress follow (docs/PHASE2.md, packages 4 and 5). An older connector answers them as it answers every unknown call, with "not found", and sends no `allows`. The number of the protocol stays: nothing is misread.
 
 ```
 {"call":"update","job":"<16 to 64 of A-Za-z0-9_->","kind":"plugin","id":"akismet/akismet.php","from":"5.3","to":"5.4"}
@@ -109,6 +109,9 @@ A change that an older side would misread raises the number. ThreadCare shows a 
 - The secret and the seen nonces lie in the plugin's `data/` directory, the secret in a PHP file that shows nothing when fetched.
 - Extensions that come with Joomla are left out: they are updated with the core. Templates are reported as `theme`, language packs as `extension`.
 - The search for updates is taken from Joomla's cache if it is less than an hour old.
+- *ThreadCare may* is *Report only* unless the administrator changes it, also after updating the connector. The other choices are *small updates* (patch and minor) and *every update*.
+- An extension or template is updated with Joomla's own updater (`com_installer`), from the update server it already has. It is refused where PHP allows less than 64 MB or 30 s. Joomla itself is refused until package 4.
+- Jobs lie in the plugin's `data/jobs/`.
 
 A system plugin that fails to load takes the whole site with it, and the command line installer too: a first build did that on Joomla 5.2. Every supported version therefore has a test site, and the tests ask for the front page with the connector enabled.
 

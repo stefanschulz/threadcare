@@ -1,0 +1,25 @@
+<?php
+
+// One signed call to a paired test site, for update-test-joomla.sh. In the tools container:
+// php update-probe.php <service> inventory|status <job>|update <job> <kind> <id> <from> <to>
+declare(strict_types=1);
+
+use ThreadCare\Protocol\Call;
+use ThreadCare\Protocol\Job;
+use ThreadCare\Protocol\Pairing;
+use ThreadCare\Protocol\Signature;
+use ThreadCare\Remote\StreamTransport;
+
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+[, $service, $call] = $argv;
+$pairing = Pairing::decode((string) file_get_contents(dirname(__DIR__, 2) . "/.cache/stack/$service.pairing"));
+$body = match ($call) {
+    'inventory' => '{"call":"inventory"}',
+    'status' => Call::status($argv[3]),
+    'update' => Call::update(new Job($argv[3], $argv[4], $argv[5], $argv[6], $argv[7])),
+    default => throw new InvalidArgumentException("Unknown call ."),
+};
+$uri = parse_url($pairing['url'], PHP_URL_PATH) . '?' . parse_url($pairing['url'], PHP_URL_QUERY);
+[$status, $answer] = (new StreamTransport(90))->post($pairing['url'], Signature::headers($pairing['secret'], 'POST', $uri, $body), $body);
+echo "$status $answer\n";

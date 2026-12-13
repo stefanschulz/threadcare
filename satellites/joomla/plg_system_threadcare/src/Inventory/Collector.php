@@ -4,20 +4,23 @@ namespace ThreadCare\Joomla\Inventory;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Extension\ExtensionHelper;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
+use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 
 /** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
 final class Collector
 {
-    private const VERSION = '0.1.0';
+    private const VERSION = '0.2.0';
     /** Seconds for which the result of the last search for updates is good enough. */
     private const CACHE = 3600;
 
-    public function collect(): Inventory
+    /** @param string $allows what the administrator set ({@see \ThreadCare\Protocol\Allows}) */
+    public function collect(string $allows): Inventory
     {
         $app = Factory::getApplication();
         $db = Factory::getContainer()->get(DatabaseInterface::class);
@@ -74,7 +77,11 @@ final class Collector
             (int) \ini_get('max_execution_time'),
             $components,
             $checked > 0 ? $checked : null,
-            array_values(array_unique($problems))
+            array_values(array_unique($problems)),
+            null,
+            \in_array($allows, Allows::ALL, true) ? $allows : Allows::REPORT,
+            // Joomla 5.4 and later can update the core by itself
+            version_compare(JVERSION, '5.4', '>=') && (bool) ComponentHelper::getParams('com_joomlaupdate')->get('autoupdate')
         );
     }
 
