@@ -1,0 +1,61 @@
+# Installing ThreadCare
+
+ThreadCare shows the pending updates of your Joomla and WordPress sites and mails a summary. It changes nothing on a site.
+
+## What you need
+
+- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring` and `openssl`, reachable by HTTPS. Outgoing connections to your sites must be allowed.
+- Something that calls one address every few minutes: a cron job of the host or a cron service.
+- To prepare the files: PHP and Composer on your own computer, if the host has no shell.
+- Sites with Joomla 5 or 6 on PHP 8.1 or newer, or WordPress 6.0 or newer on PHP 7.4 or newer.
+
+## 1. ThreadCare
+
+1. Get the program and install what it needs (nothing but the autoloader):
+
+   ```bash
+   composer install --no-dev
+   ```
+
+2. Upload the folder to the host. Point the document root of a (sub)domain at `public/`. If the host does not allow that, the shipped `.htaccess` files (Apache) keep everything but `public/` closed; check that `<address>/data/account.json` cannot be fetched.
+3. Make sure the web server can write to `data/`. To keep it elsewhere, set the environment variable `THREADCARE_DATA`.
+4. Open the address. The first visit asks for the key in `data/setup-key.php` (read it by FTP or with the file manager of the host) and for a password of at least 10 characters.
+5. Log in and set up the second factor with an authenticator app. **Keep the recovery codes.**
+
+With a shell, the password can be set there instead, as the same user as the web server: `php bin/threadcare admin password`.
+
+## 2. Regular reading
+
+The overview shows the address `…/cron/<secret>`. Let a cron job or a cron service call it every 5 to 15 minutes, for example:
+
+```bash
+*/10 * * * * curl -fsS https://care.example.org/cron/<secret> >/dev/null
+```
+
+If the server does not rewrite addresses, use `…/index.php?cron=<secret>`. Keep the address secret.
+
+## 3. Connectors on the sites
+
+Build the two archives once, on your computer:
+
+```bash
+php tools/build-connector.php joomla
+php tools/build-connector.php wordpress
+```
+
+They lie in `dist/`.
+
+- **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. Switch Joomla's automatic core updates off.
+- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string.
+
+In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: [docs/CONNECTOR.md](docs/CONNECTOR.md).
+
+## 4. Mail
+
+On the page *Mail*: recipient, sender, daily or weekly, and `mail()` or SMTP. Send the test mail.
+
+## Keeping it
+
+- **Back up `data/`**, and keep the copy private: it holds the secrets of the connectors and the SMTP password.
+- **New version:** replace the program files, keep `data/`, run `composer install --no-dev` again.
+- **Locked out:** `php bin/threadcare admin password`, `php bin/threadcare admin two-factor off`. Without a shell: delete `data/two-factor.json` to set up the second factor again, or `data/account.json` to start over with the setup page (the sites stay).

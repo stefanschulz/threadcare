@@ -1,12 +1,12 @@
 # Phase 1 - Overview and mails, read only (stage 1)
 
-Status: **in progress (2026-12-12). Work packages 1 to 7 are built.** The decisions of section 7 are settled.
+Status: **built (2026-12-13), all eight work packages.** Proof: `tests/Integration/WebTest.php` runs the "done when" of section 1 with the six test sites of the stack and one that does not exist. Not yet tried against a real site. The decisions of section 7 are settled.
 
 ## 1. Goal
 
 One table over all sites with their pending updates, and a summary by e-mail. ThreadCare changes nothing on a site.
 
-**Done when:** the four test sites are paired; a single cron address, with no other help, reads their inventories when they are due; the web interface shows them behind a login with a second factor; a summary mail arrives in Mailpit; and a site that does not answer is shown as such, not as up to date.
+**Done when:** the test sites (six with the two for the oldest versions) are paired; a single cron address, with no other help, reads their inventories when they are due; the web interface shows them behind a login with a second factor; a summary mail arrives in Mailpit; and a site that does not answer is shown as such, not as up to date.
 
 ## 2. What can be taken from elsewhere
 

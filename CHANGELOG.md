@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 1, work package 8: the proof of stage 1 in the stack, INSTALL.md, docs/WEB.md.
 - Phase 1, work package 7: mail by SMTP or `mail()`, the summary and the alarm.
 - Phase 1, work package 6: the web interface with password and second factor, overview and site page.
 - Phase 1, work package 5: the cron address, reading the due sites in steps.

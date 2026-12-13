@@ -6,10 +6,12 @@ namespace ThreadCare\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Auth\Totp;
+use ThreadCare\Protocol\Pairing;
 
 /**
- * The web interface as a browser sees it, on web-small (5 s, 64 MB), against the paired Joomla 6 site. It empties the data of
- * that instance. Start it with: docker compose --profile tools up -d web-small
+ * The proof of stage 1 (docs/PHASE1.md), as a browser and a cron service see it: from an empty data directory on web-small
+ * (5 s, 64 MB) with all paired test sites and one that does not exist. It empties the data of that instance. Start it with:
+ * docker compose --profile tools up -d web-small
  */
 final class WebTest extends TestCase
 {
@@ -17,6 +19,7 @@ final class WebTest extends TestCase
     private const PASSWORD = 'Stack-test-password-1';
     /** The data of web-small in the tools container. A fixed path, because the test empties it. */
     private const DATA = '/cron-data';
+    private const SITES = ['joomla5', 'joomla6', 'joomlafloor', 'wordpress7', 'wordpress6', 'wordpressfloor'];
 
     /** @var array<string, string> */
     private array $cookies = [];
@@ -31,20 +34,26 @@ final class WebTest extends TestCase
         $this->empty(self::DATA);
     }
 
-    public function testFromAnEmptyDataDirectoryToTheOverview(): void
+    public function testStageOneFromAnEmptyDataDirectory(): void
     {
-        $pairingFile = dirname(__DIR__, 2) . '/.cache/stack/joomla6.pairing';
-        if (!is_file($pairingFile)) {
-            self::markTestSkipped('joomla6 is not paired (tests/stack/pair-joomla.sh)');
+        $pairings = [];
+        foreach (self::SITES as $site) {
+            $file = dirname(__DIR__, 2) . "/.cache/stack/$site.pairing";
+            if (!is_file($file)) {
+                self::markTestSkipped("$site is not paired (tests/stack/pair-*.sh)");
+            }
+            $pairings[$site] = (string) file_get_contents($file);
         }
+        $pairings['dead'] = Pairing::encode('http://dead.invalid/?threadcare=1', str_repeat('d', 64));
+        $mailbox = 'proof-' . bin2hex(random_bytes(6)) . '@example.org';
 
+        // the first visit: password, second factor
         [$status, $page] = $this->get('');
         self::assertSame(200, $status);
         self::assertStringContainsString('Set up ThreadCare', $page);
         preg_match('/[0-9a-f]{64}/', (string) file_get_contents(self::DATA . '/setup-key.php'), $key);
         self::assertSame(303, $this->post('', ['key' => $key[0] ?? '', 'password' => self::PASSWORD, 'repeat' => self::PASSWORD])[0]);
         self::assertSame(303, $this->post('?page=login', ['password' => self::PASSWORD])[0]);
-
         $page = $this->get('')[1];
         self::assertStringContainsString('<svg class="qr"', $page);
         preg_match('#Key: <code>([A-Z2-7 ]+)</code>#', $page, $secret);
@@ -54,22 +63,48 @@ final class WebTest extends TestCase
         preg_match('/[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/', $page, $recovery);
 
         $csrf = $this->csrf($this->get('?page=add')[1]);
-        self::assertSame(303, $this->post('?page=add', ['csrf' => $csrf, 'name' => 'Joomla six', 'pairing' => (string) file_get_contents($pairingFile)])[0]);
-        $overview = $this->get('')[1];
-        self::assertStringContainsString('class="state Fresh"', $overview);
-        self::assertStringContainsString('joomla 6.', $overview);
-        self::assertStringContainsString('/cron/', $overview);
-        self::assertStringContainsString('Pending updates', $this->get('?page=site&id=joomla-six')[1]);
-        self::assertSame(303, $this->post('?page=check&id=joomla-six', ['csrf' => $csrf])[0]);
+        foreach ($pairings as $name => $pairing) {
+            self::assertSame(303, $this->post('?page=add', ['csrf' => $csrf, 'name' => $name, 'pairing' => $pairing])[0], $name);
+        }
+        self::assertSame(200, $this->post('?page=mail', [
+            'csrf' => $csrf, 'to' => $mailbox, 'from' => 'threadcare@example.org', 'summary' => 'daily',
+            'transport' => 'smtp', 'host' => 'mailpit', 'port' => '1025', 'security' => 'none',
+        ])[0]);
 
-        // logged out, everything is closed again; a recovery code stands in for the app
-        $this->post('?page=logout', ['csrf' => $csrf]);
-        self::assertSame(303, $this->get('?page=site&id=joomla-six')[0]);
+        // nothing read yet, as far as ThreadCare knows: from here the cron address alone does the work
+        array_map(unlink(...), glob(self::DATA . '/readings/*.json') ?: []);
+        preg_match('#/(cron/[0-9a-f]{64})#', $this->get('')[1], $cron);
+        $this->cookies = [];
+        $calls = 0;
+        do {
+            [$status, $answer] = $this->get($cron[1] ?? '');
+            self::assertSame(200, $status, $answer);
+        } while (preg_match('/left 0(, mail sent)?$/', trim($answer)) !== 1 && ++$calls < 10);
+        // the mail may wait for a call that has less to read
+        if (!str_contains($answer, 'mail sent')) {
+            $answer = $this->get($cron[1] ?? '')[1];
+        }
+        self::assertStringContainsString('mail sent', $answer);
+
+        $found = json_decode((string) file_get_contents('http://mailpit:8025/api/v1/search?query=' . rawurlencode("to:$mailbox")), true);
+        self::assertIsArray($found);
+        $subject = (string) ($found['messages'][0]['Subject'] ?? '');
+        self::assertStringContainsString('of 7 sites with updates, 1 not current', $subject);
+
+        // logged in again, with a recovery code in place of the app
         $this->post('?page=login', ['password' => self::PASSWORD]);
         $page = $this->get('')[1];
         self::assertStringContainsString('Second factor', $page);
         self::assertSame(303, $this->post('', ['csrf' => $this->csrf($page), 'code' => $recovery[0] ?? ''])[0]);
-        self::assertStringContainsString('Joomla six', $this->get('')[1]);
+        $overview = $this->get('')[1];
+        self::assertSame(count(self::SITES), substr_count($overview, 'class="state Fresh"'));
+        self::assertSame(1, substr_count($overview, 'class="state Unreachable"'));
+        self::assertStringNotContainsString('up to date', $overview);
+        self::assertStringContainsString('Pending updates', $this->get('?page=site&id=joomla6')[1]);
+
+        // logged out, everything is closed
+        $this->post('?page=logout', ['csrf' => $this->csrf($overview)]);
+        self::assertSame(303, $this->get('?page=site&id=joomla6')[0]);
     }
 
     public function testTheDataCannotBeFetched(): void

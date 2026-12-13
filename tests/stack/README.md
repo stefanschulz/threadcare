@@ -17,7 +17,7 @@ Compose file: `.docker/docker-compose.yml`, project `threadcare-dev`. All ports 
 
 `tests/stack/cron-test.sh` calls the cron address on `web-small` (http://localhost:8702, 5 s and 64 MB) until all paired sites are read.
 
-`composer test:integration` also drives the web interface on `web-small` if it is running (`docker compose --profile tools up -d web-small`); that **empties the data of `web-small`**. The development instance on http://localhost:8700 keeps its data in the volume `web_data`; its setup key is `/var/threadcare/setup-key.php` in the `web` container.
+`composer test:integration` also runs the proof of stage 1 on `web-small` if it is running, with all paired sites and Mailpit (`docker compose --profile tools up -d web-small`); that **empties the data of `web-small`**. The development instance on http://localhost:8700 keeps its data in the volume `web_data`; its setup key is `/var/threadcare/setup-key.php` in the `web` container.
 
 Mails of the stack go to Mailpit (http://localhost:8701; SMTP `mailpit:1025` without encryption), where `composer test:integration` looks for the summary.
 
