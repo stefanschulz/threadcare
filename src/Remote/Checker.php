@@ -25,7 +25,7 @@ final class Checker
     {
         $last = $this->store->reading($site->id);
         try {
-            $reading = new Reading($now, null, '', $now, $this->inventory($site));
+            $reading = new Reading($now, null, '', $now, $this->inventory($site, $last->inventory?->backend));
         } catch (ReadFailed $e) {
             // what was read before stays, and the state says that it is not current
             $reading = new Reading($now, $e->state, $e->getMessage(), $last->readAt, $last->inventory);
@@ -35,11 +35,54 @@ final class Checker
         return $reading;
     }
 
-    private function inventory(Site $site): Inventory
+    /**
+     * WordPress is read in its backend where the connector names it there, since some updaters load only there. The
+     * paired address remains the way in, and the way back where the backend does not answer (a security plugin).
+     *
+     * @throws ReadFailed
+     */
+    private function inventory(Site $site, ?string $known): Inventory
+    {
+        $reason = '';
+        if ($known !== null) {
+            try {
+                return $this->ask($site, self::backendUrl($site, $known));
+            } catch (ReadFailed $e) {
+                // the paired address says whether the site answers at all
+                $reason = $e->getMessage();
+            }
+        }
+        $parts = parse_url($site->url);
+        $front = $this->ask($site, isset($parts['path']) ? $site->url : str_replace('?', '/?', $site->url));
+        if ($front->backend === null) {
+            return $front;
+        }
+        if ($front->backend !== $known) {
+            try {
+                return $this->ask($site, self::backendUrl($site, $front->backend));
+            } catch (ReadFailed $e) {
+                $reason = $e->getMessage();
+            }
+        }
+        $front->problems[] = 'The backend of the site does not answer: updates of plugins that look for them only there may be missing. '
+            . "Its answer: $reason";
+
+        return $front;
+    }
+
+    /** The named path on the paired scheme, host and port: a site cannot send ThreadCare elsewhere. */
+    private static function backendUrl(Site $site, string $path): string
     {
         $parts = parse_url($site->url);
+
+        return ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '') . $path;
+    }
+
+    /** @throws ReadFailed */
+    private function ask(Site $site, string $url): Inventory
+    {
+        $parts = parse_url($url);
         $uri = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
-        $url = isset($parts['path']) ? $site->url : str_replace('?', '/?', $site->url);
         [$status, $body] = $this->transport->post($url, Signature::headers($site->secret, 'POST', $uri, self::BODY), self::BODY);
 
         if ($status >= 500) {
@@ -55,7 +98,9 @@ final class Checker
         try {
             return Inventory::fromJson($body);
         } catch (InvalidArgumentException $e) {
-            throw new ReadFailed(SiteState::Refused, $e->getMessage());
+            // its beginning tells what got in the way; written as JSON, so that line breaks and marks can be seen
+            throw new ReadFailed(SiteState::Refused, $e->getMessage() . ' It is ' . strlen($body) . ' bytes and begins: '
+                . json_encode(mb_scrub(mb_strcut($body, 0, 200, 'UTF-8'), 'UTF-8'), JSON_UNESCAPED_SLASHES));
         }
     }
 }

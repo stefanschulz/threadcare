@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Tests\Integration;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use ThreadCare\Protocol\Inventory;
 
 /** Against the WordPress test sites: tests/stack/seed-wordpress.sh, then tests/stack/pair-wordpress.sh. */
 final class WordPressConnectorTest extends ConnectorTestCase
@@ -35,5 +36,29 @@ final class WordPressConnectorTest extends ConnectorTestCase
         if (version_compare($inventory->version, '7.0', '<')) {
             self::assertNotNull($offers['core wordpress-major'] ?? null);
         }
+    }
+
+    #[DataProvider('sites')]
+    public function testAnUpdaterOfTheBackendIsSeenThereOnly(string $site): void
+    {
+        $offered = static function (Inventory $inventory): ?string {
+            foreach ($inventory->components as $c) {
+                if ($c->id === 'tc-backend-only.php') {
+                    return $c->offered;
+                }
+            }
+            self::fail('The test plugin is missing: tests/stack/pair-wordpress.sh');
+        };
+        $front = $this->inventory($site);
+        self::assertSame('/wp-admin/admin-ajax.php?action=threadcare', $front->backend);
+        [$url] = $this->pairing($site);
+        $backend = preg_replace('#^(https?://[^/]+).*#', '$1', $url) . $front->backend;
+        $secret = $this->pairing($site)[1];
+
+        [$status, $body] = $this->post($backend, $secret);
+        self::assertSame(200, $status, $body);
+        self::assertSame('1.1.0', $offered(Inventory::fromJson($body)));
+
+        self::assertSame([400, '0'], $this->post($backend, str_repeat('0', 64)), 'refused as an unknown action');
     }
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- WordPress connector 0.2.0: also sees the updates of plugins that look for them only in the backend. Install it anew on WordPress sites.
 - *Read all* in the overview reads every site at once.
 - Icons in the menu, and the menu folds to them; the choice is kept per browser.
 - A logo of its own, in the menu and as the favicon (.design/).

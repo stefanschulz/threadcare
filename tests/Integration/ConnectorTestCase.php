@@ -51,7 +51,7 @@ abstract class ConnectorTestCase extends TestCase
     }
 
     /** @return array{string, string} */
-    private function pairing(string $site): array
+    protected function pairing(string $site): array
     {
         $file = dirname(__DIR__, 2) . "/.cache/stack/$site.pairing";
         if (!is_file($file)) {
@@ -68,7 +68,7 @@ abstract class ConnectorTestCase extends TestCase
     }
 
     /** @return array{int, string} */
-    private function post(string $url, ?string $secret, string $body = '{"call":"inventory"}'): array
+    protected function post(string $url, ?string $secret, string $body = '{"call":"inventory"}'): array
     {
         return $this->send($url, $body, $secret === null ? [] : Signature::headers($secret, 'POST', $this->uri($url), $body));
     }

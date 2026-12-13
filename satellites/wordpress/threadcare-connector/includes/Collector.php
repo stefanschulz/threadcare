@@ -12,9 +12,12 @@ defined('ABSPATH') || exit;
 /** Reads what is installed and what WordPress's own update check offers (docs/PHASE0.md, spike 3). */
 final class Collector
 {
-    private const VERSION = '0.1.0';
+    private const VERSION = '0.2.2';
+    /** Seconds after which the backend's own search for plugins and themes is made again. */
+    private const FRESH = 3600;
+    private const SEARCHED = 'threadcare_searched';
 
-    public function collect(): Inventory
+    public function collect(bool $backend): Inventory
     {
         require_once ABSPATH . 'wp-admin/includes/admin.php';
 
@@ -32,8 +35,14 @@ final class Collector
         add_action('http_api_debug', $watch, 10, 5);
         // not forced: WordPress asks again only when its last answer is old
         wp_version_check();
+        if ($backend) {
+            $this->expireForeignSearches();
+        }
         wp_update_plugins();
         wp_update_themes();
+        if ($backend) {
+            update_option(self::SEARCHED, $this->searched(), false);
+        }
         remove_action('http_api_debug', $watch, 10);
 
         $components = array_merge($this->core(), $this->plugins(), $this->themes(), $this->translations());
@@ -52,8 +61,39 @@ final class Collector
             (int) ini_get('max_execution_time'),
             $components,
             min($checked) > 0 ? min($checked) : null,
-            array_values(array_unique($problems))
+            array_values(array_unique($problems)),
+            // the path only: ThreadCare puts it on the host it is paired with
+            (string) wp_parse_url(admin_url('admin-ajax.php'), PHP_URL_PATH) . '?action=threadcare'
         );
+    }
+
+    /**
+     * A search made elsewhere, by the front of the site or by its cron, has no offers of updaters that load only in the
+     * backend. Unless the last search was one of these, and not long ago, WordPress is made to think its answer is old.
+     * The offers stay until the new search has succeeded.
+     */
+    private function expireForeignSearches(): void
+    {
+        $mine = get_option(self::SEARCHED);
+        foreach ($this->searched() as $name => $at) {
+            $known = is_array($mine) ? (int) ($mine[$name] ?? 0) : 0;
+            $offers = get_site_transient($name);
+            if (is_object($offers) && ($at !== $known || time() - $at >= self::FRESH)) {
+                $offers->last_checked = 0;
+                set_site_transient($name, $offers);
+            }
+        }
+    }
+
+    /** @return array<string, int> when plugins and themes were last searched for */
+    private function searched(): array
+    {
+        $searched = [];
+        foreach (['update_plugins', 'update_themes'] as $name) {
+            $searched[$name] = (int) (get_site_transient($name)->last_checked ?? 0);
+        }
+
+        return $searched;
     }
 
     private function version(): string

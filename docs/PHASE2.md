@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **concept (2026-12-13). Nothing is built.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
+Status: **in progress (2026-12-13). Package 1 of 9 is built.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
 
 ## 1. Goal
 
@@ -46,9 +46,11 @@ Protocol 1 gets two calls and two fields. An older connector answers an unknown 
 
 Two findings pull against each other: a search has to be made anew before an update, because a changed download key is only taken up then; and a search made from the front of the site drops the offers of updaters that load only in the backend (which stage 1 already misses today).
 
-The way out to try first: the connector answers through `wp-admin/admin-ajax.php`, where `is_admin()` is true from the first line and `admin_init` runs. Then it searches as the backend does, and may delete the cached offers before an update. Declaring `WP_ADMIN` inside the plugin would be too late for plugins loaded before it.
+**The way out (built, package 1):** the connector also answers through `wp-admin/admin-ajax.php?action=threadcare`, where `is_admin()` is true from the first line and `admin_init` runs. There it searches as the backend does: a search for plugins and themes that it did not make itself there, or that is older than an hour, is made anew. Declaring `WP_ADMIN` inside the plugin would have been too late for plugins loaded before it.
 
-The paired address stays; the inventory names the backend address, and ThreadCare accepts it only on the same scheme and host. Package 1 proves this with the `tcadmin` test plugin of spike 4, or the plan changes.
+The paired address stays. The inventory names the path only (`backend`), which ThreadCare puts on the scheme, host and port it is paired with: a site cannot send it elsewhere, and a site installed under another name still works. Where the backend does not answer, the paired address is used and the inventory says what may be missing. Proof: a test plugin whose updater is there only in the backend (`tests/stack/fixtures/`), on WordPress 6.0, 6 and 7.
+
+For `update` (package 5): make the search anew before it, as a changed download key is only taken up then.
 
 Limit that remains: an updater that asks for a logged-in user stays invisible.
 

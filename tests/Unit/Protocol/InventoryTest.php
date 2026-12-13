@@ -45,4 +45,20 @@ final class InventoryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         Inventory::fromJson($json);
     }
+
+    public function testTheBackendIsAPathOnTheSameHostOrNothing(): void
+    {
+        $read = static function (string $backend): ?string {
+            $json = json_encode(['protocol' => 1, 'connector' => '0.2.0', 'system' => 'wordpress', 'version' => '7.0', 'php' => '8.3.0',
+                'memoryLimit' => -1, 'maxExecutionTime' => 0, 'components' => [], 'checkedAt' => null, 'problems' => [], 'backend' => $backend]);
+
+            return Inventory::fromJson((string) $json)->backend;
+        };
+
+        self::assertSame('/blog/wp-admin/admin-ajax.php?action=threadcare', $read('/blog/wp-admin/admin-ajax.php?action=threadcare'));
+        foreach (['//evil.example/admin-ajax.php?action=threadcare', 'https://evil.example/admin-ajax.php?action=threadcare',
+            '@evil.example/admin-ajax.php?action=threadcare', '/admin-ajax.php?action=other', "/admin-ajax.php?action=threadcare\n"] as $bad) {
+            self::assertNull($read($bad), $bad);
+        }
+    }
 }

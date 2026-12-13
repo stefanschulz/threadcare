@@ -12,6 +12,8 @@ final class Inventory
     public const PROTOCOL = 1;
     private const MAX_COMPONENTS = 5000;
     private const SYSTEMS = ['joomla', 'wordpress'];
+    /** A path on the paired host and nothing else: never another host, never a query of its own choosing. */
+    private const BACKEND = '#^/(?!/)[A-Za-z0-9._~/-]*admin-ajax\.php\?action=threadcare$#D';
 
     /** @var string */
     public $connector;
@@ -31,6 +33,8 @@ final class Inventory
     public $checkedAt;
     /** @var list<string> */
     public $problems;
+    /** @var string|null path on the paired host at which the connector answers as part of the backend (WordPress) */
+    public $backend;
 
     /**
      * @param list<Component> $components
@@ -45,7 +49,8 @@ final class Inventory
         int $maxExecutionTime,
         array $components,
         ?int $checkedAt,
-        array $problems
+        array $problems,
+        ?string $backend = null
     ) {
         if (!in_array($system, self::SYSTEMS, true)) {
             throw new InvalidArgumentException('Unknown system.');
@@ -59,11 +64,12 @@ final class Inventory
         $this->components = $components;
         $this->checkedAt = $checkedAt;
         $this->problems = $problems;
+        $this->backend = $backend;
     }
 
     public function toJson(): string
     {
-        return (string) json_encode([
+        return (string) json_encode(($this->backend === null ? [] : ['backend' => $this->backend]) + [
             'protocol' => self::PROTOCOL,
             'connector' => $this->connector,
             'system' => $this->system,
@@ -114,6 +120,10 @@ final class Inventory
             $texts[] = $problem;
         }
 
+        // optional: an older connector names none, and what is not such a path is as good as none
+        $backend = $data['backend'] ?? null;
+        $backend = is_string($backend) && preg_match(self::BACKEND, $backend) === 1 ? $backend : null;
+
         return new self(
             $data['connector'],
             $data['system'],
@@ -123,7 +133,8 @@ final class Inventory
             $data['maxExecutionTime'],
             array_values(array_map([Component::class, 'fromArray'], $components)),
             $checkedAt,
-            $texts
+            $texts,
+            $backend
         );
     }
 }

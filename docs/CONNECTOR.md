@@ -50,6 +50,7 @@ It changes nothing on the site except the caches of the system's update check. T
 | `components` | list, at most 5000 | see below |
 | `checkedAt` | int or null | when the site last asked its update sources successfully |
 | `problems` | list of strings | update sources that failed |
+| `backend` | string, optional | path at which the connector answers as part of the backend (WordPress 0.2.0 and newer, section 7) |
 
 A component:
 
@@ -90,6 +91,7 @@ A system plugin that fails to load takes the whole site with it, and the command
 - Address: `<site>/?threadcare=1`. A refused request gets the theme's own "not found" page.
 - The secret is the option `threadcare_secret` (an update of the plugin replaces its directory); the seen nonces lie in `wp-content/uploads/threadcare/`.
 - The core has up to two entries: `wordpress` with the newest release of the installed branch (6.9.x), and `wordpress-major` with the newest release of all, if that is another one.
-- WordPress is asked for updates only as often as it asks itself; what it answered last is reported, with `checkedAt`.
-- `problems` lists failed requests to `api.wordpress.org`. Update checks of paid plugins with their own servers are not watched. A plugin that loads its updater only in the backend is not seen at all, unless the backend searched last (docs/PHASE0.md, spike 4).
+- The same calls are answered at `<site>/wp-admin/admin-ajax.php?action=threadcare`, named in `backend`. There `is_admin()` is true from the start, so updaters that load only in the backend are seen. A refused request gets what WordPress answers to an unknown action (400, `0`). ThreadCare uses the path only on the scheme, host and port it is paired with, reads there once it knows it, and falls back to the paired address where it does not answer, saying so in the problems. Where a plugin ends the request before the answer, a paired caller is told where (the hook or the last file, and the folder).
+- WordPress is asked for updates only as often as it asks itself; what it answered last is reported, with `checkedAt`. In the backend, a search for plugins and themes that was not made by such a request, or is older than an hour, is made anew.
+- `problems` lists failed requests to `api.wordpress.org`. Update checks of paid plugins with their own servers are not watched. A plugin whose updater asks for a logged-in user is still not seen (docs/PHASE0.md, spike 4).
 - Must-use plugins and drop-ins are not reported. A multisite is not tested.
