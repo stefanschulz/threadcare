@@ -62,7 +62,7 @@ final class AppTest extends TestCase implements Transport
     {
         (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
 
-        foreach (['add', 'site', 'check', 'remove'] as $page) {
+        foreach (['add', 'site', 'check', 'remove', 'cron'] as $page) {
             self::assertContains('Location: ?page=login', $this->call('GET', $page)->headers, $page);
         }
         self::assertSame(403, $this->call('POST', 'login', ['password' => 'wrong password'])->status);
@@ -95,7 +95,12 @@ final class AppTest extends TestCase implements Transport
         self::assertStringContainsString('1.0.1', $site);
         self::assertStringNotContainsString('<script>', $site);
         self::assertStringNotContainsString(str_repeat('c', 64), $site);
-        self::assertStringContainsString('1 patch', $this->call('GET', '')->body);
+        $overview = $this->call('GET', '')->body;
+        self::assertStringContainsString('<span class="ver">1.0.0 → 1.0.1</span><span class="badge">patch</span>', $overview);
+        self::assertStringContainsString('1 active', $overview);
+        self::assertStringContainsString('1 update</span>', $overview);
+        self::assertStringNotContainsString('<script>', $overview);
+        self::assertStringContainsString('/cron/', $this->call('GET', 'cron')->body);
 
         $this->call('POST', 'remove', ['csrf' => $csrf], query: ['id' => 'my-site']);
         self::assertFileExists($this->data . '/sites/my-site.json', 'not without the tick');

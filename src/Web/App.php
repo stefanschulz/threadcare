@@ -13,6 +13,7 @@ use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\SiteStore;
+use ThreadCare\Update\PhpReleases;
 
 /**
  * The web interface: nothing is shown without the password and the second factor, and every change needs a POST with the token
@@ -42,7 +43,7 @@ final class App
     public function handle(Request $request): Response
     {
         return $this->route($request)
-            ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
             ->withHeader('X-Content-Type-Options: nosniff')
             ->withHeader('Referrer-Policy: same-origin')
             ->withHeader('Cache-Control: no-store');
@@ -102,7 +103,7 @@ final class App
             return $this->begin($request, ['user' => AccountStore::DEFAULT_USER, 'factor' => true], $done);
         }
 
-        $sites = new SitePages(new SiteStore($this->data), new Cron($this->data), $this->transport, $request, $csrf);
+        $sites = new SitePages(new SiteStore($this->data), new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf);
         $response = $page === 'mail'
             ? (new MailPage($this->data, $this->mailer, $request, $csrf))->handle()
             : $sites->handle($page, $session);

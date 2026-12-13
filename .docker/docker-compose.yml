@@ -25,6 +25,13 @@ x-joomla-environment: &joomla-environment
 
 services:
   web:
+    networks: [default, dev-proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dev-proxy"
+      - "traefik.http.routers.threadcare.rule=Host(`threadcare.localhost`)"
+      - "traefik.http.routers.threadcare.entrypoints=web"
+      - "traefik.http.services.threadcare.loadbalancer.server.port=80"
     image: php:8.4-apache
     command: ["bash", "-c", "mkdir -p /var/threadcare && chown www-data:www-data /var/threadcare && a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
     ports:
@@ -52,6 +59,13 @@ services:
       THREADCARE_DATA: /var/threadcare
 
   mailpit:
+    networks: [default, dev-proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dev-proxy"
+      - "traefik.http.routers.threadcare-mail.rule=Host(`mail.threadcare.localhost`)"
+      - "traefik.http.routers.threadcare-mail.entrypoints=web"
+      - "traefik.http.services.threadcare-mail.loadbalancer.server.port=8025"
     image: axllent/mailpit:v1.30.7
     ports:
       - "127.0.0.1:${MAILPIT_UI_PORT:-8701}:8025"
@@ -172,6 +186,11 @@ services:
       - wordpress7_data:/wordpress7
       - wordpress6_data:/wordpress6
       - wordpressfloor_data:/wordpressfloor
+
+networks:
+  # the shared Traefik of the machine; without one: docker network create dev-proxy
+  dev-proxy:
+    external: true
 
 volumes:
   db_data:

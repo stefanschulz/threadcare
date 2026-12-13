@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Web;
+
+use ThreadCare\Protocol\Component;
+use ThreadCare\Site\Reading;
+use ThreadCare\Site\Site;
+use ThreadCare\Site\SiteState;
+use ThreadCare\Site\SiteStore;
+use ThreadCare\Update\Classifier;
+use ThreadCare\Update\PhpReleases;
+use ThreadCare\Update\UpdateKind;
+
+/**
+ * The body of the overview: figures, a filter and one tile for each site. There is no script; the filter is a group of radio
+ * buttons that the stylesheet reads, so a new filter needs its rule in app.css.
+ */
+final class Overview
+{
+    private const FILTERS = [
+        'all' => 'All', 'attention' => 'Attention', 'updates' => 'Updates', 'major' => 'Major', 'current' => 'Up to date',
+        'joomla' => 'Joomla', 'wordpress' => 'WordPress',
+    ];
+    private const SYSTEMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress'];
+
+    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf)
+    {
+    }
+
+    public function render(int $now, ?int $lastCall, string $flash): string
+    {
+        $tiles = [];
+        $count = array_fill_keys(array_keys(self::FILTERS), 0);
+        $pending = 0;
+        $major = 0;
+        foreach ($this->store->all() as $site) {
+            $tile = $this->tile($site, $this->store->reading($site->id), $now);
+            $tiles[] = $tile;
+            foreach ($tile['tags'] as $tag) {
+                $count[$tag]++;
+            }
+            $pending += $tile['pending'];
+            $major += $tile['major'];
+        }
+        // what needs a look first, then the most to do
+        usort($tiles, static fn (array $a, array $b): int => [$a['rank'], -$a['pending'], $a['name']] <=> [$b['rank'], -$b['pending'], $b['name']]);
+
+        $body = Html::notice($flash, 'ok') . ($lastCall === null
+            ? '<p class="notice warning">The sites are not read by themselves yet: set up the <a href="?page=cron">cron address</a>.</p>'
+            : '<p class="hint">Last cron call ' . self::ago($now - $lastCall) . '</p>');
+        if ($tiles === []) {
+            return $body . '<p>No site yet. <a href="?page=add">Add the first one.</a></p>';
+        }
+
+        $body .= '<dl class="stats">' . self::stat('Sites', $count['all']) . self::stat('Need attention', $count['attention'], 'problem')
+            . self::stat('Sites with updates', $count['updates'], 'warning') . self::stat('Pending updates', $pending)
+            . self::stat('Major updates', $major, 'warning') . self::stat('Up to date', $count['current']) . '</dl>';
+        $filter = '<div class="filter"><span class="filter-label">Show</span>';
+        foreach (self::FILTERS as $key => $label) {
+            // the radio buttons stand before the bar and the tiles, so that the stylesheet can reach both from them
+            $body .= '<input class="f" type="radio" name="f" id="f-' . $key . '"' . ($key === 'all' ? ' checked' : '') . '>';
+            $filter .= '<label for="f-' . $key . '">' . $label . ' <b>' . $count[$key] . '</b></label>';
+        }
+
+        return $body . $filter . '</div><div class="tiles">' . implode('', array_column($tiles, 'html'))
+            . '<a class="tile new" href="?page=add">+ Add a site</a></div>';
+    }
+
+    /** @return array{name: string, rank: int, tags: list<string>, pending: int, major: int, html: string} */
+    private function tile(Site $site, Reading $reading, int $now): array
+    {
+        $state = $reading->state($now);
+        $inventory = $reading->inventory;
+        $system = $inventory->system ?? '';
+        $core = [];
+        $extensions = [];
+        $active = 0;
+        $major = 0;
+        foreach ($inventory->components ?? [] as $component) {
+            if ($component->kind !== 'core' && $component->enabled) {
+                $active++;
+            }
+            if ($component->offered === null) {
+                continue;
+            }
+            $kind = Classifier::classify($system, $component);
+            $major += $kind === UpdateKind::Major ? 1 : 0;
+            if ($component->kind === 'core') {
+                $core[] = [$component, $kind];
+            } else {
+                $extensions[] = [$component, $kind];
+            }
+        }
+        $pending = count($core) + count($extensions);
+        $problems = $inventory->problems ?? [];
+        $attention = $state !== SiteState::Fresh || $problems !== [];
+        [$level, $word, $rank] = match (true) {
+            $state === SiteState::Unreachable => ['problem', 'No answer', 0],
+            $state === SiteState::Refused => ['problem', 'Refused', 0],
+            $state === SiteState::Stale => ['warning', 'Stale', 1],
+            $state === SiteState::Never => ['never', 'Never read', 1],
+            $problems !== [] => ['warning', 'Incomplete', 1],
+            $pending > 0 => ['warning', $pending === 1 ? '1 update' : "$pending updates", 2],
+            default => ['ok', 'Up to date', 3],
+        };
+        $tags = array_keys(array_filter([
+            'all' => true, 'attention' => $attention, 'updates' => $pending > 0, 'major' => $major > 0, 'current' => $level === 'ok',
+            'joomla' => $system === 'joomla', 'wordpress' => $system === 'wordpress',
+        ]));
+
+        $coreOffers = [];
+        usort($core, static fn (array $a, array $b): int => version_compare($a[0]->offered ?? '', $b[0]->offered ?? ''));
+        foreach ($core as [$component, $kind]) {
+            $coreOffers[] = [$component->offered ?? '', $kind->value];
+        }
+        $version = $inventory === null ? '–' : (self::SYSTEMS[$system] ?? $system) . ' ' . $inventory->version;
+        $body = '<dl class="rows">' . self::row('Website', $version, $coreOffers)
+            . self::row('PHP', $inventory->php ?? '–', $inventory === null ? [] : $this->releases->offers($inventory->php))
+            . self::row('Extensions', $inventory === null ? '–' : "$active active", []) . '</dl>';
+        if ($extensions !== []) {
+            usort($extensions, static fn (array $a, array $b): int => strnatcasecmp($a[0]->name, $b[0]->name));
+            $body .= '<ul class="pending">' . implode('', array_map(self::extension(...), $extensions)) . '</ul>';
+        }
+        if ($reading->failure !== null) {
+            $body .= '<p class="note problem">' . Html::e($reading->error) . '</p>';
+        }
+        foreach ($problems as $problem) {
+            $body .= '<p class="note warning">' . Html::e($problem) . '</p>';
+        }
+        if ($state !== SiteState::Fresh && $reading->readAt !== null) {
+            // what stands above is what was true then
+            $body .= '<p class="note warning">Last successful read ' . self::ago($now - $reading->readAt) . '.</p>';
+        }
+
+        $id = Html::e($site->id);
+        $html = '<article class="tile ' . $level . ' t-' . implode(' t-', $tags) . '" data-state="' . $state->name . '">'
+            . '<header><h2>' . Html::e($site->name) . '</h2><span class="badge ' . $level . '">' . $word . '</span></header>' . $body
+            . '<div class="act"><a href="?page=site&amp;id=' . $id . '">Details</a><form method="post" action="?page=check&amp;id=' . $id . '">'
+            . Html::token($this->csrf) . '<button>Read now</button></form></div></article>';
+
+        return ['name' => $site->name, 'rank' => $rank, 'tags' => $tags, 'pending' => $pending, 'major' => $major, 'html' => $html];
+    }
+
+    /** @param list<array{string, string}> $offers newer versions and what kind of step each is */
+    private static function row(string $label, string $value, array $offers): string
+    {
+        $newer = '';
+        foreach ($offers as [$version, $kind]) {
+            $newer .= '<span>' . self::offer($version, $kind) . '</span>';
+        }
+
+        return '<div><dt>' . $label . '</dt><dd>' . Html::e($value) . '</dd><dd class="offers">' . $newer . '</dd></div>';
+    }
+
+    private static function offer(string $version, string $kind, string $installed = ''): string
+    {
+        $level = in_array($kind, ['major', 'unknown', 'old'], true) ? ' warning' : '';
+
+        return '<span class="ver">' . Html::e(ltrim("$installed → ")) . Html::e($version) . '</span><span class="badge' . $level . '">' . $kind . '</span>';
+    }
+
+    /** @param array{Component, UpdateKind} $update */
+    private static function extension(array $update): string
+    {
+        [$component, $kind] = $update;
+
+        return '<li><span>' . Html::e($component->name) . '</span>' . self::offer($component->offered ?? '', $kind->value, $component->installed) . '</li>';
+    }
+
+    private static function stat(string $label, int $value, string $kind = ''): string
+    {
+        return '<div class="stat ' . ($value > 0 ? $kind : '') . '"><dt>' . $label . '</dt><dd>' . $value . '</dd></div>';
+    }
+
+    private static function ago(int $seconds): string
+    {
+        [$number, $unit] = match (true) {
+            $seconds < 3600 => [max(0, intdiv($seconds, 60)), 'minute'],
+            $seconds < 2 * 86400 => [intdiv($seconds, 3600), 'hour'],
+            default => [intdiv($seconds, 86400), 'day'],
+        };
+
+        return "$number $unit" . ($number === 1 ? '' : 's') . ' ago';
+    }
+}

@@ -1,6 +1,6 @@
 # Phase 1 - Overview and mails, read only (stage 1)
 
-Status: **built (2026-12-13), all eight work packages.** Proof: `tests/Integration/WebTest.php` runs the "done when" of section 1 with the six test sites of the stack and one that does not exist. Not yet tried against a real site. The decisions of section 7 are settled.
+Status: **built (2026-12-13), all eight work packages.** Proof: `tests/Integration/WebTest.php` runs the "done when" of section 1 with the six test sites of the stack and one that does not exist. Not yet tried against a real site. Afterwards, not part of the eight packages: the design of the web interface ([WEB.md](WEB.md)) with a hint about newer PHP releases. The decisions of section 7 are settled.
 
 ## 1. Goal
 

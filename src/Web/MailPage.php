@@ -94,6 +94,6 @@ final class MailPage
             . $input('user', 'SMTP user', $s->user ?? '')
             . '<label>SMTP password' . (($s->password ?? '') === '' ? '' : ' (stored; leave empty to keep it)')
             . '<input type="password" name="password" autocomplete="new-password"></label>'
-            . '<button name="save" value="1">Save</button> <button name="test" value="1">Save and send a test mail</button></form>', $this->csrf, $status, true);
+            . '<button name="save" value="1">Save</button> <button name="test" value="1">Save and send a test mail</button></form>', $this->csrf, $status, true, 'mail');
     }
 }

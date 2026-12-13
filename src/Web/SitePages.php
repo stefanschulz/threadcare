@@ -14,6 +14,7 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
 use ThreadCare\Update\Pending;
+use ThreadCare\Update\PhpReleases;
 
 /** The overview, the page of a site, adding, removing and reading one. For a logged-in administrator only (see {@see App}). */
 final class SitePages
@@ -22,6 +23,7 @@ final class SitePages
     public function __construct(
         private readonly SiteStore $store,
         private readonly Cron $cron,
+        private readonly PhpReleases $releases,
         private readonly Closure $transport,
         private readonly Request $request,
         private readonly string $csrf,
@@ -36,7 +38,12 @@ final class SitePages
         unset($session['flash']);
 
         if ($page === '') {
-            return $this->overview($flash);
+            $overview = new Overview($this->store, $this->releases, $this->csrf);
+
+            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash));
+        }
+        if ($page === 'cron') {
+            return $this->cronPage();
         }
         if ($page === 'add') {
             return $post ? $this->add($session) : $this->addForm('', '', 200);
@@ -68,35 +75,16 @@ final class SitePages
         return $this->page('Not found', '<p>There is no such page.</p>', 404);
     }
 
-    private function overview(string $flash): Response
+    private function cronPage(): Response
     {
-        $now = time();
-        $rows = '';
-        foreach ($this->store->all() as $site) {
-            $reading = $this->store->reading($site->id);
-            $inventory = $reading->inventory;
-            $state = $reading->state($now);
-            $rows .= '<tr><th scope="row"><a href="?page=site&amp;id=' . $site->id . '">' . Html::e($site->name) . '</a></th>'
-                . '<td><span class="state ' . $state->name . '">' . Html::e($state->value) . '</span></td>'
-                . '<td>' . Html::e(Pending::summary($reading, $now)) . '</td>'
-                . '<td>' . Html::e($inventory === null ? '-' : "$inventory->system $inventory->version") . '</td>'
-                . '<td>' . Html::e($inventory === null ? '-' : $inventory->php) . '</td>'
-                . '<td>' . Html::time($reading->readAt) . '</td></tr>';
-        }
-        $table = $rows === '' ? '<p>No site yet. <a href="?page=add">Add the first one.</a></p>'
-            : '<div class="scroll"><table><thead><tr><th>Site</th><th>State</th><th>Pending</th><th>System</th><th>PHP</th><th>Read</th></tr></thead>'
-                . "<tbody>$rows</tbody></table></div>";
-
-        $host = $this->request->header('host') ?? '';
-        $base = substr($this->request->path, 0, (int) strrpos($this->request->path, '/') + 1);
-        $address = ($this->request->https ? 'https' : 'http') . "://$host$base" . ltrim($this->cron->path(), '/');
+        $base = substr($this->request->path, 0, (int) strrpos($this->request->path, '/'));
+        $base = str_ends_with($base, '/cron') ? '' : $base;
+        $address = ($this->request->https ? 'https://' : 'http://') . $this->request->header('host') . $base . $this->cron->path();
         $last = $this->cron->lastCall();
+        $body = '<dl class="facts"><dt>Last call</dt><dd>' . Html::time($last) . '</dd><dt>Address</dt><dd><code>' . Html::e($address) . '</code></dd></dl>'
+            . '<p>Let a cron job or a cron service call this address every few minutes. Keep it secret.</p>';
 
-        return $this->page('Sites', Html::notice($flash, 'ok') . $table
-            . '<details' . ($last === null ? ' open' : '') . '><summary>Regular reading: '
-            . ($last === null ? 'the cron address was never called' : 'last call ' . Html::time($last)) . '</summary>'
-            . '<p>Let a cron job or a cron service call this address every few minutes. Keep it secret.</p>'
-            . '<p><code>' . Html::e($address) . '</code></p></details>');
+        return $this->page('Cron', $body, 200, 'cron');
     }
 
     private function site(Site $site, string $flash): Response
@@ -179,7 +167,7 @@ final class SitePages
             . '<form method="post" action="?page=add" class="card">' . Html::token($this->csrf)
             . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($name) . '"></label>'
             . '<label>Pairing string<textarea name="pairing" rows="5" required autocomplete="off" spellcheck="false"></textarea></label>'
-            . '<button>Add and read</button></form>', $status);
+            . '<button>Add and read</button></form>', $status, 'add');
     }
 
     private function check(Site $site): string
@@ -190,8 +178,8 @@ final class SitePages
         return $reading->failure === null ? 'The site was read.' : 'The site could not be read.';
     }
 
-    private function page(string $title, string $body, int $status = 200): Response
+    private function page(string $title, string $body, int $status = 200, string $nav = ''): Response
     {
-        return Html::page($title, $body, $this->csrf, $status, true);
+        return Html::page($title, $body, $this->csrf, $status, true, $nav);
     }
 }

@@ -19,7 +19,11 @@ Compose file: `.docker/docker-compose.yml`, project `threadcare-dev`. All ports 
 
 `composer test:integration` also runs the proof of stage 1 on `web-small` if it is running, with all paired sites and Mailpit (`docker compose --profile tools up -d web-small`); that **empties the data of `web-small`**. The development instance on http://localhost:8700 keeps its data in the volume `web_data`; its setup key is `/var/threadcare/setup-key.php` in the `web` container.
 
+The development instance and Mailpit are also behind the shared Traefik proxy of the machine, at http://threadcare.localhost and http://mail.threadcare.localhost. The stack needs the network `dev-proxy` for that, with or without a proxy: create it once with `docker network create dev-proxy`.
+
 Mails of the stack go to Mailpit (http://localhost:8701; SMTP `mailpit:1025` without encryption), where `composer test:integration` looks for the summary.
+
+`tests/stack/demo.sh` fills the development instance with sites in every state (the six test sites and made-up ones: up to date, incomplete, not answering, refusing, stale, never read) and sends a summary to Mailpit, to look at the web interface. It leaves the account alone; run it again to get the states back.
 
 The administrator of every test site is `seedadmin`; the password is the default of `SITE_ADMIN_PASSWORD` in the compose file.
 

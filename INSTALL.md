@@ -4,7 +4,7 @@ ThreadCare shows the pending updates of your Joomla and WordPress sites and mail
 
 ## What you need
 
-- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring` and `openssl`, reachable by HTTPS. Outgoing connections to your sites must be allowed.
+- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring` and `openssl`, reachable by HTTPS. Outgoing connections to your sites must be allowed; to www.php.net too, if you want the hints about newer PHP versions.
 - Something that calls one address every few minutes: a cron job of the host or a cron service.
 - To prepare the files: PHP and Composer on your own computer, if the host has no shell.
 - Sites with Joomla 5 or 6 on PHP 8.1 or newer, or WordPress 6.0 or newer on PHP 7.4 or newer.
@@ -26,7 +26,7 @@ With a shell, the password can be set there instead, as the same user as the web
 
 ## 2. Regular reading
 
-The overview shows the address `…/cron/<secret>`. Let a cron job or a cron service call it every 5 to 15 minutes, for example:
+The page *Cron* shows the address `…/cron/<secret>`. Let a cron job or a cron service call it every 5 to 15 minutes, for example:
 
 ```bash
 */10 * * * * curl -fsS https://care.example.org/cron/<secret> >/dev/null

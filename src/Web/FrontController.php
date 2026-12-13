@@ -9,6 +9,7 @@ use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
 use ThreadCare\Site\SiteStore;
+use ThreadCare\Update\PhpReleases;
 
 /** What public/index.php answers: the cron address, or a page of the web interface. */
 final class FrontController
@@ -35,12 +36,17 @@ final class FrontController
         $store = new SiteStore($this->data);
         $round = new Round($store, $transport, static fn (): float => microtime(true));
         $notifier = new Notifier($this->data, $store, Notifier::mailer(...));
+        $releases = new PhpReleases($this->data);
 
         // no names of sites: the answer may end up in the log of a cron service
-        return Response::text($cron->alone(static function () use ($round, $notifier, $budget): string {
+        return Response::text($cron->alone(static function () use ($round, $notifier, $releases, $budget): string {
             $start = microtime(true);
             $result = $round->run($budget);
             $answer = "read {$result['done']}, left {$result['left']}";
+            // the PHP releases, for the hints in the overview; it gives up after 5 seconds
+            if ($budget - (microtime(true) - $start) >= $budget / 2) {
+                $releases->refresh(time());
+            }
             // mail only while there is time for it; otherwise a later call with less to read sends it
             $remaining = $budget - (microtime(true) - $start);
             if ($remaining >= $budget / 2) {

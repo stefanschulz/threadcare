@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The web interface in the style of ThreadSafe: menu on the left, figures, a filter and one tile for each site, a page for the cron address.
+- A hint about newer PHP releases, from php.net.
+- Development: the stack behind the local proxy (threadcare.localhost), demo sites in every state (tests/stack/demo.sh).
 - Phase 1, work package 8: the proof of stage 1 in the stack, INSTALL.md, docs/WEB.md.
 - Phase 1, work package 7: mail by SMTP or `mail()`, the summary and the alarm.
 - Phase 1, work package 6: the web interface with password and second factor, overview and site page.

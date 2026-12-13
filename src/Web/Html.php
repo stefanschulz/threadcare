@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Core\Version;
+
 /** The frame of every page. Addresses are relative ("?page=..."), so that any directory and any server works. */
 final class Html
 {
+    /** A placeholder until ThreadCare has a logo: a thread running round as an almost closed ring. */
+    private const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#1b232c"/>'
+        . '<circle cx="12" cy="12" r="6.5" fill="none" stroke="#e0a13d" stroke-width="2" stroke-dasharray="34 7"/></svg>';
+
     public static function e(string $text): string
     {
         return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -15,17 +21,27 @@ final class Html
     /**
      * @param string|null $csrf  the token of a session, which can be ended
      * @param bool        $links whether the second factor is given, so that there is somewhere to go
+     * @param string      $nav   the page to mark in the menu
      */
-    public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false): Response
+    public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false, string $nav = ''): Response
     {
-        $nav = $csrf === null ? '' : '<nav>' . ($links ? '<a href="./">Sites</a><a href="?page=add">Add a site</a><a href="?page=mail">Mail</a>' : '')
-            . '<form method="post" action="?page=logout">' . self::token($csrf) . '<button class="link">Log out</button></form></nav>';
+        $mark = '<a class="brand" href="./">' . self::LOGO . '<span>ThreadCare</span></a>';
+        $main = '<main><h1>' . self::e($title) . '</h1>' . $body . '</main>';
+        if ($csrf === null) {
+            $frame = '<header class="bar">' . $mark . '</header>' . $main;
+        } else {
+            $menu = '';
+            foreach ($links ? ['' => 'Sites', 'add' => 'Add a site', 'mail' => 'Mail', 'cron' => 'Cron'] : [] as $page => $label) {
+                $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ">$label</a>";
+            }
+            $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'
+                . '<nav>' . $menu . '</nav><form method="post" action="?page=logout">' . self::token($csrf) . '<button class="link">Log out</button></form></header>'
+                . $main . '</div>';
+        }
 
         return Response::html(
             '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="stylesheet" href="app.css"></head><body>'
-            . '<header><a class="brand" href="./">ThreadCare</a>' . $nav . '</header>'
-            . '<main><h1>' . self::e($title) . '</h1>' . $body . '</main></body></html>',
+            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="stylesheet" href="app.css"></head><body>' . $frame . '</body></html>',
             $status
         );
     }

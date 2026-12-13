@@ -73,7 +73,7 @@ final class WebTest extends TestCase
 
         // nothing read yet, as far as ThreadCare knows: from here the cron address alone does the work
         array_map(unlink(...), glob(self::DATA . '/readings/*.json') ?: []);
-        preg_match('#/(cron/[0-9a-f]{64})#', $this->get('')[1], $cron);
+        preg_match('#/(cron/[0-9a-f]{64})#', $this->get('?page=cron')[1], $cron);
         $this->cookies = [];
         $calls = 0;
         do {
@@ -97,9 +97,9 @@ final class WebTest extends TestCase
         self::assertStringContainsString('Second factor', $page);
         self::assertSame(303, $this->post('', ['csrf' => $this->csrf($page), 'code' => $recovery[0] ?? ''])[0]);
         $overview = $this->get('')[1];
-        self::assertSame(count(self::SITES), substr_count($overview, 'class="state Fresh"'));
-        self::assertSame(1, substr_count($overview, 'class="state Unreachable"'));
-        self::assertStringNotContainsString('up to date', $overview);
+        self::assertSame(count(self::SITES), substr_count($overview, 'data-state="Fresh"'));
+        self::assertSame(1, substr_count($overview, 'data-state="Unreachable"'));
+        self::assertStringNotContainsString('>Up to date</span></header>', $overview);
         self::assertStringContainsString('Pending updates', $this->get('?page=site&id=joomla6')[1]);
 
         // logged out, everything is closed

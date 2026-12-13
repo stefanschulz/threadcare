@@ -4,14 +4,25 @@ Installation: [INSTALL.md](../INSTALL.md). Code: `public/index.php`, `src/Web/`,
 
 ## Pages
 
-Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. There is no script.
+Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. There is no script. A menu stands on the left (on a narrow screen on top).
 
 | Page | Content |
 |---|---|
-| overview | per site: state, pending updates, system, PHP, last read; below it the cron address and its last call |
+| overview | figures, a filter and one tile for each site, see below |
 | `?page=site&id=…` | facts, pending and installed components, *Read now*, remove |
 | `?page=add` | name and pairing string |
 | `?page=mail` | mail settings, test mail, the error of the last attempt to send |
+| `?page=cron` | the cron address and when it was last called |
+
+## The overview
+
+The figures count sites (need attention: not fresh, or the update check incomplete) and pending updates. The filter is a group of radio buttons that `app.css` reads; it needs no script and is not remembered. A new filter needs its rule there.
+
+A tile shows the website with its version, PHP and the number of active extensions (all but the core). Newer versions stand beside the website and PHP, extension updates below, each with *patch*, *minor*, *major* or *unknown*. Below that stand errors, problems of the update check and, for a site that is not fresh, the time of the last successful read. Sites with problems come first, then those with the most updates.
+
+The hint beside PHP comes from php.net's list of supported releases, which the cron address fetches once a day (`data/php-releases.json`). Nothing about the sites is sent. *old* means that the branch of the site is no longer supported. ThreadCare cannot update PHP, and these hints are not counted as updates. Without the list there is no hint.
+
+Colours and the fonts (IBM Plex, `public/fonts/OFL.txt`) are those of ThreadSafe; light or dark follows the system.
 
 ## What the states mean
 
@@ -23,7 +34,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 | refused | the site answered something else: not paired, connector off, clocks more than 120 s apart |
 | never read | added, not read yet |
 
-"(old)" after the pending updates means that the list is not current; "(update check incomplete)" that the site could not ask all its update sources.
+The command line writes "(old)" after the pending updates of a list that is not current, and "(update check incomplete)" if the site could not ask all its update sources.
 
 ## Access
 
@@ -42,6 +53,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 | `sessions/` | logins |
 | `sites/`, `readings/` | the sites with their connector secrets, and what was read |
 | `cron-secret.php`, `cron.lock` | the cron address |
+| `php-releases.json` | the supported PHP releases |
 | `mail.json`, `mail-state.json` | mail settings (with the SMTP password), what was mailed |
 | `setup-key.php` | only until the password is set |
 | `attempts-*`, `auth.log` | the slowing down of wrong attempts |
