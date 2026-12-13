@@ -1,0 +1,145 @@
+# Phase 2 - Update by hand, with a backup before it (stage 2)
+
+Status: **concept (2026-12-13). Nothing is built.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
+
+## 1. Goal
+
+A person chooses pending updates of a site in ThreadCare and starts them. ThreadCare asks for a backup, updates one component after the other, checks the site after each, and writes down what happened. Nothing is updated by itself: that is stage 3.
+
+**Done when:** on the test sites, an update started in the web interface leads to a backup by ThreadSafe, the update, the check and an entry in the history; an update that fails holds the backup, stops the site and sends a mail; a site set to *report only* refuses; and a site without a backup source is updated only if that was chosen for it.
+
+## 2. What the spikes settled
+
+From [PHASE0.md](PHASE0.md); the plan rests on these.
+
+| Finding | Consequence |
+|---|---|
+| Both systems update through their own updaters in web requests (spikes 2, 3) | The connector calls them; ThreadCare never sends a package or an address |
+| A Joomla core update takes several requests and about 100 MB of memory | An update is a job with steps; memory is checked before it starts |
+| A WordPress core update is one request and cannot be resumed | Time and memory are checked before; no second try |
+| `Plugin_Upgrader::upgrade()` leaves an active plugin switched off | `bulk_upgrade()` with one plugin, and the state is checked after |
+| A dead update is not recognisable by the version (spike 5) | ThreadCare keeps the job; an update that did not report its end is failed |
+| Download keys on the site are used (spike 4) | ThreadCare needs no keys; a refused download is reported as such |
+| WordPress fixes the key into the offer at the search, and some updaters exist only in the backend | See 3.2 |
+
+## 3. Design
+
+### 3.1 The connector
+
+Protocol 1 gets two calls and two fields. An older connector answers an unknown call with "not found" and sends no `allows`: ThreadCare shows such a site as "connector too old to update". No older side misreads anything, so the number stays.
+
+| Addition | Content |
+|---|---|
+| `inventory`: `allows` | `report`, `small` or `everything`, as set on the site |
+| `inventory`: `automatic` | whether the system still updates by itself |
+| `update` | job id, kind and id of one component, installed and expected version. Starts the job or, for a known job id, only answers its state |
+| `status` | job id. Runs the next step where the job has one, and answers its state |
+
+- **The site sets the limit.** *Report only* is the default, also after updating the connector. With *small updates* the connector classifies the update itself and refuses a major or unknown one; the classification moves to `satellites/shared/` (PHP 7.4) and ThreadCare uses the same code.
+- **Refuses** when the installed or offered version differs from the expected one, when another job runs on the site, or when memory or time do not suffice.
+- **The job lies on the site:** started, step, finished, outcome, the messages of the updater, and the versions read again afterwards. A job id is run once. A request that breaks off can be asked about.
+- **What can be updated:** Joomla core, extensions (a package counts as one) and templates; WordPress core, plugins, themes and translations. After each component the list is read again; translations come last.
+
+**Joomla core** follows spike 2: `prepareAutoUpdate`, then `extract.php` with its one-time password, then `finaliseUpgrade()` in a new request. ThreadCare calls `extract.php` itself (section 8).
+
+### 3.2 WordPress: searching for updates
+
+Two findings pull against each other: a search has to be made anew before an update, because a changed download key is only taken up then; and a search made from the front of the site drops the offers of updaters that load only in the backend (which stage 1 already misses today).
+
+The way out to try first: the connector answers through `wp-admin/admin-ajax.php`, where `is_admin()` is true from the first line and `admin_init` runs. Then it searches as the backend does, and may delete the cached offers before an update. Declaring `WP_ADMIN` inside the plugin would be too late for plugins loaded before it.
+
+The paired address stays; the inventory names the backend address, and ThreadCare accepts it only on the same scheme and host. Package 1 proves this with the `tcadmin` test plugin of spike 4, or the plan changes.
+
+Limit that remains: an updater that asks for a logged-in user stays invisible.
+
+### 3.3 Backup sources
+
+The interface of CONCEPT 8: `start`, `status`, `describe`, `hold`, `release`. Two sources in this phase:
+
+| Source | Set per site |
+|---|---|
+| **ThreadSafe** | pairing string of a client (PHASE19 3.1) and the profile |
+| **none** | a box to tick, with a warning; never chosen by itself |
+
+A site with no choice cannot be updated. ThreadCare asks with a `maxAge` of one hour (section 8), so that several updates in a row use one backup. It says "written and complete", not "restorable" (PHASE19 3.5). No backup, or one too slow: no update.
+
+A gap to close in phase 19 before it is built: it lets a client hold only a backup that the client requested (3.2), but `maxAge` may answer with a nightly one. Either a client may hold whatever it was answered with, or ThreadCare asks without `maxAge` and accepts the limit of one backup an hour.
+
+### 3.4 A job in ThreadCare
+
+One job per site and time: the chosen components, the backup, and the result of each. Steps:
+
+1. Check the site. Already failing: stop, nothing is changed.
+2. Read the inventory anew; drop what is no longer offered or not allowed.
+3. Ask for the backup and follow it.
+4. Per component: `update`, then `status` until it ends, then check the site.
+5. Read the inventory, close the job, write the history.
+
+**Who drives it.** The job page: with script it asks for the next step by itself, without script a *Continue* button does. The cron call takes up jobs that nobody is watching. A lock per job keeps the two apart.
+
+**The check** (CONCEPT 7), done by ThreadCare from outside: front page and login page answer with the status they had before, contain the text set for the site, and show no PHP error. Redirects are followed on the same host only.
+
+**Failure.** An updater that reports an error, a check that fails, a connector that no longer answers, or a job without an end: all updates of the site stop, the backup is held, a mail goes out (site, component, old and new version, what was seen, the backup with its link, the steps to restore), and the site stays blocked until a person ticks it off. A refused download is the exception: nothing changed, so it is reported and the next component follows.
+
+### 3.5 Web interface
+
+- On the site page: a box per pending update, *Update selected*, and why one cannot be chosen (not allowed, connector too old, no backup chosen, blocked).
+- A confirmation that names components, versions and the backup, or says that there is none.
+- The job page, the history of the site, and on the overview a mark for *running* and *needs you*.
+- Settings per site: backup source, check text.
+
+### 3.6 What stays out
+
+Rules, windows and waiting times (stage 3), updating several sites with one click, restoring, major upgrades of Joomla (offered as before, done in Joomla itself: not tried), multisite, other backup sources.
+
+## 4. Work packages
+
+| # | Content | Proof |
+|---|---|---|
+| 1 | WordPress: search in the backend context (3.2) | the admin-only test plugin appears in the inventory |
+| 2 | Protocol: `update`, `status`, `allows`, `automatic`, shared classification, job record (`docs/CONNECTOR.md`) | unit tests with fixed vectors |
+| 3 | Joomla connector: site setting, extensions and templates | the three Joomla test sites |
+| 4 | Joomla connector: core | 5.4 and 6 |
+| 5 | WordPress connector: site setting, plugins, themes, translations, core | the three WordPress test sites |
+| 6 | ThreadCare: jobs, check, history, failure mail, source *none* | unit tests; stack test with a forced failure |
+| 7 | Web interface (3.5) | stack test; checked in the browser |
+| 8 | Backup source ThreadSafe (**needs phase 19**) | stack test with a ThreadSafe instance |
+| 9 | Stack proof from an empty data directory, `INSTALL.md`, `docs/WEB.md` | the "done when" of section 1 |
+
+The order is the order of work. Packages 1 to 7 do not wait for ThreadSafe; until package 8 the only source is *none*, so they are tried on test sites only.
+
+## 5. Tests
+
+Unit tests for the protocol, what a site allows, the steps of a job and every way it can fail. Stack tests per connector; the dummy extensions and the update server of spike 4 give updates that can be made to fail. Integration tests seed the sites anew, since updates change them.
+
+## 6. Security
+
+The code that changes a site exists from this phase on. It is off until the administrator of the site allows it, takes no package, address or code from outside, and runs one named component per signed request. A leaked connector secret can then trigger what the site allows, from the sources the site already trusts (CONCEPT 9). The one-time password of Joomla's extractor and the secret of a ThreadSafe client are secrets like the connector's: in `data/`, never in logs.
+
+## 7. Risks
+
+| Risk | Answer |
+|---|---|
+| An update breaks a real site | Backup first; the block; test sites before real ones |
+| A slow shared host ends the request | Jobs and `status`; limits checked before; not tested on a real host |
+| `admin-ajax.php` is closed by a security plugin | Shown as refused; the front address stays for reading |
+| Paid updaters behave unlike the standard ways | Reported as a failed or refused update; spike 4 covers the standard ways only |
+| The check misses a broken form | Said in the documentation; it finds a dead site |
+| Phase 19 takes long | Packages 1 to 7 are independent of it |
+
+## 8. Decisions
+
+### 8.1 Settled
+
+- By hand only; no rules act in this phase (CONCEPT 10).
+- Only the updater of the system; the site sets the limit; no backup, no update (CONCEPT 3).
+- No automatic second try after a failed update.
+- ThreadCare calls Joomla's `extract.php`, as Joomla's automated update does it from outside; the site does not request itself (2026-12-13).
+- The setting of the site holds for updates by hand too: a major update needs *everything* (2026-12-13).
+- A backup may be one hour old, not configurable (2026-12-13).
+- No real site before package 8; a staging copy with a backup of its own at most (2026-12-13).
+- No second factor again before an update: the session had it, and the confirmation names what happens (2026-12-13).
+
+### 8.2 Open
+
+The gap in phase 19 about holding a backup (3.3), to be settled when phase 19 is.

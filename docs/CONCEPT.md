@@ -132,7 +132,7 @@ Each stage is useful by itself. The web interface may use small scripts of its o
 |---|---|---|
 | 0 | Spikes ([PHASE0.md](PHASE0.md)) | no |
 | 1 | **Overview and mails, read only:** web application, both connectors with `inventory` | no |
-| 2 | Update by hand from ThreadCare, with a backup before it | yes (Phase 19) |
+| 2 | Update by hand from ThreadCare, with a backup before it ([PHASE2.md](PHASE2.md)) | yes (Phase 19) |
 | 3 | **Automatic updates by rule** | no more |
 | 4 | Further backup sources, if needed | no |
 
