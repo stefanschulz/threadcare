@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Updating;
+
+use RuntimeException;
+
+/** The runs of the sites, a file each under data/runs/<site>/: the history. A lock per site keeps two drivers apart. */
+final class RunStore
+{
+    private const NAME = '/^[a-z0-9][a-z0-9-]{0,62}$/Di';
+
+    public function __construct(private readonly string $directory)
+    {
+    }
+
+    public function save(Run $run): void
+    {
+        $file = $this->directory($run->site) . '/' . $run->id . '.json';
+        $json = json_encode($run->toArray(), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        $temporary = $file . '.tmp';
+        if (file_put_contents($temporary, $json) !== strlen($json) || !chmod($temporary, 0600) || !rename($temporary, $file)) {
+            throw new RuntimeException("Cannot write $file.");
+        }
+    }
+
+    public function find(string $site, string $id): ?Run
+    {
+        if (preg_match(self::NAME, $id) !== 1) {
+            return null;
+        }
+        $file = $this->directory($site) . '/' . $id . '.json';
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($data) ? Run::fromArray($data) : null;
+    }
+
+    /** @return list<Run> the newest first */
+    public function of(string $site): array
+    {
+        $runs = [];
+        foreach (glob($this->directory($site) . '/*.json') ?: [] as $file) {
+            $run = $this->find($site, basename($file, '.json'));
+            if ($run !== null) {
+                $runs[] = $run;
+            }
+        }
+        usort($runs, static fn (Run $a, Run $b): int => [$b->created, $b->id] <=> [$a->created, $a->id]);
+
+        return $runs;
+    }
+
+    /** The run that keeps the site from being updated: one that runs, or a failed one nobody has ticked off. */
+    public function blocking(string $site): ?Run
+    {
+        foreach ($this->of($site) as $run) {
+            if ($run->blocks()) {
+                return $run;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Does the work unless somebody else is at this site.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T|null null if busy
+     */
+    public function alone(string $site, callable $work): mixed
+    {
+        $lock = fopen($this->directory($site) . '/lock', 'c');
+        if ($lock === false) {
+            return null;
+        }
+        try {
+            return flock($lock, LOCK_EX | LOCK_NB) ? $work() : null;
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private function directory(string $site): string
+    {
+        if (preg_match(self::NAME, $site) !== 1) {
+            throw new RuntimeException('Not a site id.');
+        }
+        $directory = "$this->directory/runs/$site";
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new RuntimeException("Cannot make $directory.");
+        }
+
+        return $directory;
+    }
+}

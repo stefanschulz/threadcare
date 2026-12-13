@@ -31,7 +31,8 @@ final class SiteStore
 
     public function save(Site $site): void
     {
-        $this->write('sites', $site->id, ['name' => $site->name, 'url' => $site->url, 'secret' => $site->secret]);
+        $this->write('sites', $site->id, ['name' => $site->name, 'url' => $site->url, 'secret' => $site->secret,
+            'backup' => $site->backup, 'checkText' => $site->checkText]);
     }
 
     public function find(string $id): ?Site
@@ -41,7 +42,14 @@ final class SiteStore
             return null;
         }
 
-        return new Site($id, $data['name'], $data['url'], $data['secret']);
+        return new Site(
+            $id,
+            $data['name'],
+            $data['url'],
+            $data['secret'],
+            is_string($data['backup'] ?? null) ? $data['backup'] : '',
+            is_string($data['checkText'] ?? null) ? $data['checkText'] : '',
+        );
     }
 
     /** @return list<Site> ordered by id */

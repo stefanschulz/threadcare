@@ -1,0 +1,312 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Updating;
+
+use InvalidArgumentException;
+use RuntimeException;
+use ThreadCare\Protocol\Allows;
+use ThreadCare\Protocol\Call;
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Job;
+use ThreadCare\Protocol\Signature;
+use ThreadCare\Remote\Checker;
+use ThreadCare\Remote\JoomlaExtraction;
+use ThreadCare\Remote\ReadFailed;
+use ThreadCare\Remote\Transport;
+use ThreadCare\Site\Reading;
+use ThreadCare\Site\Site;
+use ThreadCare\Site\SiteStore;
+use ThreadCare\Update\Classifier;
+
+/**
+ * Drives a run, one step at a time: check the site, read it, ask for the backup, update one component after the other
+ * with a check after each, read it again. Every step is saved, so that another caller can go on where one stopped.
+ */
+final class Runner
+{
+    /** Seconds after which a job without an end has failed. */
+    private const PATIENCE = 3600;
+    /** How often in a row a site may give no usable answer while a job runs. */
+    private const SILENT = 3;
+    /** What a download that did not work says; nothing was changed then, and the next component follows. */
+    private const DOWNLOAD = '/download (failed|error)|failed to download|could not be downloaded|download package/i';
+
+    public function __construct(
+        private readonly SiteStore $sites,
+        private readonly RunStore $runs,
+        private readonly Transport $transport,
+        private readonly SiteCheck $check,
+        private readonly BackupSource $backup,
+    ) {
+    }
+
+    /**
+     * @param list<string> $ids components as the inventory names them, "kind id"
+     * @throws RuntimeException why no run can be started
+     */
+    public function create(Site $site, array $ids, int $now): Run
+    {
+        if ($site->backup !== NoBackup::NAME) {
+            throw new RuntimeException('No backup source is chosen for this site.');
+        }
+        $blocking = $this->runs->blocking($site->id);
+        if ($blocking !== null) {
+            throw new RuntimeException($blocking->state === Run::RUNNING
+                ? 'An update of this site is running.'
+                : 'A failed update of this site has not been ticked off.');
+        }
+        $inventory = $this->sites->reading($site->id)->inventory;
+        $items = [];
+        foreach ($inventory->components ?? [] as $c) {
+            if ($c->offered !== null && in_array("$c->kind $c->id", $ids, true)) {
+                $item = new Item($c->kind, $c->id, $c->installed, $c->offered);
+                $item->name = $c->name;
+                $items[] = $item;
+            }
+        }
+        if ($items === []) {
+            throw new RuntimeException('None of the chosen components has an update.');
+        }
+        // translations come last: other updates may bring or change them
+        usort($items, static fn (Item $a, Item $b): int => ($a->kind === 'translation') <=> ($b->kind === 'translation'));
+        $run = new Run(gmdate('Ymd-His', $now) . '-' . bin2hex(random_bytes(3)), $site->id, $site->backup, $now, $items);
+        $this->runs->save($run);
+
+        return $run;
+    }
+
+    /** One step. Returns null if somebody else is at it. */
+    public function advance(Site $site, string $id, int $now): ?Run
+    {
+        return $this->runs->alone($site->id, function () use ($site, $id, $now): ?Run {
+            $run = $this->runs->find($site->id, $id);
+            if ($run === null || $run->state !== Run::RUNNING) {
+                return $run;
+            }
+            $run->touched = $now;
+            match ($run->step) {
+                'check' => $this->checkBefore($site, $run, $now),
+                'read' => $this->read($site, $run, $now),
+                'backup' => $this->backUp($site, $run, $now),
+                'update' => $this->update($site, $run, $now),
+                default => $this->close($site, $run, $now),
+            };
+            $this->runs->save($run);
+
+            return $run;
+        });
+    }
+
+    /** A person has seen to the failed run: the site may be updated again. */
+    public function tick(Site $site, string $id, int $now): void
+    {
+        $run = $this->runs->find($site->id, $id);
+        if ($run !== null && $run->state === Run::FAILED && $run->ticked === null) {
+            $run->ticked = $now;
+            $this->backup->release($site, $run->backupHandle);
+            $this->runs->save($run);
+        }
+    }
+
+    private function refuse(Run $run, int $now, string $reason): void
+    {
+        $run->messages[] = $reason;
+        $run->state = Run::REFUSED;
+        $run->finished = $now;
+    }
+
+    private function checkBefore(Site $site, Run $run, int $now): void
+    {
+        $run->system = (string) $this->sites->reading($site->id)->inventory?->system;
+        $result = $this->check->check($site, $run->system);
+        if ($result['problems'] !== []) {
+            $this->refuse($run, $now, 'The site does not pass the check before the update, nothing was changed: ' . implode(' ', $result['problems']));
+
+            return;
+        }
+        $run->pages = $result['status'];
+        $run->step = 'read';
+    }
+
+    private function read(Site $site, Run $run, int $now): void
+    {
+        $reading = $this->fresh($site, $now);
+        $inventory = $reading->inventory;
+        if ($reading->failure !== null || $inventory === null) {
+            $this->refuse($run, $now, "The site cannot be read, nothing was changed: $reading->error");
+
+            return;
+        }
+        foreach ($run->items as $item) {
+            $c = self::component($reading, $item);
+            if ($inventory->allows === null) {
+                $item->end(Item::SKIPPED, 'The connector of this site cannot update; install its newest version.');
+            } elseif ($c === null || $c->installed !== $item->from || $c->offered !== $item->to) {
+                $item->end(Item::SKIPPED, 'This update is not offered any more.');
+            } elseif (!Allows::permits($inventory->allows, Classifier::classify($inventory->system, $c)->value)) {
+                $item->end(Item::SKIPPED, "The site does not allow this update (set to \"$inventory->allows\").");
+            }
+        }
+        $run->step = self::next($run) === null ? 'close' : 'backup';
+    }
+
+    private function backUp(Site $site, Run $run, int $now): void
+    {
+        if ($run->backup === '') {
+            $run->backupHandle = $this->backup->start($site);
+            $run->backup = $this->backup->describe($site, $run->backupHandle);
+        }
+        $status = $this->backup->status($site, $run->backupHandle);
+        if ($status === 'done') {
+            $run->backup = $this->backup->describe($site, $run->backupHandle);
+            $run->step = 'update';
+        } elseif ($status === 'failed' || $now - $run->created >= self::PATIENCE) {
+            $this->refuse($run, $now, 'There is no backup, so nothing was updated.');
+            $run->mail = 'due';
+        }
+    }
+
+    private function update(Site $site, Run $run, int $now): void
+    {
+        $item = self::next($run);
+        if ($item === null) {
+            $run->step = 'close';
+
+            return;
+        }
+        $start = $item->state === Item::WAITING;
+        if ($start) {
+            $item->state = Item::RUNNING;
+            $item->job = 'run-' . bin2hex(random_bytes(12));
+            $item->started = $now;
+            // noted before the call: whoever goes on asks the site about this job and does not start a second one
+            $this->runs->save($run);
+        }
+        try {
+            $job = $this->ask($site, $start
+                ? Call::update(new Job($item->job, $item->kind, $item->id, $item->from, $item->to))
+                : Call::status($item->job));
+            if ($job->state === Job::RUNNING && $job->step === 'extract' && isset($job->handover['password'])) {
+                (new JoomlaExtraction($this->transport))->run($site->url, $job->handover['password']);
+            }
+            $item->silent = 0;
+        } catch (ReadFailed | RuntimeException | InvalidArgumentException $e) {
+            // the site may still be at it: it is asked again
+            if (++$item->silent >= self::SILENT) {
+                $this->fail($site, $run, $item, $now, "The connector does not answer any more: {$e->getMessage()}");
+            }
+
+            return;
+        }
+        if ($job->state === Job::RUNNING) {
+            if ($now - $item->started >= self::PATIENCE) {
+                $this->fail($site, $run, $item, $now, 'The update did not come to an end.');
+            }
+
+            return;
+        }
+        foreach ($job->messages as $message) {
+            $item->messages[] = $message;
+        }
+        if ($job->state === Job::REFUSED) {
+            // a site that does not know the job never got it, and one that refuses changed nothing
+            $item->end(Item::SKIPPED);
+
+            return;
+        }
+        $result = $this->check->check($site, $run->system, $run->pages);
+        if ($result['problems'] !== []) {
+            $this->fail($site, $run, $item, $now, 'The check after the update failed: ' . implode(' ', $result['problems']));
+        } elseif ($job->state === Job::DONE) {
+            $item->end(Item::DONE);
+            $this->settle($site, $run, $now);
+        } elseif ($job->version === $item->from && preg_match(self::DOWNLOAD, implode(' ', $job->messages)) === 1) {
+            $item->end(Item::SKIPPED, 'The package could not be downloaded; nothing was changed.');
+        } else {
+            $this->fail($site, $run, $item, $now, 'The updater reported an error.');
+        }
+    }
+
+    /** After a component: what another update already did is not asked for. */
+    private function settle(Site $site, Run $run, int $now): void
+    {
+        $reading = $this->fresh($site, $now);
+        if ($reading->failure !== null) {
+            return;
+        }
+        foreach ($run->items as $item) {
+            if ($item->state !== Item::WAITING) {
+                continue;
+            }
+            $c = self::component($reading, $item);
+            // a translation that is installed is not listed any more
+            if (($c !== null && $c->installed === $item->to && $c->offered === null) || ($c === null && $item->kind === 'translation')) {
+                $item->end(Item::DONE, 'Installed along with another update.');
+            }
+        }
+    }
+
+    private function fail(Site $site, Run $run, Item $item, int $now, string $reason): void
+    {
+        $item->end(Item::FAILED, $reason);
+        foreach ($run->items as $other) {
+            if ($other->state === Item::WAITING) {
+                $other->end(Item::SKIPPED, 'Not started: an update before it failed.');
+            }
+        }
+        $run->state = Run::FAILED;
+        $run->finished = $now;
+        $run->mail = 'due';
+        $this->backup->hold($site, $run->backupHandle);
+    }
+
+    private function close(Site $site, Run $run, int $now): void
+    {
+        $this->fresh($site, $now);
+        $run->state = Run::DONE;
+        $run->finished = $now;
+    }
+
+    private function fresh(Site $site, int $now): Reading
+    {
+        return (new Checker($this->sites, $this->transport))->check($site, $now);
+    }
+
+    /** @throws ReadFailed|InvalidArgumentException|RuntimeException */
+    private function ask(Site $site, string $body): Job
+    {
+        $url = Checker::address($site, $this->sites->reading($site->id)->inventory?->backend);
+        $parts = parse_url($url);
+        $uri = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
+        [$status, $answer] = $this->transport->post($url, Signature::headers($site->secret, 'POST', $uri, $body), $body);
+        if ($status !== 200) {
+            throw new RuntimeException("The site answered with status $status.");
+        }
+
+        return Job::fromJson($answer);
+    }
+
+    private static function next(Run $run): ?Item
+    {
+        foreach ($run->items as $item) {
+            if ($item->state === Item::RUNNING || $item->state === Item::WAITING) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
+    private static function component(Reading $reading, Item $item): ?Component
+    {
+        foreach ($reading->inventory->components ?? [] as $c) {
+            if ($c->kind === $item->kind && $c->id === $item->id) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+}

@@ -13,7 +13,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | 0 | Spikes ([docs/PHASE0.md](docs/PHASE0.md)) | all five done |
 | stage 1 | read only: overview and mails ([docs/PHASE1.md](docs/PHASE1.md)) | built (all 8 work packages); not yet tried against a real site |
 | 1b | frame of the web interface: System page, light and dark, logo ([docs/PHASE1B.md](docs/PHASE1B.md)) | built (all 4 packages) |
-| stage 2 | update by hand, with a backup before it ([docs/PHASE2.md](docs/PHASE2.md)) | packages 1 to 5 of 9 built |
+| stage 2 | update by hand, with a backup before it ([docs/PHASE2.md](docs/PHASE2.md)) | packages 1 to 6 of 9 built |
 | stage 3 and 4 | see [docs/CONCEPT.md](docs/CONCEPT.md) section 10 | not started |
 
 Stage 2 needs ThreadSafe's phase 19 (`../threadsafe/docs/PHASE19.md`), which is a concept and not built (only package 8 of the stage 2 plan waits for it).
@@ -46,6 +46,7 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 |---|---|
 | `public/` | the only directory that is served; `index.php` is the front controller |
 | `src/` | the application, PSR-4 `ThreadCare\` |
+| `src/Updating/` | update runs: steps, check of the site, history, failure mail, backup sources |
 | `satellites/` | what is installed on a managed site: the update connectors |
 | `bin/threadcare` | command line (`src/Cli/`) |
 | `tests/Unit`, `tests/Integration` | PHPUnit; integration tests need the stack |

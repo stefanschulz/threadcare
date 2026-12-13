@@ -10,6 +10,12 @@ use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
+use ThreadCare\Updating\FailureMail;
+use ThreadCare\Updating\NoBackup;
+use ThreadCare\Updating\Runner;
+use ThreadCare\Updating\RunStore;
+use ThreadCare\Updating\SiteCheck;
+use ThreadCare\Updating\Watcher;
 
 /** What public/index.php answers: the cron address, or a page of the web interface. */
 final class FrontController
@@ -37,12 +43,17 @@ final class FrontController
         $round = new Round($store, $transport, static fn (): float => microtime(true));
         $notifier = new Notifier($this->data, $store, Notifier::mailer(...));
         $releases = new PhpReleases($this->data);
+        // updates nobody is watching; a step may take longer than a reading
+        $runs = new RunStore($this->data);
+        $slow = new StreamTransport(max(30, $budget));
+        $watcher = new Watcher($store, $runs, new Runner($store, $runs, $slow, new SiteCheck($slow), new NoBackup()), new FailureMail($this->data, $runs, Notifier::mailer(...)));
 
         // no names of sites: the answer may end up in the log of a cron service
-        return Response::text($cron->alone(static function () use ($round, $notifier, $releases, $budget): string {
+        return Response::text($cron->alone(static function () use ($watcher, $round, $notifier, $releases, $budget): string {
             $start = microtime(true);
-            $result = $round->run($budget);
-            $answer = "read {$result['done']}, left {$result['left']}";
+            $steps = $watcher->run($budget, time());
+            $result = $round->run(max(2, $budget - (int) (microtime(true) - $start)));
+            $answer = "read {$result['done']}, left {$result['left']}" . ($steps > 0 ? ", update steps $steps" : '');
             // the PHP releases, for the hints in the overview; it gives up after 5 seconds
             if ($budget - (microtime(true) - $start) >= $budget / 2) {
                 $releases->refresh(time());

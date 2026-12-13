@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Cli;
 
 use InvalidArgumentException;
+use RuntimeException;
 use ThreadCare\Auth\AccountException;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\TwoFactorStore;
@@ -13,12 +14,19 @@ use ThreadCare\Mail\MailSettings;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Checker;
+use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
 use ThreadCare\Update\Pending;
+use ThreadCare\Updating\FailureMail;
+use ThreadCare\Updating\NoBackup;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\Runner;
+use ThreadCare\Updating\RunStore;
+use ThreadCare\Updating\SiteCheck;
 use ThreadCare\Web\Sessions;
 
 /** bin/threadcare. Exit codes: 0 done, 1 a site could not be read, 2 wrong use. */
@@ -31,6 +39,11 @@ final class Application
         threadcare site remove <id>
         threadcare check [<id>]                              read one site, or all of them, now
         threadcare cron                                      the address to call regularly, and when it was called
+        threadcare site set <id> backup none|-               update this site without a backup, or not at all
+        threadcare site set <id> check-text <text>|-         a text the front page must show
+        threadcare update <id> <kind> <component> [...]      update these, one after the other
+        threadcare runs <id>                                 the updates of a site
+        threadcare tick <id> <run>                           a failed update has been seen to
         threadcare admin password                            set the password of the web interface (asked for, or from stdin)
         threadcare admin two-factor off                      the way back when the phone is lost
         threadcare mail summary                              send the summary now (set up in the web interface)
@@ -71,6 +84,11 @@ final class Application
             $args === ['site', 'list'] => $this->list(),
             array_slice($args, 0, 2) === ['site', 'show'] && count($args) === 3 => $this->show($args[2]),
             array_slice($args, 0, 2) === ['site', 'remove'] && count($args) === 3 => $this->remove($args[2]),
+            array_slice($args, 0, 2) === ['site', 'set'] && count($args) === 5 => $this->set($args[2], $args[3], $args[4]),
+            ($args[0] ?? '') === 'update' && count($args) >= 4 && count($args) % 2 === 0 && $this->data !== null
+                => $this->update($this->data, $args[1], array_slice($args, 2)),
+            ($args[0] ?? '') === 'runs' && count($args) === 2 && $this->data !== null => $this->runs($this->data, $args[1]),
+            ($args[0] ?? '') === 'tick' && count($args) === 3 && $this->data !== null => $this->tick($this->data, $args[1], $args[2]),
             ($args[0] ?? '') === 'check' && count($args) <= 2 => $this->check($args[1] ?? null),
             $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
@@ -99,6 +117,92 @@ final class Application
         }
 
         return $this->check($site->id);
+    }
+
+    private function set(string $id, string $key, string $value): int
+    {
+        $site = $this->store->find($id);
+        $value = $value === '-' ? '' : $value;
+        if ($site === null || !in_array($key, ['backup', 'check-text'], true) || ($key === 'backup' && !in_array($value, ['', NoBackup::NAME], true))) {
+            return $this->fail(self::USAGE);
+        }
+        $this->store->save(new Site(
+            $site->id,
+            $site->name,
+            $site->url,
+            $site->secret,
+            $key === 'backup' ? $value : $site->backup,
+            $key === 'check-text' ? $value : $site->checkText,
+        ));
+        if ($key === 'backup' && $value === NoBackup::NAME) {
+            $this->line('Updates of this site are made without a backup.');
+        }
+
+        return 0;
+    }
+
+    /** @param list<string> $args pairs of kind and component id, as the inventory names them */
+    private function update(string $data, string $id, array $args): int
+    {
+        $site = $this->store->find($id);
+        if ($site === null) {
+            return $this->fail("No such site.\n");
+        }
+        $ids = array_map(static fn (array $pair): string => implode(' ', $pair), array_chunk($args, 2));
+        $transport = new StreamTransport(300);
+        $runs = new RunStore($data);
+        $runner = new Runner($this->store, $runs, $transport, new SiteCheck($transport), new NoBackup());
+        try {
+            $run = $runner->create($site, $ids, time());
+        } catch (RuntimeException $e) {
+            return $this->fail($e->getMessage() . "\n");
+        }
+        while ($run->state === Run::RUNNING) {
+            $next = $runner->advance($site, $run->id, time());
+            if ($next === null) {
+                return $this->fail("Somebody else is at this site.\n");
+            }
+            $run = $next;
+        }
+        (new FailureMail($data, $runs, Notifier::mailer(...)))->send($site, $run, 30);
+        $this->printRun($run);
+
+        return $run->state === Run::DONE ? 0 : 1;
+    }
+
+    private function runs(string $data, string $id): int
+    {
+        foreach ((new RunStore($data))->of($id) as $run) {
+            $this->printRun($run);
+        }
+
+        return 0;
+    }
+
+    private function tick(string $data, string $id, string $run): int
+    {
+        $site = $this->store->find($id);
+        if ($site === null) {
+            return $this->fail("No such site.\n");
+        }
+        $transport = new StreamTransport();
+        (new Runner($this->store, new RunStore($data), $transport, new SiteCheck($transport), new NoBackup()))->tick($site, $run, time());
+
+        return 0;
+    }
+
+    private function printRun(Run $run): void
+    {
+        $this->line("$run->id $run->state" . ($run->ticked === null ? '' : ' (ticked off)'));
+        foreach ($run->items as $item) {
+            $this->line("  $item->state  $item->kind $item->id  $item->from -> $item->to");
+            foreach ($item->messages as $message) {
+                $this->line("      $message");
+            }
+        }
+        foreach ($run->messages as $message) {
+            $this->line("  $message");
+        }
     }
 
     private function list(): int

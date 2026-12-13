@@ -50,6 +50,19 @@ for tag in ${1:-5.4-php8.3-apache 6-php8.4-apache 5.2-php8.1-apache}; do
 
     setting report
     expect 'report only refuses' '"state":"refused"' "$(probe update "$job-r" core joomla "$from" "$to")"
+    # TC_RUN=1: instead of the single calls, the whole run as ThreadCare makes it
+    setting everything
+    if [ -n "${TC_RUN:-}" ]; then
+        data=".cache/stack/core-$(date +%s)"
+        mkdir -p "$data"
+        tc() { dc run --rm -T --no-deps -e THREADCARE_DATA="/app/$data" tools php bin/threadcare "$@" </dev/null 2>&1 | grep -vE '^ Container' || true; }
+        tc site add core --pairing-file=.cache/stack/joomlacore.pairing >/dev/null
+        tc site set core backup none >/dev/null
+        answer="$(tc update core core joomla)"
+        expect 'a run updates the core' "done  core joomla  $from -> $to" "$answer"
+        expect 'and ends well' ' done' "$(head -1 <<<"$(tc runs core)")"
+        continue
+    fi
     setting everything
     answer="$(probe update "$job" core joomla "$from" "$to")"
     expect 'the package is fetched' '"step":"extract"' "$answer"

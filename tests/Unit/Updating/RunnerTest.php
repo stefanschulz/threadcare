@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Tests\Unit\Updating;
+
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use ThreadCare\Protocol\Call;
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+use ThreadCare\Protocol\Job;
+use ThreadCare\Remote\Browser;
+use ThreadCare\Remote\Checker;
+use ThreadCare\Remote\Transport;
+use ThreadCare\Site\Site;
+use ThreadCare\Site\SiteStore;
+use ThreadCare\Tests\Support\TempDirectory;
+use ThreadCare\Updating\FailureMail;
+use ThreadCare\Updating\Item;
+use ThreadCare\Updating\NoBackup;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\Runner;
+use ThreadCare\Updating\RunStore;
+use ThreadCare\Updating\SiteCheck;
+
+/** A run against a site that is made up here: its connector and its two pages. */
+final class RunnerTest extends TestCase
+{
+    use TempDirectory;
+
+    private Site $site;
+    private SiteStore $sites;
+    private RunStore $runs;
+    private FakeSite $fake;
+    private Runner $runner;
+
+    protected function setUp(): void
+    {
+        $directory = $this->tempDirectory();
+        $this->sites = new SiteStore($directory);
+        $this->runs = new RunStore($directory);
+        $this->site = new Site('a', 'A', 'https://a.example/index.php?threadcare=1', str_repeat('c', 64), NoBackup::NAME);
+        $this->sites->save($this->site);
+        $this->fake = new FakeSite();
+        $this->runner = new Runner($this->sites, $this->runs, $this->fake, new SiteCheck($this->fake), new NoBackup());
+        (new Checker($this->sites, $this->fake))->check($this->site, 1000);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->cleanUpTempDirectories();
+    }
+
+    public function testOneComponentAfterTheOther(): void
+    {
+        $run = $this->finish(['extension one', 'extension two']);
+
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame([Item::DONE, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
+        self::assertFalse($run->blocks());
+        self::assertSame(['one', 'two'], $this->fake->updated);
+    }
+
+    public function testASiteThatFailsBeforeIsNotTouched(): void
+    {
+        $this->fake->front = [500, ''];
+        $run = $this->finish(['extension one']);
+
+        self::assertSame(Run::REFUSED, $run->state);
+        self::assertSame([], $this->fake->updated);
+        self::assertFalse($run->blocks());
+    }
+
+    public function testABrokenSiteStopsEverythingUntilTickedOff(): void
+    {
+        $this->fake->breaks = 'one';
+        $run = $this->finish(['extension one', 'extension two']);
+
+        self::assertSame(Run::FAILED, $run->state);
+        self::assertSame([Item::FAILED, Item::SKIPPED], [$run->items[0]->state, $run->items[1]->state]);
+        self::assertSame('due', $run->mail);
+        self::assertStringContainsString('PHP error', implode(' ', $run->items[0]->messages));
+        [$subject, $text] = FailureMail::compose($this->site, $run);
+        self::assertSame('ThreadCare: an update failed', $subject);
+        self::assertStringContainsString('one (extension): 1.0 -> 1.1: failed', $text);
+
+        $this->fake->front = [200, 'fine'];
+        try {
+            $this->runner->create($this->site, ['extension two'], 3000);
+            self::fail('a blocked site');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('ticked off', $e->getMessage());
+        }
+        $this->runner->tick($this->site, $run->id, 3000);
+        self::assertSame(Run::RUNNING, $this->runner->create($this->site, ['extension two'], 3000)->state);
+    }
+
+    public function testADownloadThatFailsIsNotTheEnd(): void
+    {
+        $this->fake->fails = ['one' => 'Package download failed.'];
+        $run = $this->finish(['extension one', 'extension two']);
+
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame([Item::SKIPPED, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
+    }
+
+    public function testAnUpdaterThatReportsAnErrorIs(): void
+    {
+        $this->fake->fails = ['one' => 'Database error.'];
+
+        self::assertSame(Run::FAILED, $this->finish(['extension one', 'extension two'])->state);
+    }
+
+    public function testAConnectorThatFallsSilent(): void
+    {
+        $this->fake->silent = true;
+        $run = $this->finish(['extension one']);
+
+        self::assertSame(Run::FAILED, $run->state);
+        self::assertStringContainsString('does not answer', $run->items[0]->messages[0]);
+    }
+
+    public function testWhatTheSiteDoesNotAllowIsNotAsked(): void
+    {
+        $this->fake->allows = 'report';
+        $run = $this->finish(['extension one']);
+
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame(Item::SKIPPED, $run->items[0]->state);
+        self::assertSame([], $this->fake->updated);
+    }
+
+    public function testWithoutAChosenBackupSourceThereIsNoRun(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->runner->create(new Site('a', 'A', $this->site->url, $this->site->secret), ['extension one'], 2000);
+    }
+
+    /** @param list<string> $ids */
+    private function finish(array $ids): Run
+    {
+        $run = $this->runner->create($this->site, $ids, 2000);
+        for ($i = 0; $i < 20 && $run->state === Run::RUNNING; $i++) {
+            $next = $this->runner->advance($this->site, $run->id, 2000 + $i);
+            self::assertNotNull($next);
+            $run = $next;
+        }
+        self::assertEquals($run, $this->runs->find('a', $run->id), 'what is stored is what happened');
+
+        return $run;
+    }
+}
+
+/** A connector with two extensions that can be updated, and a front page. */
+final class FakeSite implements Transport, Browser
+{
+    /** @var array{int, string} */
+    public array $front = [200, 'fine'];
+    public string $allows = 'small';
+    public string $breaks = '';
+    /** @var array<string, string> */
+    public array $fails = [];
+    public bool $silent = false;
+    /** @var list<string> */
+    public array $updated = [];
+
+    public function get(string $url): array
+    {
+        return [$this->front[0], $this->front[1], ''];
+    }
+
+    public function post(string $url, array $headers, string $body): array
+    {
+        $call = Call::fromJson($body);
+        if ($call === null || $call->name === Call::INVENTORY) {
+            $components = [];
+            foreach (['one', 'two'] as $id) {
+                $done = in_array($id, $this->updated, true);
+                $components[] = new Component('extension', $id, $id, $done ? '1.1' : '1.0', $done ? null : '1.1', true);
+            }
+
+            return [200, (new Inventory('0.2.0', 'joomla', '5.4.0', '8.3.0', -1, 0, $components, 1, [], null, $this->allows))->toJson()];
+        }
+        if ($this->silent) {
+            return [502, ''];
+        }
+        $job = $call->job ?? new Job((string) $call->jobId, 'extension', 'x', '', '');
+        if (isset($this->fails[$job->component])) {
+            $job->say($this->fails[$job->component]);
+            $job->end(Job::FAILED, 1, $job->from);
+        } else {
+            $this->updated[] = $job->component;
+            if ($job->component === $this->breaks) {
+                $this->front = [200, '<b>Fatal error</b>: boom in x on line <b>1</b>'];
+            }
+            $job->end(Job::DONE, 1, $job->to);
+        }
+
+        return [200, $job->toJson()];
+    }
+}

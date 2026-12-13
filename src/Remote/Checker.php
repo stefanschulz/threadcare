@@ -52,8 +52,7 @@ final class Checker
                 $reason = $e->getMessage();
             }
         }
-        $parts = parse_url($site->url);
-        $front = $this->ask($site, isset($parts['path']) ? $site->url : str_replace('?', '/?', $site->url));
+        $front = $this->ask($site, self::address($site));
         if ($front->backend === null) {
             return $front;
         }
@@ -68,6 +67,16 @@ final class Checker
             . "Its answer: $reason";
 
         return $front;
+    }
+
+    /** Where the connector of a site is called: in the backend where it names one, else at the paired address. */
+    public static function address(Site $site, ?string $backend = null): string
+    {
+        if ($backend !== null) {
+            return self::backendUrl($site, $backend);
+        }
+
+        return isset(parse_url($site->url)['path']) ? $site->url : str_replace('?', '/?', $site->url);
     }
 
     /** The named path on the paired scheme, host and port: a site cannot send ThreadCare elsewhere. */

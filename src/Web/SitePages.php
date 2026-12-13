@@ -141,7 +141,7 @@ final class SitePages
                 return $this->site($site, '', $e->getMessage());
             }
         }
-        $changed = new Site($site->id, $name, $url, $secret);
+        $changed = new Site($site->id, $name, $url, $secret, $site->backup, $site->checkText);
         $this->store->save($changed);
         $flash = 'Saved.';
         if ($string !== '') {

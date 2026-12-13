@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **in progress (2026-12-13). Packages 1 to 5 of 9 are built.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
+Status: **in progress (2026-12-13). Packages 1 to 6 of 9 are built.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
 
 ## 1. Goal
 
@@ -79,9 +79,11 @@ One job per site and time: the chosen components, the backup, and the result of 
 
 **Who drives it.** The job page: with script it asks for the next step by itself, without script a *Continue* button does. The cron call takes up jobs that nobody is watching. A lock per job keeps the two apart.
 
-**The check** (CONCEPT 7), done by ThreadCare from outside: front page and login page answer with the status they had before, contain the text set for the site, and show no PHP error. Redirects are followed on the same host only.
+**The check** (CONCEPT 7), done by ThreadCare from outside: front page and login page answer with the status they had before and show no PHP error; the front page also contains the text set for the site. Redirects are followed on the same host only.
 
-**Failure.** An updater that reports an error, a check that fails, a connector that no longer answers, or a job without an end: all updates of the site stop, the backup is held, a mail goes out (site, component, old and new version, what was seen, the backup with its link, the steps to restore), and the site stays blocked until a person ticks it off. A refused download is the exception: nothing changed, so it is reported and the next component follows.
+**Failure.** An updater that reports an error, a check that fails, a connector that no longer answers, or a job without an end: all updates of the site stop, the backup is held, a mail goes out (site, component, old and new version, what was seen, the backup with its link, the steps to restore), and the site stays blocked until a person ticks it off. A refused download is the exception: nothing changed, so it is reported and the next component follows. It is told apart by the installed version being the old one and by what the updater said ("download failed" and the like, in English): anything else that goes wrong stops the run.
+
+**As built (package 6):** `src/Updating/`; the runs of a site lie in `data/runs/<id>/`. Until the web interface can start one, the command line does: `threadcare site set <id> backup none`, `threadcare update <id> <kind> <component> ...`, `threadcare runs <id>`, `threadcare tick <id> <run>`. The cron address takes up a run nobody has moved for two minutes and sends a mail that is still due.
 
 ### 3.5 Web interface
 

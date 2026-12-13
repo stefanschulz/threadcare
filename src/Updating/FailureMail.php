@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Updating;
+
+use Closure;
+use ThreadCare\Mail\MailFailed;
+use ThreadCare\Mail\Mailer;
+use ThreadCare\Mail\MailSettings;
+use ThreadCare\Site\Site;
+
+/** The mail about a failed update, or one that could not start for want of a backup (docs/CONCEPT.md 7). */
+final class FailureMail
+{
+    /** @param Closure(MailSettings, int): Mailer $mailer */
+    public function __construct(private readonly string $data, private readonly RunStore $runs, private readonly Closure $mailer)
+    {
+    }
+
+    /** Sends it if it is due; a mail that cannot go stays due. Without mail settings nothing is sent. */
+    public function send(Site $site, Run $run, int $timeout): bool
+    {
+        $settings = MailSettings::load($this->data);
+        if ($run->mail !== 'due' || $settings === null) {
+            return false;
+        }
+        [$subject, $text] = self::compose($site, $run);
+        try {
+            ($this->mailer)($settings, $timeout)->send($subject, $text);
+        } catch (MailFailed) {
+            return false;
+        }
+        $run->mail = 'sent';
+        $this->runs->save($run);
+
+        return true;
+    }
+
+    /** @return array{string, string} */
+    public static function compose(Site $site, Run $run): array
+    {
+        $lines = ["Site: $site->name", ''];
+        foreach ($run->items as $item) {
+            $lines[] = "$item->name ($item->kind): $item->from -> $item->to: $item->state";
+            foreach ($item->state === Item::FAILED ? $item->messages : [] as $message) {
+                $lines[] = "    $message";
+            }
+        }
+        array_push($lines, '', ...$run->messages);
+        array_push($lines, '', $run->backup);
+        if ($run->state === Run::FAILED) {
+            array_push(
+                $lines,
+                '',
+                'No further update of this site is made until you tick this run off.',
+                'To restore: often it is enough to switch off the one plugin or extension. If the update changed the',
+                'database, only restoring the whole backup helps.'
+            );
+        }
+        $subject = $run->state === Run::FAILED ? 'ThreadCare: an update failed' : 'ThreadCare: nothing updated, no backup';
+
+        return [$subject, preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/', ' ', implode("\n", $lines)) . "\n"];
+    }
+}

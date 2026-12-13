@@ -30,6 +30,11 @@ foreach (['tcpatch' => '1.0.1', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1'] as 
         $zip("/tmp/$name.zip", $name, $files($offered));
     }
 }
+// its new version takes the pages of the site down, but not the connector in the backend
+$fatal = static fn (string $version): string => "<?php\n/*\nPlugin Name: tcfatal\nVersion: $version\n*/\n"
+    . ($version === '1.0.0' ? '' : "if (!wp_doing_ajax() && !(defined('WP_CLI') && WP_CLI)) {\n    tc_there_is_no_such_function();\n}\n");
+$put("$content/plugins/tcfatal", ['tcfatal.php' => $fatal('1.0.0')]);
+$zip('/tmp/tcfatal.zip', 'tcfatal', ['tcfatal.php' => $fatal('1.0.1')]);
 $theme = static fn (string $version): array => ['style.css' => "/*\nTheme Name: tctheme\nVersion: $version\n*/\n", 'index.php' => "<?php\n"];
 $put("$content/themes/tctheme", $theme('1.0.0'));
 $zip('/tmp/tctheme.zip', 'tctheme', $theme('1.0.1'));
@@ -46,7 +51,7 @@ add_filter('site_transient_update_plugins', static function ($offers) {
     if (!is_object($offers)) {
         return $offers;
     }
-    foreach (['tcpatch' => '1.0.1', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1'] as $name => $version) {
+    foreach (['tcpatch' => '1.0.1', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1', 'tcfatal' => '1.0.1'] as $name => $version) {
         $file = WP_PLUGIN_DIR . "/$name/$name.php";
         if (is_file($file) && strpos((string) file_get_contents($file), "Version: $version") === false) {
             $offers->response["$name/$name.php"] = (object) [

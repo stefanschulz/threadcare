@@ -12,6 +12,10 @@ final readonly class Site
         public string $name,
         public string $url,
         #[\SensitiveParameter] public string $secret,
+        /** '' while nothing is chosen: such a site is not updated; "none" for updates without a backup */
+        public string $backup = '',
+        /** a text the front page must show; '' for none */
+        public string $checkText = '',
     ) {
     }
 }

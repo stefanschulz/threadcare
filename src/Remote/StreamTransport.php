@@ -7,7 +7,7 @@ namespace ThreadCare\Remote;
 use ThreadCare\Site\SiteState;
 
 /** Plain PHP streams: no extension is needed beyond openssl for HTTPS. Redirects are not followed. */
-final class StreamTransport implements Transport
+final class StreamTransport implements Transport, Browser
 {
     private const MAX_BYTES = 4 * 1048576;
 
@@ -41,5 +41,33 @@ final class StreamTransport implements Transport
         }
 
         return [preg_match('#^HTTP/\S+ (\d+)#', (string) $status, $match) === 1 ? (int) $match[1] : 0, $answer];
+    }
+
+    public function get(string $url): array
+    {
+        $context = stream_context_create(['http' => [
+            'timeout' => $this->timeout, 'follow_location' => 0, 'ignore_errors' => true, 'user_agent' => 'ThreadCare',
+        ]]);
+        $stream = @fopen($url, 'r', false, $context);
+        if ($stream === false) {
+            throw new ReadFailed(SiteState::Unreachable, 'No answer: ' . (error_get_last()['message'] ?? 'unknown reason'));
+        }
+        try {
+            // a page longer than this is cut: what goes wrong shows at its beginning
+            $page = stream_get_contents($stream, self::MAX_BYTES);
+            $headers = (array) (stream_get_meta_data($stream)['wrapper_data'] ?? []);
+        } finally {
+            fclose($stream);
+        }
+        $location = '';
+        foreach ($headers as $header) {
+            if (is_string($header) && stripos($header, 'Location:') === 0) {
+                $location = trim(substr($header, 9));
+            }
+        }
+        $first = $headers[0] ?? '';
+        $status = preg_match('#^HTTP/\S+ (\d+)#', is_string($first) ? $first : '', $match) === 1 ? (int) $match[1] : 0;
+
+        return [$status, (string) $page, $location];
     }
 }

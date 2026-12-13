@@ -5,6 +5,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 sites=()
 for file in .cache/stack/*.pairing; do
+    # the sites of the core update tests are gone again
+    [[ "$file" == *core.pairing ]] && continue
     [ -f "$file" ] && sites+=("$(basename "$file" .pairing)")
 done
 [ "${#sites[@]}" -gt 0 ] || die "No site is paired (tests/stack/pair-*.sh)"

@@ -41,6 +41,19 @@ for start in ${1:-6.0-php7.4-apache:wordpress 6-php8.4-apache:wordpress-major 7.
 
     setting report
     expect 'report only refuses' '"state":"refused"' "$(backend update "$(id r)" core "$offer" "$from" "$to")"
+    # TC_RUN=1: instead of the single calls, the whole run as ThreadCare makes it
+    setting everything
+    if [ -n "${TC_RUN:-}" ]; then
+        data=".cache/stack/core-$(date +%s)"
+        mkdir -p "$data"
+        tc() { dc run --rm -T --no-deps -e THREADCARE_DATA="/app/$data" tools php bin/threadcare "$@" </dev/null 2>&1 | grep -vE '^ Container' || true; }
+        tc site add core --pairing-file=.cache/stack/wordpresscore.pairing >/dev/null
+        tc site set core backup none >/dev/null
+        answer="$(tc update core core "$offer")"
+        expect 'a run updates the core' "done  core $offer  $from -> $to" "$answer"
+        expect 'and ends well' ' done' "$(head -1 <<<"$(tc runs core)")"
+        continue
+    fi
     setting everything
     expect 'the files are updated' '"step":"database"' "$(backend update "$job" core "$offer" "$from" "$to")"
     answer="$(backend status "$job")"
