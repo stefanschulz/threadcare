@@ -53,6 +53,9 @@ final class SitePages
         if ($page === 'site') {
             return $this->site($site, $flash);
         }
+        if ($page === 'edit' && $post) {
+            return $this->edit($site, $session);
+        }
         if ($page === 'check' && $post) {
             $session['flash'] = $this->check($site);
 
@@ -85,13 +88,47 @@ final class SitePages
         return $this->page('Cron', $body, 200, 'cron');
     }
 
-    private function site(Site $site, string $flash): Response
+    private function site(Site $site, string $flash, string $error = ''): Response
     {
         $overview = new Overview($this->store, $this->releases, $this->csrf);
         // the error of the last attempt stands in the tile
-        $body = Html::notice($flash, 'ok') . $overview->detail($site, time());
+        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time());
 
-        return $this->page($site->name, $body);
+        return $this->page($site->name, $body, $error === '' ? 200 : 400);
+    }
+
+    /**
+     * A new name, and a new pairing string if the connector made one. The id stays, and with it what was read.
+     *
+     * @param array<string, mixed> $session
+     */
+    private function edit(Site $site, array &$session): Response
+    {
+        $name = trim((string) $this->request->post('name'));
+        if ($name === '' || strlen($name) > 100) {
+            return $this->site($site, '', 'Give the site a name of at most 100 characters.');
+        }
+        $string = trim((string) $this->request->post('pairing'));
+        $url = $site->url;
+        $secret = $site->secret;
+        $fingerprint = '';
+        if ($string !== '') {
+            try {
+                ['url' => $url, 'secret' => $secret, 'fingerprint' => $fingerprint] = Pairing::decode($string);
+            } catch (InvalidArgumentException $e) {
+                return $this->site($site, '', $e->getMessage());
+            }
+        }
+        $changed = new Site($site->id, $name, $url, $secret);
+        $this->store->save($changed);
+        $flash = 'Saved.';
+        if ($string !== '') {
+            $warning = str_starts_with($url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
+            $flash = "Paired again, fingerprint $fingerprint. " . $this->check($changed) . $warning;
+        }
+        $session['flash'] = $flash;
+
+        return Response::redirect('?page=site&id=' . $site->id);
     }
 
     /** @param array<string, mixed> $session */

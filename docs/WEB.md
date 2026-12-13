@@ -9,7 +9,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 | Page | Content |
 |---|---|
 | overview | figures, a filter and one tile for each site, see below |
-| `?page=site&id=…` | the tile of the site, how it is reached, its server, everything installed with the newer versions, *Read now*, remove |
+| `?page=site&id=…` | the tile of the site, how it is reached, its server, everything installed with the newer versions, *Read now*; change the name or pair again (the id and what was read stay); remove |
 | `?page=add` | name and pairing string |
 | `?page=mail` | mail settings, test mail, the error of the last attempt to send |
 | `?page=cron` | the cron address and when it was last called |

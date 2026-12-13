@@ -69,7 +69,7 @@ final class Overview
             . '<a class="tile new" href="?page=add">+ Add a site</a></div>';
     }
 
-    /** The page of a site: its tile, how it is reached, its server, everything installed and the way to remove it. */
+    /** The page of a site: its tile, how it is reached, its server, everything installed and the ways to change and remove it. */
     public function detail(Site $site, int $now): string
     {
         $reading = $this->store->reading($site->id);
@@ -103,6 +103,11 @@ final class Overview
             $body .= '<section class="tile wide"><header><h2>Installed</h2><span class="badge">' . count($components) . '</span></header>'
                 . '<ul class="installed">' . $items . '</ul></section>';
         }
+
+        $body .= '<section class="tile wide"><header><h2>Edit</h2></header><form class="edit" method="post" action="?page=edit&amp;id=' . Html::e($site->id) . '">'
+            . Html::token($this->csrf) . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>'
+            . '<label>New pairing string (only to pair again)<textarea name="pairing" rows="4" autocomplete="off" spellcheck="false"></textarea></label>'
+            . '<button>Save</button></form></section>';
 
         return $body . '<section class="tile wide"><header><h2>Remove</h2></header><form method="post" action="?page=remove&amp;id=' . Html::e($site->id) . '">'
             . Html::token($this->csrf) . '<label class="check"><input type="checkbox" name="sure" value="1"> Forget this site and its secret</label>'
