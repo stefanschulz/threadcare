@@ -13,7 +13,7 @@ return new class () implements ServiceProviderInterface {
     public function register(Container $container): void
     {
         $container->set(PluginInterface::class, function (Container $container) {
-            $plugin = new Spike((array) PluginHelper::getPlugin('system', 'tcspike'));
+            $plugin = new Spike($container->get(\Joomla\Event\DispatcherInterface::class), (array) PluginHelper::getPlugin('system', 'tcspike'));
             $plugin->setApplication(Factory::getApplication());
 
             return $plugin;

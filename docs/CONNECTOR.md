@@ -91,5 +91,5 @@ A system plugin that fails to load takes the whole site with it, and the command
 - The secret is the option `threadcare_secret` (an update of the plugin replaces its directory); the seen nonces lie in `wp-content/uploads/threadcare/`.
 - The core has up to two entries: `wordpress` with the newest release of the installed branch (6.9.x), and `wordpress-major` with the newest release of all, if that is another one.
 - WordPress is asked for updates only as often as it asks itself; what it answered last is reported, with `checkedAt`.
-- `problems` lists failed requests to `api.wordpress.org`. Update checks of paid plugins with their own servers are not watched.
+- `problems` lists failed requests to `api.wordpress.org`. Update checks of paid plugins with their own servers are not watched. A plugin that loads its updater only in the backend is not seen at all, unless the backend searched last (docs/PHASE0.md, spike 4).
 - Must-use plugins and drop-ins are not reported. A multisite is not tested.

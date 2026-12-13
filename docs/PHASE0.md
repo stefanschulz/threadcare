@@ -1,13 +1,13 @@
 # Phase 0 - Spikes before stage 1
 
-Status: **done, except spike 4, which is postponed** (owner, 2026-12-12): it has to be run before stage 2.
+Status: **done** (spike 4 on 2026-12-13, with extensions of its own in place of a paid one).
 
 | # | Question | State |
 |---|---|---|
 | 1 | Does somebody continue Panopticon (AGPL) as a community project? If so, compare before building. | **done: no** (2026-12-12) |
 | 2 | Joomla 5 and 6: read the inventory and update an extension and the core from a plugin of one's own, within the limits of a web request. | **done: yes**, with limits (2026-12-12) |
 | 3 | WordPress: the same for core, plugins, themes and translations. | **done: yes**, with limits (2026-12-12) |
-| 4 | Paid extensions with download keys: does the system's updater work with the keys stored on the site? | **postponed** |
+| 4 | Paid extensions with download keys: does the system's updater work with the keys stored on the site? | **done: yes** for the standard ways, with two catches on WordPress (2026-12-13) |
 | 5 | An update that dies halfway (time limit, memory): what state is left, and how is it recognised? | **done** (2026-12-12) |
 
 The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../tests/stack/README.md). Throw-away code of the spikes goes to `tools/spikes/`.
@@ -158,6 +158,38 @@ The Docker sites for spikes 2 to 5 are described in [tests/stack/README.md](../t
 
 ## Spike 4: paid extensions with download keys
 
-**Postponed** (2026-12-12). Stage 1 only reads the inventory; updates start in stage 2, so it has to be run before that.
+### Result
 
-The candidate is AcyMailing, the one paid licence at hand. According to the vendor ([licence](https://docs.acymailing.com/setup/configuration/license), [pricing](https://www.acymailing.com/pricing/)), a licence is attached to one website at a time and can be moved; automatic updates and the web cron work only there. Moving it to a test site therefore takes both away from the live site for that time. Whether a `localhost` site can be attached is not stated.
+**Yes: an update started by a plugin of one's own uses the key stored on the site.** Run with extensions of our own and a small update server that announces freely and hands out the package only for the right key (`tools/spikes/keys/`: `joomla.sh <service> <port>`, `wordpress.sh <6|7>`), on the three Joomla and on the WordPress 6 and 7 test sites. The only paid licence at hand (AcyMailing, bound to one website at a time) was not used.
+
+**Joomla** (5.2 on PHP 8.1, 5.4, 6; all alike):
+
+| Case | Outcome |
+|---|---|
+| Download key of Joomla (`<dlid>`): none, or a wrong one | offered, not installed: "Error connecting to the server: 403" and `COM_INSTALLER_PACKAGE_DOWNLOAD_FAILED` |
+| The right key | installed |
+| The right key entered after the search for updates | installed, without searching again |
+| Key added by an installer plugin of the vendor (`onInstallerBeforePackageDownload`) | installed |
+
+**WordPress** (6 and 7, an updater of the plugin's own on `pre_set_site_transient_update_plugins`):
+
+| Case | Outcome |
+|---|---|
+| No key, or a wrong one | offered, not installed: "Download failed. Forbidden" |
+| The right key, entered after the last search | **not installed**: the address of the package, with the old key in it, was fixed at the search |
+| The right key, after a new search | installed |
+| Updater loaded only in the backend (`is_admin()`), search by a front request | **not offered**: the connector does not see the update |
+| The same after a search in the backend | offered, and a front request can install it; the next search from the front drops it again |
+
+What it means for stage 2:
+
+- A failed download is reported clearly on both systems. ThreadCare should show it as "check the download key on the site"; it never needs the key itself.
+- WordPress: search anew before an update, as a key may have changed. That collides with updaters loaded only in the backend, whose offer a search from a front request removes. The stage 2 plan has to decide how the connector searches; declaring the backend (`WP_ADMIN`) for its own requests is an option that was not tried.
+- Stage 1 already: on WordPress, updates of plugins whose updater runs only in the backend can be missing from ThreadCare.
+
+The server has to name the file (`Content-Disposition`): Joomla otherwise takes the name from the address and cannot unpack it. That concerns vendors, not ThreadCare.
+
+### Not tested
+
+- A real vendor: licences bound to a domain or a number of sites, keys that expire, updaters that work in other ways (another filter, their own download, a check of the address of the caller).
+- Themes, translations and packages with keys; checksums.
