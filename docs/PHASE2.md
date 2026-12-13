@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **in progress (2026-12-13). Packages 1 to 7 of 9 are built.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
+Status: **in progress (2026-12-13). Packages 1 to 7 and 9 of 9 are built. **The stage is not done:** its "done when" asks for a backup by ThreadSafe, which is package 8.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
 
 ## 1. Goal
 
@@ -111,6 +111,8 @@ Rules, windows and waiting times (stage 3), updating several sites with one clic
 | 9 | Stack proof from an empty data directory, `INSTALL.md`, `docs/WEB.md` | the "done when" of section 1 |
 
 The order is the order of work. Packages 1 to 7 do not wait for ThreadSafe; until package 8 the only source is *none*, so they are tried on test sites only.
+
+**Package 9, as built:** `tests/stack/web-run-test.sh` is the proof of section 1 with the source *none*: from an empty data directory through the web pages, a run on WordPress and on Joomla, a site on *report only*, and a failed update with mail, block and tick. When package 8 is built, the proof gets the backup, and `INSTALL.md` and `docs/WEB.md` the pairing with ThreadSafe.
 
 ## 5. Tests
 

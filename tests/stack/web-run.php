@@ -1,7 +1,8 @@
 <?php
 
 // For web-run-test.sh, inside the tools container: walks through the web pages of an instance that is new, at
-// http://127.0.0.1:8000, with the data directory THREADCARE_DATA: an account, the WordPress 7 site, and an update.
+// http://127.0.0.1:8000, with the data directory THREADCARE_DATA: the proof of stage 2 (docs/PHASE2.md 1), without the
+// backup by ThreadSafe.
 declare(strict_types=1);
 
 use ThreadCare\Auth\Totp;
@@ -87,3 +88,49 @@ for ($i = 0; $i < 20 && str_contains($page, 'data-auto'); $i++) {
 file_put_contents("$data/run-done.html", $page);
 $expect('the run ends well', str_contains($page, 'Update done') && substr_count($page, '>done</span>') === 2, $page);
 $expect('the history lists it', str_contains($call('?page=site&id=wp')[1], '2 of 2 updated'));
+
+// follows a run to its end and returns its page
+$follow = static function (string $site, array $form) use ($call, $token): string {
+    $where = $call("?page=start&id=$site", $form)[2];
+    $page = $call($where)[1];
+    for ($i = 0; $i < 30 && str_contains($page, 'data-auto'); $i++) {
+        $call(str_replace('page=run', 'page=step', $where), ['csrf' => $token]);
+        $page = $call($where)[1];
+    }
+
+    return $page;
+};
+$add = static function (string $name, string $service) use ($call, $token): void {
+    $pairing = (string) file_get_contents(dirname(__DIR__, 2) . "/.cache/stack/$service.pairing");
+    $call('?page=add', ['csrf' => $token, 'name' => $name, 'pairing' => $pairing]);
+    $call("?page=edit&id=$name", ['csrf' => $token, 'name' => $name, 'pairing' => '', 'backup' => 'none', 'check' => '']);
+};
+
+// a Joomla site
+$add('joomla', 'joomla5');
+$page = $follow('joomla', ['csrf' => $token, 'c0' => 'extension plugin:content:tcpatch:0', 'c1' => 'theme template::tctemplate:0']);
+$expect('Joomla: a run ends well', str_contains($page, 'Update done') && substr_count($page, '>done</span>') === 2, $page);
+
+// a site that allows the report only
+$add('report', 'joomla6');
+$page = $call('?page=site&id=report')[1];
+$expect('report only: nothing can be chosen', str_contains($page, 'The site allows none of these') && !str_contains($page, 'Update selected'), $page);
+
+// a failed update: the site is stopped, and a mail goes out
+$mailbox = 'proof-' . bin2hex(random_bytes(6)) . '@example.org';
+$call('?page=system&part=mail', [
+    'csrf' => $token, 'to' => $mailbox, 'from' => 'threadcare@example.org', 'summary' => 'weekly',
+    'transport' => 'smtp', 'host' => 'mailpit', 'port' => '1025', 'security' => 'none',
+]);
+$call('?page=check&id=wp', ['csrf' => $token]);
+$chosen = ['csrf' => $token, 'c0' => 'plugin tcfatal/tcfatal.php', 'c1' => 'plugin tcbroken/tcbroken.php'];
+$page = $follow('wp', $chosen);
+$expect('a broken site fails the run', str_contains($page, 'Update failed') && str_contains($page, 'check after the update failed'), $page);
+$found = json_decode((string) file_get_contents('http://mailpit:8025/api/v1/search?query=' . rawurlencode("to:$mailbox")), true);
+$subject = is_array($found) ? (string) ($found['messages'][0]['Subject'] ?? '') : '';
+$expect('the mail went out', $subject === 'ThreadCare: an update failed', $subject);
+$expect('the overview asks for a person', str_contains($call('')[1], '>Needs you</span>'));
+$expect('nothing else is updated', $call('?page=start&id=wp', $chosen)[2] === '?page=site&id=wp');
+preg_match('#\?page=run&amp;id=wp&amp;run=([A-Za-z0-9-]+)#', $call('?page=site&id=wp')[1], $last);
+$call('?page=tick&id=wp&run=' . ($last[1] ?? ''), ['csrf' => $token, 'sure' => '1']);
+$expect('ticked off, the site is free again', !str_contains($call('')[1], '>Needs you</span>'));

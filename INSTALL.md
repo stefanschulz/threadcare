@@ -50,12 +50,26 @@ They lie in `dist/`.
 
 In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 
-## 4. Mail
+## 4. Updates by hand
+
+ThreadCare reads only, until you allow more in two places:
+
+1. **On the site,** in the connector: *ThreadCare may* - *Report only* (the default), *small updates* (patch and minor) or *every update*. The connector itself refuses what goes beyond it.
+2. **In ThreadCare,** on the page of the site under *Edit*: tick *Update this site without a backup*. **ThreadCare cannot make backups yet** (the connection to ThreadSafe is not built), so do this only for a site you can restore. You may set a text that the front page must show; it is checked before and after every update.
+
+Then *Read now*, choose in the box *Update* on the page of the site, confirm, and follow the run. Set up mail (next section) before: it is how you learn of a failed update of a run you do not watch. Details: [docs/WEB.md](docs/WEB.md).
+
+Good to know:
+
+- A step of a run can take a while. The host should allow PHP to run for some minutes, or at least not end a script at 30 seconds; a step that is cut off is asked about again.
+- Switch off other programs that update the same site by themselves (Joomla's automated core update, WordPress auto-updates, plugins such as Easy Updates Manager).
+
+## 5. Mail
 
 On the page *System*, part *Mail*: recipient, sender, daily or weekly, and `mail()` or SMTP. Send the test mail.
 
 ## Keeping it
 
 - **Back up `data/`**, and keep the copy private: it holds the secrets of the connectors and the SMTP password.
-- **New version:** replace the program files, keep `data/`, run `composer install --no-dev` again.
+- **New version:** replace the program files, keep `data/`, run `composer install --no-dev` again. Build the connectors anew and install them over the old ones; pairing stays. A connector older than 0.2.0 (Joomla) or 0.3.0 (WordPress) can be read but not updated through.
 - **Locked out:** `php bin/threadcare admin password`, `php bin/threadcare admin two-factor off`. Without a shell: delete `data/two-factor.json` to set up the second factor again, or `data/account.json` to start over with the setup page (the sites stay).

@@ -43,4 +43,4 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 
 `tests/stack/run-test.sh` makes whole runs with `bin/threadcare update` on the WordPress 7 and Joomla 5 sites: check, updates, a package that cannot be had, an update that takes the site down, the mail, the block and ticking it off. With `TC_RUN=1` the two core scripts update through such a run instead of calling the connector themselves.
 
-`tests/stack/web-run-test.sh` walks through the web pages of a new instance inside the tools container and updates a plugin and a theme on the WordPress 7 site.
+`tests/stack/web-run-test.sh` is the proof of stage 2 without the backup: it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 and Joomla 5 sites, Joomla 6 on *report only*, and a failed update with its mail.
