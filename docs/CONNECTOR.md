@@ -50,6 +50,8 @@ It changes nothing on the site except the caches of the system's update check. T
 | `components` | list, at most 5000 | see below |
 | `checkedAt` | int or null | when the site last asked its update sources successfully |
 | `problems` | list of strings | update sources that failed |
+| `allows` | string, optional | `report`, `small` or `everything`: what the administrator of the site lets ThreadCare do. Without it the connector cannot update; any other value counts as `report` |
+| `automatic` | bool, optional | whether the system still updates by itself |
 | `backend` | string, optional | path at which the connector answers as part of the backend (WordPress 0.2.0 and newer, section 7) |
 
 A component:
@@ -64,6 +66,32 @@ A component:
 | `enabled` | whether it is active |
 
 An offer that is not newer than the installed version counts as none. Translations are the exception: they are renewed under the same version.
+
+## 3a. The calls `update` and `status`
+
+The protocol has them; **no connector answers them yet** (docs/PHASE2.md, packages 3 to 5). An older connector answers them as it answers every unknown call, with "not found", and sends no `allows`. The number of the protocol stays: nothing is misread.
+
+```
+{"call":"update","job":"<16 to 64 of A-Za-z0-9_->","kind":"plugin","id":"akismet/akismet.php","from":"5.3","to":"5.4"}
+{"call":"status","job":"<the same>"}
+```
+
+`kind` and `id` are those of the component in the inventory, `from` its installed and `to` its offered version. Both calls are answered with the job (`200`):
+
+| Field | Type | Content |
+|---|---|---|
+| `protocol` | int | `1` |
+| `job`, `kind`, `id`, `from`, `to` | string | as asked |
+| `state` | string | `running`, `done`, `failed`, or `refused`: nothing was changed |
+| `step` | string | what is being done, for a job of several steps |
+| `started`, `finished` | int, int or null | by the clock of the site |
+| `version` | string or null | the installed version, read again at the end |
+| `messages` | list of strings, at most 50 | what the updater said, and why a job was refused |
+
+- A job id runs **once**. `update` with a known id only answers what became of it.
+- One job runs at a time. A job without an end stays `running`; after an hour it no longer keeps others from starting. ThreadCare counts an update that did not report its end as failed.
+- `status` runs the next step of a job that has several. A `status` for an unknown id is answered as `refused`.
+- **The site sets the limit:** with `small`, only patch and minor updates run; what cannot be classified waits, like a major update. The site classifies with the same code as ThreadCare (`satellites/shared/Classification.php`).
 
 ## 4. What is not protected
 

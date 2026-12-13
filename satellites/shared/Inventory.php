@@ -35,6 +35,10 @@ final class Inventory
     public $problems;
     /** @var string|null path on the paired host at which the connector answers as part of the backend (WordPress) */
     public $backend;
+    /** @var string|null what the site allows ({@see Allows}); null from a connector that cannot update */
+    public $allows;
+    /** @var bool|null whether the system still updates by itself; null if the connector does not say */
+    public $automatic;
 
     /**
      * @param list<Component> $components
@@ -50,7 +54,9 @@ final class Inventory
         array $components,
         ?int $checkedAt,
         array $problems,
-        ?string $backend = null
+        ?string $backend = null,
+        ?string $allows = null,
+        ?bool $automatic = null
     ) {
         if (!in_array($system, self::SYSTEMS, true)) {
             throw new InvalidArgumentException('Unknown system.');
@@ -65,11 +71,17 @@ final class Inventory
         $this->checkedAt = $checkedAt;
         $this->problems = $problems;
         $this->backend = $backend;
+        $this->allows = $allows;
+        $this->automatic = $automatic;
     }
 
     public function toJson(): string
     {
-        return (string) json_encode(($this->backend === null ? [] : ['backend' => $this->backend]) + [
+        $optional = ['backend' => $this->backend, 'allows' => $this->allows, 'automatic' => $this->automatic];
+
+        return (string) json_encode(array_filter($optional, static function ($value): bool {
+            return $value !== null;
+        }) + [
             'protocol' => self::PROTOCOL,
             'connector' => $this->connector,
             'system' => $this->system,
@@ -124,6 +136,11 @@ final class Inventory
         $backend = $data['backend'] ?? null;
         $backend = is_string($backend) && preg_match(self::BACKEND, $backend) === 1 ? $backend : null;
 
+        // optional too; what is not one of the settings allows nothing
+        $allows = $data['allows'] ?? null;
+        $allows = $allows === null ? null : (in_array($allows, Allows::ALL, true) ? $allows : Allows::REPORT);
+        $automatic = $data['automatic'] ?? null;
+
         return new self(
             $data['connector'],
             $data['system'],
@@ -134,7 +151,9 @@ final class Inventory
             array_values(array_map([Component::class, 'fromArray'], $components)),
             $checkedAt,
             $texts,
-            $backend
+            $backend,
+            $allows,
+            is_bool($automatic) ? $automatic : null
         );
     }
 }
