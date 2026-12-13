@@ -42,3 +42,5 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 `tests/stack/update-test-wordpress.sh`, after `pair-wordpress.sh`, does the same as the Joomla script for a plugin, a theme and a translation on the three WordPress sites. `tests/stack/update-test-wordpress-core.sh` updates WordPress itself on a throw-away site on port 8723 (service `wordpresscore`, database `wpcore`), from 6.0 on PHP 7.4, from 6 and from 7.1.
 
 `tests/stack/run-test.sh` makes whole runs with `bin/threadcare update` on the WordPress 7 and Joomla 5 sites: check, updates, a package that cannot be had, an update that takes the site down, the mail, the block and ticking it off. With `TC_RUN=1` the two core scripts update through such a run instead of calling the connector themselves.
+
+`tests/stack/web-run-test.sh` walks through the web pages of a new instance inside the tools container and updates a plugin and a theme on the WordPress 7 site.

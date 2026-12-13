@@ -12,6 +12,9 @@ use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Update\UpdateKind;
+use ThreadCare\Updating\NoBackup;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\RunStore;
 
 /**
  * The body of the overview (figures, a filter and one tile for each site) and of the page of a site, which is made of the same
@@ -26,7 +29,7 @@ final class Overview
     ];
     private const SYSTEMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress'];
 
-    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf)
+    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null)
     {
     }
 
@@ -78,7 +81,8 @@ final class Overview
     }
 
     /** The page of a site: its tile, how it is reached, its server, everything installed and the ways to change and remove it. */
-    public function detail(Site $site, int $now): string
+    /** @param string $update what can be done, and $history what was done: from RunPages */
+    public function detail(Site $site, int $now, string $update = '', string $history = ''): string
     {
         $reading = $this->store->reading($site->id);
         $inventory = $reading->inventory;
@@ -96,7 +100,7 @@ final class Overview
                 'Time limit' => $inventory->maxExecutionTime > 0 ? "$inventory->maxExecutionTime s" : 'none',
             ]);
         }
-        $body .= '</div>';
+        $body .= '</div>' . $update;
         if ($inventory !== null) {
             $components = $inventory->components;
             usort($components, static fn (Component $a, Component $b): int => [$a->kind !== 'core', $a->kind, strtolower($a->name)]
@@ -126,9 +130,13 @@ final class Overview
                 . '<ul class="installed">' . $items . '</ul></section>';
         }
 
-        $body .= '<section class="tile wide"><header><h2>Edit</h2></header><form class="edit" method="post" action="?page=edit&amp;id=' . Html::e($site->id) . '">'
+        $body .= $history . '<section class="tile wide"><header><h2>Edit</h2></header><form class="edit" method="post" action="?page=edit&amp;id=' . Html::e($site->id) . '">'
             . Html::token($this->csrf) . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>'
             . '<label>New pairing string (only to pair again)<textarea name="pairing" rows="4" autocomplete="off" spellcheck="false"></textarea></label>'
+            . '<label class="check"><input type="checkbox" name="backup" value="none"' . ($site->backup === NoBackup::NAME ? ' checked' : '') . '> '
+            . 'Update this site without a backup</label><p><small>Without this, ThreadCare does not update the site. There is no other backup source yet: '
+            . 'if an update breaks the site, you restore it from your own backup.</small></p>'
+            . '<label>A text the front page must show (checked around an update)<input name="check" maxlength="200" value="' . Html::e($site->checkText) . '"></label>'
             . '<button>Save</button></form></section>';
 
         return $body . '<section class="tile wide"><header><h2>Remove</h2></header><form method="post" action="?page=remove&amp;id=' . Html::e($site->id) . '">'
@@ -184,6 +192,11 @@ final class Overview
             $pending > 0 => ['update', $pending === 1 ? '1 update' : "$pending updates", 2],
             default => ['ok', 'Up to date', 3],
         };
+        $blocking = $this->runs?->blocking($site->id);
+        if ($blocking !== null) {
+            [$level, $word, $rank] = $blocking->state === Run::RUNNING ? ['update', 'Updating', 0] : ['problem', 'Needs you', 0];
+            $attention = true;
+        }
         $tags = array_keys(array_filter([
             'all' => true, 'attention' => $attention, 'updates' => $pending > 0, 'major' => $major > 0, 'current' => $level === 'ok',
             'joomla' => $system === 'joomla', 'wordpress' => $system === 'wordpress',

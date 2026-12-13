@@ -182,7 +182,7 @@ final class Updater
             $job->say($e->getMessage());
         }
         foreach (\array_slice($app->getMessageQueue(), $before) as $message) {
-            $job->say(strip_tags((string) $message['message']));
+            $job->say(html_entity_decode(strip_tags((string) $message['message']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         }
         $job->end($result ? Job::DONE : Job::FAILED, time(), JVERSION);
         $this->busy = false;
@@ -221,7 +221,7 @@ final class Updater
             $job->say($e->getMessage());
         }
         foreach (\array_slice($app->getMessageQueue(), $before) as $message) {
-            $job->say(strip_tags((string) $message['message']));
+            $job->say(html_entity_decode(strip_tags((string) $message['message']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         }
         $version = $this->installed($job->component);
         $job->end($result && $version === $job->to ? Job::DONE : Job::FAILED, time(), $version);

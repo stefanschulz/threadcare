@@ -77,6 +77,11 @@
     button.setAttribute('aria-busy', 'true');
     button.textContent = button.getAttribute('data-busy');
   });
+  // a running update takes its next step by itself; without this file the button does it
+  var auto = document.querySelector('form[data-auto]');
+  if (auto && auto.requestSubmit) {
+    window.setTimeout(function () { auto.requestSubmit(); }, 1500);
+  }
   // "Back" may show the page as it was left
   window.addEventListener('pageshow', function () {
     document.querySelectorAll('button[aria-busy]').forEach(function (button) {

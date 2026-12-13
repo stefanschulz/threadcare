@@ -205,3 +205,9 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; width: .8
 .act button[aria-busy="true"] { display: block; }
 @keyframes turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::before { animation: none; } }
+.choose, .steps { list-style: none; margin: .7rem 0; padding: 0; border-top: 1px solid var(--line); }
+.choose li, .steps li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.choose label.check { margin: 0; }
+.choose small, .steps small { display: block; color: var(--faint); }
+.steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .5rem; align-items: baseline; }
+.steps small { grid-column: 1 / -1; }

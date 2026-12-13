@@ -14,6 +14,7 @@ use ThreadCare\Schedule\Round;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
+use ThreadCare\Updating\NoBackup;
 
 /** The overview, the page of a site, adding, removing and reading one. For a logged-in administrator only (see {@see App}). */
 final class SitePages
@@ -26,6 +27,7 @@ final class SitePages
         private readonly Closure $transport,
         private readonly Request $request,
         private readonly string $csrf,
+        private readonly RunPages $updates,
     ) {
     }
 
@@ -37,7 +39,7 @@ final class SitePages
         unset($session['flash']);
 
         if ($page === '') {
-            $overview = new Overview($this->store, $this->releases, $this->csrf);
+            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs);
 
             return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash), action: $overview->readAllButton());
         }
@@ -57,6 +59,10 @@ final class SitePages
         $site = $this->store->find($this->request->query('id') ?? '');
         if ($site === null) {
             return $this->page('Not found', '<p>There is no such page or site.</p>', 404);
+        }
+        $response = $this->updates->handle($page, $site, $session);
+        if ($response !== null) {
+            return $response;
         }
         if ($page === 'site') {
             return $this->site($site, $flash);
@@ -114,7 +120,7 @@ final class SitePages
     {
         $overview = new Overview($this->store, $this->releases, $this->csrf);
         // the error of the last attempt stands in the tile
-        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time());
+        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->section($site), $this->updates->history($site));
 
         return $this->page($site->name, $body, $error === '' ? 200 : 400);
     }
@@ -141,7 +147,14 @@ final class SitePages
                 return $this->site($site, '', $e->getMessage());
             }
         }
-        $changed = new Site($site->id, $name, $url, $secret, $site->backup, $site->checkText);
+        $changed = new Site(
+            $site->id,
+            $name,
+            $url,
+            $secret,
+            $this->request->post('backup') === NoBackup::NAME ? NoBackup::NAME : '',
+            mb_substr(trim((string) $this->request->post('check')), 0, 200),
+        );
         $this->store->save($changed);
         $flash = 'Saved.';
         if ($string !== '') {

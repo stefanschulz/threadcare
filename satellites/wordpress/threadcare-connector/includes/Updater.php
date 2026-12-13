@@ -145,7 +145,7 @@ final class Updater
             $job->say($e->getMessage());
         }
         foreach ($skin->get_upgrade_messages() as $message) {
-            $job->say(wp_strip_all_tags((string) $message));
+            $job->say(html_entity_decode(wp_strip_all_tags((string) $message), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         }
         if ($result instanceof \WP_Error) {
             $job->say($result->get_error_message());

@@ -1,6 +1,6 @@
 # Installing ThreadCare
 
-ThreadCare shows the pending updates of your Joomla and WordPress sites and mails a summary. It changes nothing on a site.
+ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a summary, and installs updates by hand on the sites that allow it (docs/WEB.md). It cannot make backups yet: update only sites you can restore.
 
 ## What you need
 
@@ -45,8 +45,8 @@ php tools/build-connector.php wordpress
 
 They lie in `dist/`.
 
-- **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. Leave *ThreadCare may* on *Report only*: ThreadCare cannot start updates yet. Switch Joomla's automatic core updates off.
-- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. Leave *ThreadCare may* on *Report only*: ThreadCare cannot start updates yet.
+- **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site; there is no backup from ThreadCare yet. Switch Joomla's automatic core updates off.
+- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site; there is no backup from ThreadCare yet.
 
 In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 

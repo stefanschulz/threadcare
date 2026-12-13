@@ -60,3 +60,10 @@ The command line writes "(old)" after the pending updates of a list that is not 
 | `mail.json`, `mail-state.json` | mail settings (with the SMTP password), what was mailed |
 | `setup-key.php` | only until the password is set |
 | `attempts-*`, `auth.log` | the slowing down of wrong attempts |
+
+## Updates by hand
+
+- **Before the first one** a site needs a backup choice (on its page, under *Edit*). The only choice so far is to update without a backup. A text the front page must show can be set there, too.
+- **On the site page** every pending update has a box; what the site does not allow cannot be chosen. *Update selected* leads to a confirmation that names components, versions and that there is no backup.
+- **The run page** shows each component with its outcome and what the updater said. While the run is going, the page takes the next step by itself (without script: *Continue*). Left alone for two minutes, the cron address goes on with it.
+- **A failed run** blocks the site until it is ticked off on its page. The overview shows *Updating* or *Needs you*.

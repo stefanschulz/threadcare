@@ -14,6 +14,7 @@ use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
+use ThreadCare\Updating\RunStore;
 
 /**
  * The web interface: nothing is shown without the password and the second factor, and every change needs a POST with the token
@@ -115,7 +116,9 @@ final class App
             return $this->begin($request, ['user' => AccountStore::DEFAULT_USER, 'factor' => true], $done);
         }
 
-        $sites = new SitePages(new SiteStore($this->data), new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf);
+        $store = new SiteStore($this->data);
+        $updates = new RunPages($store, new RunStore($this->data), $this->data, $this->transport, $this->mailer, $request, $csrf);
+        $sites = new SitePages($store, new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf, $updates);
         $response = $page === 'system' && $request->query('part') !== 'cron'
             ? (new MailPage($this->data, $this->mailer, $request, $csrf))->handle()
             : $sites->handle($page, $session);
