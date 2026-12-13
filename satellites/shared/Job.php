@@ -44,6 +44,8 @@ final class Job
     public $version;
     /** @var list<string> */
     public $messages = [];
+    /** @var array<string, string> what a job of several steps hands to the next one and to ThreadCare; secrets go with the end */
+    public $handover = [];
 
     /** @throws InvalidArgumentException */
     public function __construct(string $id, string $kind, string $component, string $from, string $to)
@@ -73,6 +75,7 @@ final class Job
         $this->state = $state;
         $this->finished = $now;
         $this->version = $version;
+        $this->handover = [];
     }
 
     /** Keeps a message of an updater, cut to what can be sent. */
@@ -85,7 +88,7 @@ final class Job
 
     public function toJson(): string
     {
-        return (string) json_encode([
+        return (string) json_encode(array_merge([
             'protocol' => Inventory::PROTOCOL,
             'job' => $this->id,
             'kind' => $this->kind,
@@ -98,7 +101,7 @@ final class Job
             'finished' => $this->finished,
             'version' => $this->version,
             'messages' => $this->messages,
-        ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        ], $this->handover === [] ? [] : ['handover' => $this->handover]), JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     /** @throws InvalidArgumentException */
@@ -135,6 +138,12 @@ final class Job
             }
             $job->say($message);
         }
+
+        $handover = $data['handover'] ?? [];
+        if (!is_array($handover) || array_filter($handover, 'is_string') !== $handover) {
+            throw new InvalidArgumentException('Job with a wrong "handover".');
+        }
+        $job->handover = $handover;
 
         return $job;
     }

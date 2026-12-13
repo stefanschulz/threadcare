@@ -17,7 +17,8 @@ final class StreamTransport implements Transport
 
     public function post(string $url, array $headers, string $body): array
     {
-        $lines = "Content-Type: application/json\r\n";
+        // the calls of the protocol are JSON; Joomla's extractor wants a form and says so
+        $lines = isset($headers['Content-Type']) ? '' : "Content-Type: application/json\r\n";
         foreach ($headers as $name => $value) {
             $lines .= "$name: $value\r\n";
         }

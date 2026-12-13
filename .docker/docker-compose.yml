@@ -115,6 +115,21 @@ services:
       - joomla6_data:/var/www/html
       - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
 
+  # thrown away and made anew by tests/stack/update-test-joomla-core.sh, which updates its Joomla: no named volume
+  joomlacore:
+    <<: *site
+    profiles: ["joomla"]
+    image: joomla:${JOOMLACORE_TAG:-5.4-php8.3-apache}
+    ports:
+      - "127.0.0.1:8713:80"
+    environment:
+      <<: *joomla-environment
+      JOOMLA_DB_NAME: joomlacore
+      JOOMLA_SITE_NAME: Joomla to be updated
+      LOOPBACK_PORT: 8713
+    volumes:
+      - ./site.conf:/etc/apache2/conf-enabled/threadcare-site.conf:ro
+
   # the oldest PHP the Joomla connector supports
   joomlafloor:
     <<: *site

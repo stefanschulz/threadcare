@@ -1,19 +1,25 @@
 <?php
 
 // One signed call to a paired test site, for update-test-joomla.sh. In the tools container:
-// php update-probe.php <service> inventory|status <job>|update <job> <kind> <id> <from> <to>
+// php update-probe.php <service> inventory|status <job>|update <job> <kind> <id> <from> <to>|extract <password>
 declare(strict_types=1);
 
 use ThreadCare\Protocol\Call;
 use ThreadCare\Protocol\Job;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Protocol\Signature;
+use ThreadCare\Remote\JoomlaExtraction;
 use ThreadCare\Remote\StreamTransport;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 [, $service, $call] = $argv;
 $pairing = Pairing::decode((string) file_get_contents(dirname(__DIR__, 2) . "/.cache/stack/$service.pairing"));
+if ($call === 'extract') {
+    (new JoomlaExtraction(new StreamTransport(90)))->run($pairing['url'], $argv[3]);
+    echo "extracted\n";
+    exit;
+}
 $body = match ($call) {
     'inventory' => '{"call":"inventory"}',
     'status' => Call::status($argv[3]),
