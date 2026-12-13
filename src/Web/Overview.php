@@ -102,13 +102,27 @@ final class Overview
             usort($components, static fn (Component $a, Component $b): int => [$a->kind !== 'core', $a->kind, strtolower($a->name)]
                 <=> [$b->kind !== 'core', $b->kind, strtolower($b->name)]);
             $items = '';
+            $count = 0;
+            $core = false;
             foreach ($components as $c) {
                 $newer = $c->offered === null ? '<span></span><span></span>'
                     : self::offer($c->offered, Classifier::classify($inventory->system, $c)->value);
+                // the core is installed once, however many offers there are (WordPress: its branch and a newer release)
+                if ($c->kind === 'core' && $core) {
+                    // the core stands first: its row takes the first offer there is, a second one goes below
+                    if ($c->offered !== null) {
+                        $none = '<span></span><span></span></li>';
+                        $items = str_ends_with($items, $none) ? substr($items, 0, -strlen($none)) . $newer . '</li>'
+                            : substr($items, 0, -strlen('</li>')) . '<span class="more"></span><span class="more"></span>' . $newer . '</li>';
+                    }
+                    continue;
+                }
+                $core = $core || $c->kind === 'core';
+                $count++;
                 $items .= '<li><span>' . Html::e($c->name) . '<small>' . Html::e($c->kind) . ($c->enabled ? '' : ', disabled') . '</small></span>'
                     . '<span class="ver">' . Html::e($c->installed) . '</span>' . $newer . '</li>';
             }
-            $body .= '<section class="tile wide"><header><h2>Installed</h2><span class="badge">' . count($components) . '</span></header>'
+            $body .= '<section class="tile wide"><header><h2>Installed</h2><span class="badge">' . $count . '</span></header>'
                 . '<ul class="installed">' . $items . '</ul></section>';
         }
 

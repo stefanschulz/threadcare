@@ -185,6 +185,8 @@ input.f { position: absolute; width: 1px; opacity: 0; }
 @media (max-width: 40rem) {
     .installed li { grid-template-columns: auto auto minmax(0, 1fr); }
     .installed li > span:first-child { grid-column: 1 / -1; }
+    .installed li > .more + .more { grid-column: 1; }
+    .installed li > .more:has(+ .more) { display: none; }
     .installed .badge { justify-self: start; min-width: 4.6rem; }
     .facts-rows > div { grid-template-columns: 7rem minmax(0, 1fr); }
     .app { display: block; }
