@@ -13,6 +13,29 @@ final class Html
     public const LOGO_MARK = '<rect width="24" height="24" rx="4" fill="#1b232c"/><circle cx="12" cy="12" r="9" fill="none" stroke="#e0a13d" stroke-width="1.4"/><circle cx="8.6" cy="8.6" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><circle cx="15.4" cy="8.6" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><circle cx="8.6" cy="15.4" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><circle cx="15.4" cy="15.4" r="1.8" fill="none" stroke="#e0a13d" stroke-width="0.9"/><path d="M8.6 15.4L15.4 8.6M15.4 15.4L8.6 8.6" fill="none" stroke="#e0a13d" stroke-width="1.15" stroke-linecap="round"/>';
     private const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true">' . self::LOGO_MARK . '</svg>';
 
+    /** Icons of the menu, from ThreadSafe. */
+    private const ICONS = [
+        'sites' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+        'add' => '<path d="M12 5v14M5 12h14"/>',
+        'system' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+        'logout' => '<path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H9M14 8l4 4-4 4M18 12H9.5"/>',
+        'fold' => '<path d="M14.5 6l-6 6 6 6"/>',
+    ];
+
+    /** Whether the menu is folded to its icons, as chosen; set by {@see App} for every request. */
+    private static bool $folded = false;
+
+    /** Takes the value of the cookie. */
+    public static function menu(?string $cookie): void
+    {
+        self::$folded = $cookie === 'collapsed';
+    }
+
+    private static function icon(string $name): string
+    {
+        return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' . self::ICONS[$name] . '</svg>';
+    }
+
     /** The colour schemes of the switch, with the icons of ThreadSafe. */
     private const THEMES = [
         'auto' => ['Auto', '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M8.5 20h7M12 16.5V20"/>'],
@@ -52,23 +75,25 @@ final class Html
      */
     public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false, string $nav = ''): Response
     {
-        $mark = '<a class="brand" href="./">' . self::LOGO . '<span>ThreadCare</span></a>';
+        $mark = '<a class="brand" href="./" title="ThreadCare">' . self::LOGO . '<span class="label">ThreadCare</span></a>';
         $main = '<main><h1>' . self::e($title) . '</h1>' . $body . '</main>';
         if ($csrf === null) {
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {
             $menu = '';
-            foreach ($links ? ['' => 'Sites', 'add' => 'Add a site', 'system' => 'System'] : [] as $page => $label) {
-                $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ">$label</a>";
+            foreach ($links ? ['' => ['Sites', 'sites'], 'add' => ['Add a site', 'add'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
+                $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ' title="' . $label . '">' . self::icon($icon) . '<span class="label">' . $label . '</span></a>';
             }
             $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'
+                . '<form method="post" action="?page=menu" class="fold">' . self::token($csrf) . '<button name="menu" value="' . (self::$folded ? 'open' : 'collapsed') . '" aria-expanded="'
+                . (self::$folded ? 'false' : 'true') . '" title="' . (self::$folded ? 'Unfold the menu' : 'Fold the menu') . '">' . self::icon('fold') . '<span class="label">Fold the menu</span></button></form>'
                 . '<nav>' . $menu . '</nav><div class="side-foot">' . self::themeSwitch($csrf) . '<form method="post" action="?page=logout">' . self::token($csrf)
-                . '<button class="link">Log out</button></form></div></header>'
+                . '<button class="link" title="Log out">' . self::icon('logout') . '<span class="label">Log out</span></button></form></div></header>'
                 . $main . '</div>';
         }
 
         return Response::html(
-            '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . (self::$folded ? ' data-nav="collapsed"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );

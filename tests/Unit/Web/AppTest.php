@@ -181,6 +181,10 @@ final class AppTest extends TestCase implements Transport
         self::assertContains('Location: ./', $forged->headers);
         self::assertStringContainsString('Set-Cookie: tc_theme=; Path=/; Max-Age=0; ', implode("\n", $forged->headers));
 
+        $folded = $this->call('POST', 'menu', ['csrf' => $csrf, 'menu' => 'collapsed']);
+        self::assertStringContainsString('Set-Cookie: tc_nav=collapsed; Path=/; Max-Age=31536000; SameSite', implode("\n", $folded->headers));
+        self::assertStringContainsString('<html lang="en" data-nav="collapsed">', $this->call('GET', '', nav: 'collapsed')->body);
+
         // the login pages obey it too
         $this->cookie = '';
         self::assertStringContainsString('<html lang="en" data-theme="dark">', $this->call('GET', '', theme: 'dark')->body);
@@ -192,13 +196,13 @@ final class AppTest extends TestCase implements Transport
      * @param array<string, string> $headers
      * @param array<string, string> $query
      */
-    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = [], ?string $theme = null): Response
+    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = [], ?string $theme = null, ?string $nav = null): Response
     {
         $request = new Request(
             $method,
             ($page === '' ? [] : ['page' => $page]) + $query,
             $post,
-            ($this->cookie === '' ? [] : ['tc_session' => $this->cookie]) + ($theme === null ? [] : ['tc_theme' => $theme]),
+            ($this->cookie === '' ? [] : ['tc_session' => $this->cookie]) + ($theme === null ? [] : ['tc_theme' => $theme]) + ($nav === null ? [] : ['tc_nav' => $nav]),
             $headers + ['host' => 'care.example'],
             true,
             '192.0.2.1',

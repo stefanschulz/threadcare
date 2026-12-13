@@ -1,6 +1,6 @@
 // The only script of ThreadCare, and no page needs it: <button data-copy="#id"> copies the text of that element (such buttons
-// are hidden until this file runs, class "js-only"), and the switch of the colour scheme works without loading the page again
-// (without this file it is a form). Copied in part from ThreadSafe.
+// are hidden until this file runs, class "js-only"), and the switch of the colour scheme and the folding of the
+// menu work without loading the page again (without this file they are forms). Copied in part from ThreadSafe.
 (function () {
   'use strict';
   document.documentElement.classList.add('js');
@@ -29,7 +29,26 @@
     done(ok);
   };
 
-  // the cookie the server reads, for the directory ThreadCare lies in
+  // a cookie the server reads, for the directory ThreadCare lies in; an empty value removes it
+  var keep = function (name, value) {
+    var path = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
+    document.cookie = name + '=' + value + '; Max-Age=' + (value ? 31536000 : 0) + '; Path=' + path + '; SameSite=Strict'
+      + (location.protocol === 'https:' ? '; Secure' : '');
+  };
+
+  var fold = function (button) {
+    var folded = button.value === 'collapsed';
+    if (folded) {
+      document.documentElement.setAttribute('data-nav', 'collapsed');
+    } else {
+      document.documentElement.removeAttribute('data-nav');
+    }
+    button.value = folded ? 'open' : 'collapsed';
+    button.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    button.title = folded ? 'Unfold the menu' : 'Fold the menu';
+    keep('tc_nav', folded ? 'collapsed' : '');
+  };
+
   var choose = function (theme) {
     var automatic = theme !== 'light' && theme !== 'dark';
     if (automatic) {
@@ -40,12 +59,16 @@
     document.querySelectorAll('.theme button').forEach(function (other) {
       other.setAttribute('aria-pressed', other.value === theme ? 'true' : 'false');
     });
-    var path = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
-    document.cookie = 'tc_theme=' + (automatic ? '; Max-Age=0' : theme + '; Max-Age=31536000') + '; Path=' + path + '; SameSite=Strict'
-      + (location.protocol === 'https:' ? '; Secure' : '');
+    keep('tc_theme', automatic ? '' : theme);
   };
 
   document.addEventListener('click', function (event) {
+    var folder = event.target.closest ? event.target.closest('.fold button') : null;
+    if (folder) {
+      event.preventDefault();
+      fold(folder);
+      return;
+    }
     var scheme = event.target.closest ? event.target.closest('.theme button') : null;
     if (scheme) {
       event.preventDefault();

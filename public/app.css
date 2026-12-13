@@ -38,8 +38,8 @@ a { color: var(--accent); }
 .side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; padding: .75rem .5rem; background: var(--card); border-right: 1px solid var(--line); }
 .version { padding-left: 2.9rem; margin-top: -.75rem; color: var(--faint); font: .68rem/1.3 var(--mono); }
 nav { display: flex; flex-direction: column; gap: .25rem; padding-top: .5rem; border-top: 1px solid var(--line); }
-nav a, .side button.link { display: block; padding: .6rem .65rem; border-radius: 6px; color: var(--muted); font: 500 .75rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; text-align: left; }
-nav a:hover, nav a[aria-current="page"], .side button.link:hover { color: var(--text); background: var(--card-2); }
+nav a, .side button.link, .fold button { display: flex; align-items: center; gap: .75rem; padding: .6rem .65rem; border-radius: 6px; color: var(--muted); font: 500 .75rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; text-align: left; }
+nav a:hover, nav a[aria-current="page"], .side button.link:hover, .fold button:hover { color: var(--text); background: var(--card-2); }
 nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent); }
 .side-foot { display: flex; flex-direction: column; gap: .5rem; margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--line); }
 .side form { margin: 0; }
@@ -48,7 +48,18 @@ nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent); }
 .theme button:hover { color: var(--text); }
 .theme button[aria-pressed="true"] { color: var(--on-fill); background: var(--fill); border-color: var(--edge); }
 .theme svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.side button.link { width: 100%; }
+.side button.link, .fold button { width: 100%; }
+.fold button { background: none; border: 0; }
+.icon { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* the menu folded to its icons: the names stay for screen readers and as tooltips */
+@media (min-width: 40.01rem) {
+    :root[data-nav="collapsed"] .app { grid-template-columns: 3.75rem minmax(0, 1fr); }
+    :root[data-nav="collapsed"] .side .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :root[data-nav="collapsed"] .version { display: none; }
+    :root[data-nav="collapsed"] .fold .icon { transform: rotate(180deg); }
+    :root[data-nav="collapsed"] .theme { flex-direction: column; }
+    :root[data-nav="collapsed"] .side :is(nav a, .side-foot button.link, .fold button, .brand) { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; }
+}
 main { width: 100%; max-width: 80rem; margin: 0 auto; padding: 1.25rem 2rem; overflow-wrap: anywhere; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; margin-top: 2rem; }
@@ -175,7 +186,7 @@ input.f { position: absolute; width: 1px; opacity: 0; }
     .facts-rows > div { grid-template-columns: 7rem minmax(0, 1fr); }
     .app { display: block; }
     .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; border-right: 0; border-bottom: 1px solid var(--line); }
-    .version { display: none; }
+    .version, .fold { display: none; }
     nav { flex-direction: row; flex-wrap: wrap; order: 3; width: 100%; }
     .side-foot { flex-direction: row; align-items: center; margin: 0; padding: 0; border: 0; }
     .theme button { flex: none; }

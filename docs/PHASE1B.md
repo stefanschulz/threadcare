@@ -1,6 +1,6 @@
 # Phase 1b: the frame of the web interface
 
-Status: **in progress (2026-12-13). Packages 1 to 3 are built.** It comes before stage 2, which adds pages and controls of its own and should find the menu and the look settled.
+Status: **in progress (2026-12-13). All four packages are built.** It comes before stage 2, which adds pages and controls of its own and should find the menu and the look settled.
 
 ## 1. Work packages
 

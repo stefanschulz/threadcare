@@ -12,7 +12,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 |---|---|---|
 | 0 | Spikes ([docs/PHASE0.md](docs/PHASE0.md)) | spikes 1, 2, 3 and 5 done; 4 postponed until before stage 2 |
 | stage 1 | read only: overview and mails ([docs/PHASE1.md](docs/PHASE1.md)) | built (all 8 work packages); not yet tried against a real site |
-| 1b | frame of the web interface: System page, light and dark, logo ([docs/PHASE1B.md](docs/PHASE1B.md)) | packages 1 to 3 built, comes before stage 2 |
+| 1b | frame of the web interface: System page, light and dark, logo ([docs/PHASE1B.md](docs/PHASE1B.md)) | built (all 4 packages) |
 | stage 2 to 4 | see [docs/CONCEPT.md](docs/CONCEPT.md) section 10 | not started |
 
 Stage 2 needs ThreadSafe's phase 19 (`../threadsafe/docs/PHASE19.md`), which is a concept and not built.

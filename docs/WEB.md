@@ -4,7 +4,7 @@ Installation: [INSTALL.md](../INSTALL.md). Code: `public/index.php`, `src/Web/`,
 
 ## Pages
 
-Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script; the only one, `app.js`, adds the *Copy* buttons and switches the colour scheme without loading the page again. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
+Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script; the only one, `app.js`, adds the *Copy* buttons, and switches the colour scheme and folds the menu without loading the page again. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
 
 | Page | Content |
 |---|---|
@@ -24,7 +24,7 @@ The hint beside PHP comes from php.net's list of supported releases, which the c
 
 Colours: red is a site that does not answer or refuses, ochre a list that is stale or incomplete, blue pending updates, green up to date; every state also has its word. The badge of a step differs in weight, not in colour alone: *patch* outlined, *minor* tinted, *major* and *old* filled, *unknown* dashed. Text keeps a contrast of at least 4.5:1 in both schemes.
 
-The fonts (IBM Plex, `public/fonts/OFL.txt`) and most colours are those of ThreadSafe (blue is added, the ochre of warnings is moved away from red); light or dark follows the system, or is chosen with *Auto / Light / Dark* in the menu. The choice is kept per browser in the cookie `tc_theme` (one year), which holds no secret and is therefore not `HttpOnly`; the login pages obey it too.
+The fonts (IBM Plex, `public/fonts/OFL.txt`) and most colours are those of ThreadSafe (blue is added, the ochre of warnings is moved away from red); light or dark follows the system, or is chosen with *Auto / Light / Dark* in the menu. The choice is kept per browser in the cookie `tc_theme` (one year), which holds no secret and is therefore not `HttpOnly`; the login pages obey it too. *Fold the menu* narrows it to its icons, kept the same way in the cookie `tc_nav`; on a narrow screen there is nothing to fold.
 
 ## What the states mean
 
