@@ -7,6 +7,9 @@ namespace ThreadCare\Web;
 use Closure;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\TwoFactorStore;
+use ThreadCare\Mail\Mailer;
+use ThreadCare\Mail\MailSettings;
+use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\SiteStore;
@@ -23,9 +26,16 @@ final class App
 
     private readonly Sessions $sessions;
 
-    /** @param Closure(int): Transport $transport makes a transport with this timeout in seconds */
-    public function __construct(private readonly string $data, private readonly Closure $transport)
+    /** @var Closure(MailSettings, int): Mailer */
+    private readonly Closure $mailer;
+
+    /**
+     * @param Closure(int): Transport $transport makes a transport with this timeout in seconds
+     * @param Closure(MailSettings, int): Mailer|null $mailer
+     */
+    public function __construct(private readonly string $data, private readonly Closure $transport, ?Closure $mailer = null)
     {
+        $this->mailer = $mailer ?? Notifier::mailer(...);
         $this->sessions = new Sessions($data . '/sessions', null, Sessions::IDLE, self::LONGEST);
     }
 
@@ -93,7 +103,9 @@ final class App
         }
 
         $sites = new SitePages(new SiteStore($this->data), new Cron($this->data), $this->transport, $request, $csrf);
-        $response = $sites->handle($page, $session);
+        $response = $page === 'mail'
+            ? (new MailPage($this->data, $this->mailer, $request, $csrf))->handle()
+            : $sites->handle($page, $session);
         $this->sessions->save($token, $session);
 
         return $response;

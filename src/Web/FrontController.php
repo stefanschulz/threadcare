@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
@@ -31,13 +32,23 @@ final class FrontController
         ignore_user_abort(true);
         // 0 means no limit; a caller of the address still does not wait for ever
         $budget = min($request->maxExecutionTime > 0 ? $request->maxExecutionTime : 30, 50);
-        $round = new Round(new SiteStore($this->data), $transport, static fn (): float => microtime(true));
+        $store = new SiteStore($this->data);
+        $round = new Round($store, $transport, static fn (): float => microtime(true));
+        $notifier = new Notifier($this->data, $store, Notifier::mailer(...));
 
         // no names of sites: the answer may end up in the log of a cron service
-        return Response::text($cron->alone(static function () use ($round, $budget): string {
+        return Response::text($cron->alone(static function () use ($round, $notifier, $budget): string {
+            $start = microtime(true);
             $result = $round->run($budget);
+            $answer = "read {$result['done']}, left {$result['left']}";
+            // mail only while there is time for it; otherwise a later call with less to read sends it
+            $remaining = $budget - (microtime(true) - $start);
+            if ($remaining >= $budget / 2) {
+                $mail = $notifier->run(time(), $result['left'] === 0, max(2, (int) $remaining - 1));
+                $answer .= $mail === null ? '' : ", mail $mail";
+            }
 
-            return "read {$result['done']}, left {$result['left']}\n";
+            return "$answer\n";
         }))->withHeader('Cache-Control: no-store');
     }
 }

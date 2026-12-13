@@ -18,7 +18,7 @@ final class Html
      */
     public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false): Response
     {
-        $nav = $csrf === null ? '' : '<nav>' . ($links ? '<a href="./">Sites</a><a href="?page=add">Add a site</a>' : '')
+        $nav = $csrf === null ? '' : '<nav>' . ($links ? '<a href="./">Sites</a><a href="?page=add">Add a site</a><a href="?page=mail">Mail</a>' : '')
             . '<form method="post" action="?page=logout">' . self::token($csrf) . '<button class="link">Log out</button></form></nav>';
 
         return Response::html(

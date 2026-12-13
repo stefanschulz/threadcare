@@ -2,7 +2,7 @@
 
 Update management for remote websites (Joomla and WordPress): one overview over all sites, and updates by rule with a backup before them. The update companion of ThreadSafe. Written in plain PHP 8.4.
 
-> **Early.** It shows the pending updates of your sites, in the browser and on the command line; there is no mail and no update yet. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
+> **Early.** It shows the pending updates of your sites, in the browser and on the command line; it mails a summary; there is no update yet. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
 
 ## Documentation
 
@@ -31,6 +31,10 @@ Sites and what was read from them lie in `data/` (or the directory named by `THR
 Point the document root of the web server at `public/` (PHP 8.4 with `openssl`), and use HTTPS. The first visit asks for the key in `data/setup-key.php`, which proves that the installation is yours, and for a password of at least 10 characters. After the first login a second factor is set up with an authenticator app; keep the recovery codes.
 
 Without the phone and the codes: `php bin/threadcare admin two-factor off`. A forgotten password: `php bin/threadcare admin password`.
+
+## Mail
+
+The page *Mail* sets up where mails go, with `mail()` of the host or SMTP, and sends a test mail. ThreadCare sends a summary daily or weekly, also when there is nothing to report, and one mail when a site stops answering (two failed attempts in a row). Both leave with a call of the cron address: without it, nothing is mailed. `php bin/threadcare mail summary` sends the summary at once.
 
 ## Regular reading
 

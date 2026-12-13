@@ -7,6 +7,7 @@ namespace ThreadCare\Tests\Unit\Web;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\Totp;
+use ThreadCare\Mail\MailSettings;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Pairing;
@@ -109,6 +110,20 @@ final class AppTest extends TestCase implements Transport
         self::assertSame(403, $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()))])->status);
         self::assertSame(303, $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()) + 1)])->status);
         self::assertStringContainsString('Add a site', $this->call('GET', '')->body);
+    }
+
+    public function testTheMailPasswordIsNeitherShownNorTakenToAnotherServer(): void
+    {
+        $this->logIn();
+        $form = ['csrf' => $this->csrf($this->call('GET', 'mail')->body), 'to' => 'to@example.org', 'from' => 'from@example.org',
+            'summary' => 'daily', 'transport' => 'smtp', 'host' => 'mail.example', 'port' => '587', 'security' => 'starttls',
+            'user' => 'me', 'password' => 'smtp-secret'];
+        self::assertStringNotContainsString('smtp-secret', $this->call('POST', 'mail', $form)->body);
+
+        $this->call('POST', 'mail', ['password' => ''] + $form);
+        self::assertSame('smtp-secret', MailSettings::load($this->data)?->password);
+        $this->call('POST', 'mail', ['password' => '', 'host' => 'other.example'] + $form);
+        self::assertSame('', MailSettings::load($this->data)->password);
     }
 
     /** @return string the secret of the second factor */

@@ -8,6 +8,9 @@ use InvalidArgumentException;
 use ThreadCare\Auth\AccountException;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\TwoFactorStore;
+use ThreadCare\Mail\MailFailed;
+use ThreadCare\Mail\MailSettings;
+use ThreadCare\Mail\Notifier;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
@@ -30,6 +33,7 @@ final class Application
         threadcare cron                                      the address to call regularly, and when it was called
         threadcare admin password                            set the password of the web interface (asked for, or from stdin)
         threadcare admin two-factor off                      the way back when the phone is lost
+        threadcare mail summary                              send the summary now (set up in the web interface)
 
         TEXT;
 
@@ -71,6 +75,7 @@ final class Application
             $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
             $args === ['admin', 'two-factor', 'off'] && $this->data !== null => $this->factorOff($this->data),
+            $args === ['mail', 'summary'] && $this->data !== null => $this->mailSummary($this->data),
             default => $this->fail(self::USAGE),
         };
     }
@@ -214,6 +219,24 @@ final class Application
         $was = (new TwoFactorStore("$data/two-factor.json"))->disable(AccountStore::DEFAULT_USER);
         (new Sessions("$data/sessions"))->destroyExcept('');
         $this->line($was ? 'The second factor is off. It is set up again at the next login.' : 'The second factor was not on.');
+
+        return 0;
+    }
+
+    private function mailSummary(string $data): int
+    {
+        $settings = MailSettings::load($data);
+        if ($settings === null) {
+            return $this->fail("Mail is not set up: see the page \"Mail\" of the web interface.\n");
+        }
+        try {
+            Notifier::mailer($settings, 30)->send(...(new Notifier($data, $this->store, Notifier::mailer(...)))->summary(time()));
+        } catch (MailFailed $e) {
+            $this->line(self::clean($e->getMessage()));
+
+            return 1;
+        }
+        $this->line('The summary was handed over.');
 
         return 0;
     }

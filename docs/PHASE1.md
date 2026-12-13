@@ -1,6 +1,6 @@
 # Phase 1 - Overview and mails, read only (stage 1)
 
-Status: **in progress (2026-12-12). Work packages 1 to 6 are built.** The decisions of section 7 are settled.
+Status: **in progress (2026-12-12). Work packages 1 to 7 are built.** The decisions of section 7 are settled.
 
 ## 1. Goal
 
@@ -45,7 +45,7 @@ An offered version counts only if it is newer than the installed one (spike 2: J
 - **Classification:** patch, minor, major, unknown, per system (CONCEPT 6). Shown only; no rules act in this phase.
 - **State of a site:** fresh, stale (older than a set age), unreachable, or refused (signature, version). Only *fresh* can read as "up to date".
 - **Web interface:** login with a second factor; the overview table; a page per site; add and remove a site; "read now". One administrator. The password is set on the first visit, which asks for a key from a file in the data directory, or with `threadcare admin password`. The second factor (TOTP with recovery codes) is not optional: after the password nothing else is open until it is set up. Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed; there is no script.
-- **Mail:** the summary (daily or weekly, sent also when there is nothing to report) and one mail when a site stops answering.
+- **Mail:** the summary (daily or weekly, sent also when there is nothing to report) and one mail when a site stops answering. A site has stopped answering when a second attempt in a row failed. Mails go out from the cron address, the summary only once every due site was read, and a mail that failed is tried again with a later call. Set up in the web interface, kept in `data/mail.json`; SMTP (STARTTLS or TLS; a login never unencrypted) or `mail()`.
 
 ## 4. Work packages
 
