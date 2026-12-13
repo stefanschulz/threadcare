@@ -96,7 +96,7 @@ final class AppTest extends TestCase implements Transport
         self::assertStringNotContainsString('<script>', $site);
         self::assertStringNotContainsString(str_repeat('c', 64), $site);
         $overview = $this->call('GET', '')->body;
-        self::assertStringContainsString('<span class="ver">1.0.0 → 1.0.1</span><span class="badge">patch</span>', $overview);
+        self::assertStringContainsString('<span class="ver">1.0.0 → 1.0.1</span><span class="badge k-patch">patch</span>', $overview);
         self::assertStringContainsString('1 active', $overview);
         self::assertStringContainsString('1 update</span>', $overview);
         self::assertStringNotContainsString('<script>', $overview);
@@ -169,18 +169,36 @@ final class AppTest extends TestCase implements Transport
         return $match[1] ?? '';
     }
 
+    public function testTheChosenSchemeIsKeptInACookie(): void
+    {
+        $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+
+        $chosen = $this->call('POST', 'theme', ['csrf' => $csrf, 'theme' => 'dark'], ['referer' => 'https://care.example/index.php?page=system&part=cron']);
+        self::assertContains('Location: ?page=system&part=cron', $chosen->headers);
+        self::assertStringContainsString('Set-Cookie: tc_theme=dark; Path=/; Max-Age=31536000; ', implode("\n", $chosen->headers));
+        $forged = $this->call('POST', 'theme', ['csrf' => $csrf, 'theme' => "x\r\nevil"], ['referer' => 'https://care.example/?page=<x>']);
+        self::assertContains('Location: ./', $forged->headers);
+        self::assertStringContainsString('Set-Cookie: tc_theme=; Path=/; Max-Age=0; ', implode("\n", $forged->headers));
+
+        // the login pages obey it too
+        $this->cookie = '';
+        self::assertStringContainsString('<html lang="en" data-theme="dark">', $this->call('GET', '', theme: 'dark')->body);
+        self::assertStringContainsString('<html lang="en">', $this->call('GET', '', theme: 'blue')->body);
+    }
+
     /**
      * @param array<string, string> $post
      * @param array<string, string> $headers
      * @param array<string, string> $query
      */
-    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = []): Response
+    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = [], ?string $theme = null): Response
     {
         $request = new Request(
             $method,
             ($page === '' ? [] : ['page' => $page]) + $query,
             $post,
-            $this->cookie === '' ? [] : ['tc_session' => $this->cookie],
+            ($this->cookie === '' ? [] : ['tc_session' => $this->cookie]) + ($theme === null ? [] : ['tc_theme' => $theme]),
             $headers + ['host' => 'care.example'],
             true,
             '192.0.2.1',

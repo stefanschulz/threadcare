@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Colours of the states and the badges easier to tell apart, contrasts raised.
+- A switch Auto / Light / Dark in the menu.
 - The cron part of "System" with a crontab line, the command and Copy buttons (the first script of ThreadCare).
 - Mail and cron are parts of one page "System".
 - A site can be renamed and paired again.

@@ -13,6 +13,33 @@ final class Html
     private const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#1b232c"/>'
         . '<circle cx="12" cy="12" r="6.5" fill="none" stroke="#e0a13d" stroke-width="2" stroke-dasharray="34 7"/></svg>';
 
+    /** The colour schemes of the switch, with the icons of ThreadSafe. */
+    private const THEMES = [
+        'auto' => ['Auto', '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M8.5 20h7M12 16.5V20"/>'],
+        'light' => ['Light', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],
+        'dark' => ['Dark', '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],
+    ];
+
+    /** The chosen scheme of the request that is being answered; {@see App} sets it for every request. */
+    private static string $theme = 'auto';
+
+    /** Takes the value of the cookie; anything but "light" and "dark" (none, a forged one) is automatic. */
+    public static function theme(?string $cookie): void
+    {
+        self::$theme = $cookie === 'light' || $cookie === 'dark' ? $cookie : 'auto';
+    }
+
+    private static function themeSwitch(string $csrf): string
+    {
+        $buttons = '';
+        foreach (self::THEMES as $value => [$label, $icon]) {
+            $buttons .= '<button name="theme" value="' . $value . '" aria-pressed="' . ($value === self::$theme ? 'true' : 'false') . '" title="' . $label . '" aria-label="' . $label . '">'
+                . '<svg viewBox="0 0 24 24" aria-hidden="true">' . $icon . '</svg></button>';
+        }
+
+        return '<form method="post" action="?page=theme" class="theme" aria-label="Colour scheme">' . self::token($csrf) . $buttons . '</form>';
+    }
+
     public static function e(string $text): string
     {
         return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -35,12 +62,13 @@ final class Html
                 $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ">$label</a>";
             }
             $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'
-                . '<nav>' . $menu . '</nav><form method="post" action="?page=logout">' . self::token($csrf) . '<button class="link">Log out</button></form></header>'
+                . '<nav>' . $menu . '</nav><div class="side-foot">' . self::themeSwitch($csrf) . '<form method="post" action="?page=logout">' . self::token($csrf)
+                . '<button class="link">Log out</button></form></div></header>'
                 . $main . '</div>';
         }
 
         return Response::html(
-            '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );

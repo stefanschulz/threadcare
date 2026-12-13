@@ -22,6 +22,7 @@ use ThreadCare\Update\PhpReleases;
 final class App
 {
     private const COOKIE = 'tc_session';
+    private const THEME_COOKIE = 'tc_theme';
     /** Seconds after which a login ends even if it is in use. */
     private const LONGEST = 12 * 3600;
 
@@ -42,6 +43,8 @@ final class App
 
     public function handle(Request $request): Response
     {
+        Html::theme($request->cookie(self::THEME_COOKIE));
+
         return $this->route($request)
             ->withHeader("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
             ->withHeader('X-Content-Type-Options: nosniff')
@@ -89,6 +92,10 @@ final class App
             return Response::redirect('?page=login')->withHeader($this->cookie($request, '', 'Max-Age=0; '));
         }
 
+        if ($page === 'theme' && $request->isPost()) {
+            return $this->chooseTheme($request);
+        }
+
         if (($session['factor'] ?? false) !== true) {
             // no factor yet: nothing else is open until one is set up
             $done = $factor->isOn(AccountStore::DEFAULT_USER) ? $pages->code($csrf) : $pages->enrol($session);
@@ -121,12 +128,27 @@ final class App
         return $response->withHeader($this->cookie($request, $token));
     }
 
-    private function cookie(Request $request, string $value, string $extra = ''): string
+    /** Keeps the choice in a cookie of its own, which outlives the login, and leads back to the page the switch was on. */
+    private function chooseTheme(Request $request): Response
+    {
+        $theme = $request->post('theme');
+        $lasts = $theme === 'light' || $theme === 'dark' ? 'Max-Age=31536000; ' : 'Max-Age=0; ';
+        // only the query of the page it came from, and only as ThreadCare writes its own: never another address
+        $query = (string) parse_url($request->header('referer') ?? '', PHP_URL_QUERY);
+        $back = preg_match('/^[A-Za-z0-9=&_-]+$/D', $query) === 1 ? "?$query" : './';
+
+        return Response::redirect($back)->withHeader($this->cookie($request, $lasts === 'Max-Age=0; ' ? '' : (string) $theme, $lasts, self::THEME_COOKIE));
+    }
+
+    private function cookie(Request $request, string $value, string $extra = '', string $name = self::COOKIE): string
     {
         // only for the directory ThreadCare lies in
         $path = substr($request->path, 0, (int) strrpos($request->path, '/') + 1);
         $path = preg_match('#^/[A-Za-z0-9/._~-]*$#D', $path) === 1 ? $path : '/';
 
-        return 'Set-Cookie: ' . self::COOKIE . "=$value; Path=$path; {$extra}HttpOnly; SameSite=Strict" . ($request->https ? '; Secure' : '');
+        // the script of the pages writes the colour scheme itself; it is no secret
+        $hidden = $name === self::THEME_COOKIE ? '' : 'HttpOnly; ';
+
+        return "Set-Cookie: $name=$value; Path=$path; {$extra}{$hidden}SameSite=Strict" . ($request->https ? '; Secure' : '');
     }
 }

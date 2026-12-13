@@ -56,7 +56,7 @@ final class Overview
         }
 
         $body .= '<dl class="stats">' . self::stat('Sites', $count['all']) . self::stat('Need attention', $count['attention'], 'problem')
-            . self::stat('Sites with updates', $count['updates'], 'warning') . self::stat('Pending updates', $pending)
+            . self::stat('Sites with updates', $count['updates'], 'update') . self::stat('Pending updates', $pending)
             . self::stat('Major updates', $major, 'warning') . self::stat('Up to date', $count['current']) . '</dl>';
         $filter = '<div class="filter"><span class="filter-label">Show</span>';
         foreach (self::FILTERS as $key => $label) {
@@ -159,7 +159,7 @@ final class Overview
             $state === SiteState::Stale => ['warning', 'Stale', 1],
             $state === SiteState::Never => ['never', 'Never read', 1],
             $problems !== [] => ['warning', 'Incomplete', 1],
-            $pending > 0 => ['warning', $pending === 1 ? '1 update' : "$pending updates", 2],
+            $pending > 0 => ['update', $pending === 1 ? '1 update' : "$pending updates", 2],
             default => ['ok', 'Up to date', 3],
         };
         $tags = array_keys(array_filter([
@@ -213,9 +213,7 @@ final class Overview
 
     private static function offer(string $version, string $kind, string $installed = ''): string
     {
-        $level = in_array($kind, ['major', 'unknown', 'old'], true) ? ' warning' : '';
-
-        return '<span class="ver">' . Html::e(ltrim("$installed → ")) . Html::e($version) . '</span><span class="badge' . $level . '">' . $kind . '</span>';
+        return '<span class="ver">' . Html::e(ltrim("$installed → ")) . Html::e($version) . '</span><span class="badge k-' . $kind . '">' . $kind . '</span>';
     }
 
     /** @param array{Component, UpdateKind} $update */

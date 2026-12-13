@@ -1,6 +1,6 @@
 # Phase 1b: the frame of the web interface
 
-Status: **in progress (2026-12-13). Package 1 is built.** It comes before stage 2, which adds pages and controls of its own and should find the menu and the look settled.
+Status: **in progress (2026-12-13). Packages 1 and 2 are built.** It comes before stage 2, which adds pages and controls of its own and should find the menu and the look settled.
 
 ## 1. Work packages
 
@@ -9,7 +9,7 @@ Each is useful by itself and is committed by itself.
 | # | Package | Content |
 |---|---|---|
 | 1 | **System** | One page *System* with the parts *Mail* and *Cron* (tabs, `?page=system&part=…`, no script). The menu entries *Mail* and *Cron* go; the menu is then *Sites*, *Add a site*, *System*. The hint in the overview, `INSTALL.md` and `docs/WEB.md` follow. |
-| 2 | **Light and dark** | A switch *Auto / Light / Dark* in the menu. Without script: a form that sets a cookie, from which the server writes `data-theme` on the page. *Auto* follows the system, as today. The login pages obey the cookie too. |
+| 2 | **Light and dark** | A switch *Auto / Light / Dark* in the menu: a form that sets a cookie (with script, the page changes at once), from which the server writes `data-theme` on the page. *Auto* follows the system, as today. The login pages obey the cookie too. |
 | 3 | **Logo** | A logo of its own in place of the placeholder, of the same family as ThreadSafe's (graphite tile, brass thread): drafts first, the owner chooses. Then the mark in the menu, the favicon, and the files in `.design/`. |
 
 **Done when:** mail and cron are set up from *System* alone, the chosen scheme holds across pages and logins, and the menu and the browser tab show the logo. The unit tests and the stack proof (`tests/Integration/WebTest.php`) pass.
@@ -17,7 +17,7 @@ Each is useful by itself and is committed by itself.
 ## 2. Decisions
 
 - **Small scripts of ThreadCare's own are allowed** (changed 2026-12-13, when the owner asked for a *Copy* button; before, they were to wait for stage 2): only files of ThreadCare (`script-src 'self'`), never inline, and every page keeps working without them. The pages show names and messages that come from other sites, so nothing inline ever runs.
-- The light and dark switch works without script and therefore reloads the page.
+- The light and dark switch switches at once with the script; without it, it is a form and the page is loaded again.
 - The scheme is kept per browser (cookie), not per installation.
 - `.design/` becomes part of the repository with the logo, as in ThreadSafe; the drafts of the overview do not.
 

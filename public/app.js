@@ -1,5 +1,6 @@
-// The only script of ThreadCare, and no page needs it: <button data-copy="#id"> copies the text of that element. Such buttons
-// are hidden until this file runs (class "js-only"). Copied from ThreadSafe.
+// The only script of ThreadCare, and no page needs it: <button data-copy="#id"> copies the text of that element (such buttons
+// are hidden until this file runs, class "js-only"), and the switch of the colour scheme works without loading the page again
+// (without this file it is a form). Copied in part from ThreadSafe.
 (function () {
   'use strict';
   document.documentElement.classList.add('js');
@@ -28,7 +29,29 @@
     done(ok);
   };
 
+  // the cookie the server reads, for the directory ThreadCare lies in
+  var choose = function (theme) {
+    var automatic = theme !== 'light' && theme !== 'dark';
+    if (automatic) {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    document.querySelectorAll('.theme button').forEach(function (other) {
+      other.setAttribute('aria-pressed', other.value === theme ? 'true' : 'false');
+    });
+    var path = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
+    document.cookie = 'tc_theme=' + (automatic ? '; Max-Age=0' : theme + '; Max-Age=31536000') + '; Path=' + path + '; SameSite=Strict'
+      + (location.protocol === 'https:' ? '; Secure' : '');
+  };
+
   document.addEventListener('click', function (event) {
+    var scheme = event.target.closest ? event.target.closest('.theme button') : null;
+    if (scheme) {
+      event.preventDefault();
+      choose(scheme.value);
+      return;
+    }
     var button = event.target.closest ? event.target.closest('button[data-copy]') : null;
     var source = button ? document.querySelector(button.getAttribute('data-copy')) : null;
     if (source) {
