@@ -14,7 +14,6 @@ use ThreadCare\Schedule\Round;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
-use ThreadCare\Updating\NoBackup;
 
 /** The overview, the page of a site, adding, removing and reading one. For a logged-in administrator only (see {@see App}). */
 final class SitePages
@@ -120,7 +119,7 @@ final class SitePages
     {
         $overview = new Overview($this->store, $this->releases, $this->csrf);
         // the error of the last attempt stands in the tile
-        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->section($site), $this->updates->history($site));
+        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->section($site), $this->updates->history($site), $this->updates->backupField($site));
 
         return $this->page($site->name, $body, $error === '' ? 200 : 400);
     }
@@ -152,11 +151,11 @@ final class SitePages
             $name,
             $url,
             $secret,
-            $this->request->post('backup') === NoBackup::NAME ? NoBackup::NAME : '',
+            $this->updates->backupSetting((string) $this->request->post('backup')),
             mb_substr(trim((string) $this->request->post('check')), 0, 200),
         );
         $this->store->save($changed);
-        $flash = 'Saved.';
+        $flash = 'Saved.' . $this->updates->backupWarning($changed);
         if ($string !== '') {
             $warning = str_starts_with($url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
             $flash = "Paired again, fingerprint $fingerprint. " . $this->check($changed) . $warning;

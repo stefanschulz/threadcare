@@ -63,7 +63,8 @@ The command line writes "(old)" after the pending updates of a list that is not 
 
 ## Updates by hand
 
-- **Before the first one** a site needs a backup choice (on its page, under *Edit*). The only choice so far is to update without a backup. A text the front page must show can be set there, too.
-- **On the site page** every pending update has a box; what the site does not allow cannot be chosen. *Update selected* leads to a confirmation that names components, versions and that there is no backup.
+- **Before the first one** a site needs a backup choice (on its page, under *Edit*): a profile of a paired ThreadSafe, or to update without a backup. A text the front page must show can be set there, too.
+- **ThreadSafe** is paired once, on *System > Backup*: make a client there (*System > API* in ThreadSafe) with the profiles of your sites and paste its pairing string. Before an update ThreadSafe backs up the profile; a backup younger than an hour serves. No backup, or none within an hour: nothing is updated. The backup of a failed update is held until the run is ticked off. It is *written and complete*, not proven restorable, and a restore goes into an empty directory and database.
+- **On the site page** every pending update has a box; what the site does not allow cannot be chosen. *Update selected* leads to a confirmation that names components, versions and the backup.
 - **The run page** shows each component with its outcome and what the updater said. While the run is going, the page takes the next step by itself (without script: *Continue*). Left alone for two minutes, the cron address goes on with it.
 - **A failed run** blocks the site until it is ticked off on its page. The overview shows *Updating* or *Needs you*.

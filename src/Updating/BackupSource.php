@@ -4,21 +4,32 @@ declare(strict_types=1);
 
 namespace ThreadCare\Updating;
 
+use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Site\Site;
 
-/** Backups as ThreadCare knows them (docs/CONCEPT.md 8), so that ThreadSafe is one source among possible others. */
+/**
+ * Backups as ThreadCare knows them (docs/CONCEPT.md 8), so that ThreadSafe is one source among possible others. Every call
+ * may throw ReadFailed (nothing usable answers: ask again) or BackupRefused.
+ */
 interface BackupSource
 {
-    /** Asks for a backup and returns what to ask about it. */
-    public function start(Site $site): string;
+    /**
+     * Asks for a backup. The same $requestId asks for the same backup, so a call without an answer is repeated.
+     *
+     * @throws ReadFailed|BackupRefused
+     */
+    public function start(Site $site, string $requestId, string $reason): Backup;
 
-    /** "running", "done" or "failed". */
-    public function status(Site $site, string $handle): string;
+    /** @throws ReadFailed|BackupRefused */
+    public function status(Site $site, string $handle): Backup;
 
-    /** Name, time, where to find it, how far it was checked. */
-    public function describe(Site $site, string $handle): string;
+    /**
+     * Keeps the backup from being deleted. Returns what to tell a person, '' for nothing.
+     *
+     * @throws ReadFailed|BackupRefused
+     */
+    public function hold(Site $site, string $name): string;
 
-    public function hold(Site $site, string $handle): void;
-
-    public function release(Site $site, string $handle): void;
+    /** @throws ReadFailed|BackupRefused */
+    public function release(Site $site, string $name): void;
 }

@@ -1,6 +1,6 @@
 # Installing ThreadCare
 
-ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a summary, and installs updates by hand on the sites that allow it (docs/WEB.md). It cannot make backups yet: update only sites you can restore.
+ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a summary, and installs updates by hand on the sites that allow it (docs/WEB.md), with a backup by ThreadSafe before them if you have one.
 
 ## What you need
 
@@ -45,8 +45,8 @@ php tools/build-connector.php wordpress
 
 They lie in `dist/`.
 
-- **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site; there is no backup from ThreadCare yet. Switch Joomla's automatic core updates off.
-- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site; there is no backup from ThreadCare yet.
+- **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site. Switch Joomla's automatic core updates off.
+- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site.
 
 In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 
@@ -55,7 +55,9 @@ In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: 
 ThreadCare reads only, until you allow more in two places:
 
 1. **On the site,** in the connector: *ThreadCare may* - *Report only* (the default), *small updates* (patch and minor) or *every update*. The connector itself refuses what goes beyond it.
-2. **In ThreadCare,** on the page of the site under *Edit*: tick *Update this site without a backup*. **ThreadCare cannot make backups yet** (the connection to ThreadSafe is not built), so do this only for a site you can restore. You may set a text that the front page must show; it is checked before and after every update.
+2. **In ThreadCare,** on the page of the site under *Edit*: choose the backup before an update. Either a profile of ThreadSafe, or *Update without a backup* for a site you can restore otherwise. You may set a text that the front page must show; it is checked before and after every update.
+
+**Backups by ThreadSafe** need a ThreadSafe with its API (not released yet at the time of writing) and a profile for each site there. In ThreadSafe, *System > API*: make a client for ThreadCare with these profiles and the address of ThreadSafe as ThreadCare reaches it (HTTPS). In ThreadCare, *System > Backup*: paste the pairing string, once for all sites. The clocks of both hosts may differ by two minutes at most. A new profile: add it to a new client and pair again (a client cannot be changed).
 
 Then *Read now*, choose in the box *Update* on the page of the site, confirm, and follow the run. Set up mail (next section) before: it is how you learn of a failed update of a run you do not watch. Details: [docs/WEB.md](docs/WEB.md).
 

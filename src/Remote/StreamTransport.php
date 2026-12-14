@@ -7,7 +7,7 @@ namespace ThreadCare\Remote;
 use ThreadCare\Site\SiteState;
 
 /** Plain PHP streams: no extension is needed beyond openssl for HTTPS. Redirects are not followed. */
-final class StreamTransport implements Transport, Browser
+final class StreamTransport implements Transport, Browser, ApiTransport
 {
     private const MAX_BYTES = 4 * 1048576;
 
@@ -22,8 +22,24 @@ final class StreamTransport implements Transport, Browser
         foreach ($headers as $name => $value) {
             $lines .= "$name: $value\r\n";
         }
+        return $this->send('POST', $url, $lines, $body);
+    }
+
+    public function call(string $method, string $url, array $headers, string $body = ''): array
+    {
+        $lines = '';
+        foreach ($headers as $name => $value) {
+            $lines .= "$name: $value\r\n";
+        }
+
+        return $this->send($method, $url, $lines, $body);
+    }
+
+    /** @return array{int, string} */
+    private function send(string $method, string $url, string $lines, string $body): array
+    {
         $context = stream_context_create(['http' => [
-            'method' => 'POST', 'header' => $lines, 'content' => $body, 'timeout' => $this->timeout,
+            'method' => $method, 'header' => $lines, 'content' => $body, 'timeout' => $this->timeout,
             'follow_location' => 0, 'ignore_errors' => true, 'user_agent' => 'ThreadCare',
         ]]);
         $stream = @fopen($url, 'r', false, $context);

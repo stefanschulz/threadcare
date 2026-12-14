@@ -39,6 +39,9 @@ final class Watcher
                     $steps++;
                     $run = $next;
                     $unwatched = $run->state === Run::RUNNING;
+                    if ($run->waitsForBackup()) {
+                        sleep(2);
+                    }
                 }
                 $this->mail->send($site, $run, 10);
             }

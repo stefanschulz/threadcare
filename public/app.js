@@ -80,7 +80,7 @@
   // a running update takes its next step by itself; without this file the button does it
   var auto = document.querySelector('form[data-auto]');
   if (auto && auto.requestSubmit) {
-    window.setTimeout(function () { auto.requestSubmit(); }, 1500);
+    window.setTimeout(function () { auto.requestSubmit(); }, Number(auto.getAttribute('data-auto')) || 1500);
   }
   // "Back" may show the page as it was left
   window.addEventListener('pageshow', function () {

@@ -105,7 +105,7 @@ final class Html
     public static function systemTabs(string $current): string
     {
         $tabs = '';
-        foreach (['mail' => 'Mail', 'cron' => 'Cron'] as $part => $label) {
+        foreach (['mail' => 'Mail', 'backup' => 'Backup', 'cron' => 'Cron'] as $part => $label) {
             $tabs .= '<a href="?page=system&amp;part=' . $part . '"' . ($part === $current ? ' aria-current="page"' : '') . ">$label</a>";
         }
 

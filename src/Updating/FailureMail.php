@@ -9,6 +9,7 @@ use ThreadCare\Mail\MailFailed;
 use ThreadCare\Mail\Mailer;
 use ThreadCare\Mail\MailSettings;
 use ThreadCare\Site\Site;
+use ThreadCare\Updating\ThreadSafe\ThreadSafeBackups;
 
 /** The mail about a failed update, or one that could not start for want of a backup (docs/CONCEPT.md 7). */
 final class FailureMail
@@ -56,6 +57,9 @@ final class FailureMail
                 'No further update of this site is made until you tick this run off.',
                 'To restore: often it is enough to switch off the one plugin or extension. If the update changed the',
                 'database, only restoring the whole backup helps.'
+                . (str_starts_with($run->source, ThreadSafeBackups::PREFIX)
+                    ? ' ThreadSafe restores into an empty directory and an empty database only: empty both first (its docs/RESTORE.md).'
+                    : '')
             );
         }
         $subject = $run->state === Run::FAILED ? 'ThreadCare: an update failed' : 'ThreadCare: nothing updated, no backup';

@@ -14,6 +14,7 @@ use ThreadCare\Mail\MailSettings;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Checker;
+use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
@@ -21,12 +22,18 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
 use ThreadCare\Update\Pending;
+use ThreadCare\Updating\BackupRefused;
+use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
 use ThreadCare\Updating\NoBackup;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\Runner;
 use ThreadCare\Updating\RunStore;
 use ThreadCare\Updating\SiteCheck;
+use ThreadCare\Updating\ThreadSafe\Client;
+use ThreadCare\Updating\ThreadSafe\Connection;
+use ThreadCare\Updating\ThreadSafe\ConnectionStore;
+use ThreadCare\Updating\ThreadSafe\ThreadSafeBackups;
 use ThreadCare\Web\Sessions;
 
 /** bin/threadcare. Exit codes: 0 done, 1 a site could not be read, 2 wrong use. */
@@ -39,7 +46,10 @@ final class Application
         threadcare site remove <id>
         threadcare check [<id>]                              read one site, or all of them, now
         threadcare cron                                      the address to call regularly, and when it was called
-        threadcare site set <id> backup none|-               update this site without a backup, or not at all
+        threadcare site set <id> backup <source>|-           none (update without a backup), threadsafe:<connection>/<profile>
+        threadcare backup add <name> [--pairing-file=<file>] pair a ThreadSafe (the pairing string comes from the file or stdin)
+        threadcare backup list                               the ThreadSafe connections and their profiles
+        threadcare backup remove <connection>
         threadcare site set <id> check-text <text>|-         a text the front page must show
         threadcare update <id> <kind> <component> [...]      update these, one after the other
         threadcare runs <id>                                 the updates of a site
@@ -85,6 +95,9 @@ final class Application
             array_slice($args, 0, 2) === ['site', 'show'] && count($args) === 3 => $this->show($args[2]),
             array_slice($args, 0, 2) === ['site', 'remove'] && count($args) === 3 => $this->remove($args[2]),
             array_slice($args, 0, 2) === ['site', 'set'] && count($args) === 5 => $this->set($args[2], $args[3], $args[4]),
+            array_slice($args, 0, 2) === ['backup', 'add'] && count($args) === 3 && $this->data !== null => $this->pair($this->data, $args[2], $file),
+            $args === ['backup', 'list'] && $this->data !== null => $this->connections($this->data),
+            array_slice($args, 0, 2) === ['backup', 'remove'] && count($args) === 3 && $this->data !== null => $this->unpair($this->data, $args[2]),
             ($args[0] ?? '') === 'update' && count($args) >= 4 && count($args) % 2 === 0 && $this->data !== null
                 => $this->update($this->data, $args[1], array_slice($args, 2)),
             ($args[0] ?? '') === 'runs' && count($args) === 2 && $this->data !== null => $this->runs($this->data, $args[1]),
@@ -119,11 +132,65 @@ final class Application
         return $this->check($site->id);
     }
 
+    private function isSource(string $value): bool
+    {
+        if ($value === '' || $value === NoBackup::NAME) {
+            return true;
+        }
+        if (!str_starts_with($value, ThreadSafeBackups::PREFIX) || $this->data === null) {
+            return false;
+        }
+        [$id, $profile] = explode('/', substr($value, strlen(ThreadSafeBackups::PREFIX)), 2) + [1 => ''];
+
+        return (new ConnectionStore($this->data))->find($id)?->profile($profile) !== null;
+    }
+
+    private function pair(string $data, string $name, ?string $file): int
+    {
+        $text = $file === null ? fgets($this->in) : (is_file($file) ? file_get_contents($file) : false);
+        if ($text === false) {
+            return $this->fail("No pairing string.\n");
+        }
+        $connections = new ConnectionStore($data);
+        try {
+            $connection = Connection::pair($connections->freeId($name), $text);
+            $connection = $connection->withProfiles((new Client($connection, new StreamTransport(30)))->profiles());
+        } catch (InvalidArgumentException | BackupRefused | ReadFailed $e) {
+            return $this->fail($e->getMessage() . "\n");
+        }
+        $connections->save($connection);
+        $this->line("Paired \"$connection->id\", fingerprint $connection->fingerprint.");
+        if (str_starts_with($connection->url, 'http://')) {
+            $this->line('Warning: plain HTTP.');
+        }
+
+        return $this->connections($data);
+    }
+
+    private function connections(string $data): int
+    {
+        foreach ((new ConnectionStore($data))->all() as $connection) {
+            $this->line($this->clean("$connection->id  $connection->url"));
+            foreach ($connection->profiles as $p) {
+                $this->line($this->clean('  ' . ThreadSafeBackups::setting($connection->id, $p['id']) . "  {$p['name']}  {$p['site']}"));
+            }
+        }
+
+        return 0;
+    }
+
+    private function unpair(string $data, string $id): int
+    {
+        (new ConnectionStore($data))->remove($id);
+
+        return 0;
+    }
+
     private function set(string $id, string $key, string $value): int
     {
         $site = $this->store->find($id);
         $value = $value === '-' ? '' : $value;
-        if ($site === null || !in_array($key, ['backup', 'check-text'], true) || ($key === 'backup' && !in_array($value, ['', NoBackup::NAME], true))) {
+        if ($site === null || !in_array($key, ['backup', 'check-text'], true) || ($key === 'backup' && !$this->isSource($value))) {
             return $this->fail(self::USAGE);
         }
         $this->store->save(new Site(
@@ -151,7 +218,7 @@ final class Application
         $ids = array_map(static fn (array $pair): string => implode(' ', $pair), array_chunk($args, 2));
         $transport = new StreamTransport(300);
         $runs = new RunStore($data);
-        $runner = new Runner($this->store, $runs, $transport, new SiteCheck($transport), new NoBackup());
+        $runner = new Runner($this->store, $runs, $transport, new SiteCheck($transport), new Backups($data, $transport));
         try {
             $run = $runner->create($site, $ids, time());
         } catch (RuntimeException $e) {
@@ -163,6 +230,9 @@ final class Application
                 return $this->fail("Somebody else is at this site.\n");
             }
             $run = $next;
+            if ($run->waitsForBackup()) {
+                sleep(5);
+            }
         }
         (new FailureMail($data, $runs, Notifier::mailer(...)))->send($site, $run, 30);
         $this->printRun($run);
@@ -186,7 +256,7 @@ final class Application
             return $this->fail("No such site.\n");
         }
         $transport = new StreamTransport();
-        (new Runner($this->store, new RunStore($data), $transport, new SiteCheck($transport), new NoBackup()))->tick($site, $run, time());
+        (new Runner($this->store, new RunStore($data), $transport, new SiteCheck($transport), new Backups($data, $transport)))->tick($site, $run, time());
 
         return 0;
     }

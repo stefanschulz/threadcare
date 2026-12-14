@@ -22,6 +22,10 @@ final class Run
     public ?int $ticked = null;
     public string $backupHandle = '';
     public string $backup = '';
+    /** to hold and release the backup */
+    public string $backupName = '';
+    /** calls to the source in a row that got no answer */
+    public int $backupSilent = 0;
     public string $system = '';
     /** @var array<string, int> the status of the pages before the update */
     public array $pages = [];
@@ -44,6 +48,11 @@ final class Run
     public function blocks(): bool
     {
         return $this->state === self::RUNNING || ($this->state === self::FAILED && $this->ticked === null);
+    }
+
+    public function waitsForBackup(): bool
+    {
+        return $this->state === self::RUNNING && $this->step === 'backup' && $this->backup !== '';
     }
 
     /** @return array<string, mixed> */
@@ -75,6 +84,8 @@ final class Run
         $run->ticked = self::number($data, 'ticked');
         $run->backupHandle = self::text($data, 'backupHandle');
         $run->backup = self::text($data, 'backup');
+        $run->backupName = self::text($data, 'backupName');
+        $run->backupSilent = self::number($data, 'backupSilent') ?? 0;
         $run->system = self::text($data, 'system');
         foreach ((array) ($data['pages'] ?? []) as $page => $status) {
             $run->pages[(string) $page] = is_int($status) ? $status : 0;

@@ -48,7 +48,7 @@ final class Runner
      */
     public function create(Site $site, array $ids, int $now): Run
     {
-        if ($site->backup !== NoBackup::NAME) {
+        if ($site->backup === '') {
             throw new RuntimeException('No backup source is chosen for this site.');
         }
         $blocking = $this->runs->blocking($site->id);
@@ -105,7 +105,13 @@ final class Runner
         $run = $this->runs->find($site->id, $id);
         if ($run !== null && $run->state === Run::FAILED && $run->ticked === null) {
             $run->ticked = $now;
-            $this->backup->release($site, $run->backupHandle);
+            if ($run->backupName !== '') {
+                try {
+                    $this->backup->release($site->withBackup($run->source), $run->backupName);
+                } catch (ReadFailed | BackupRefused $e) {
+                    $run->messages[] = "The backup $run->backupName is still held, release it in ThreadSafe: {$e->getMessage()}";
+                }
+            }
             $this->runs->save($run);
         }
     }
@@ -154,18 +160,51 @@ final class Runner
 
     private function backUp(Site $site, Run $run, int $now): void
     {
-        if ($run->backup === '') {
-            $run->backupHandle = $this->backup->start($site);
-            $run->backup = $this->backup->describe($site, $run->backupHandle);
+        // the source of the run, also if the setting of the site changes meanwhile
+        $site = $site->withBackup($run->source);
+        $late = $now - $run->created >= self::PATIENCE;
+        try {
+            $backup = $run->backupHandle === ''
+                // the same id again if no answer came: the source then answers with the same job
+                ? $this->backup->start($site, "threadcare-$run->id", self::reason($run))
+                : $this->backup->status($site, $run->backupHandle);
+        } catch (BackupRefused $e) {
+            if (!$e->wait || $late) {
+                $this->noBackup($run, $now, $e->getMessage());
+            } else {
+                $run->backup = "Waiting. {$e->getMessage()}";
+            }
+
+            return;
+        } catch (ReadFailed $e) {
+            if (++$run->backupSilent >= self::SILENT || $late) {
+                $this->noBackup($run, $now, $e->getMessage());
+            } else {
+                $run->backup = "Waiting. {$e->getMessage()}";
+            }
+
+            return;
         }
-        $status = $this->backup->status($site, $run->backupHandle);
-        if ($status === 'done') {
-            $run->backup = $this->backup->describe($site, $run->backupHandle);
+        $run->backupSilent = 0;
+        $run->backup = $backup->text;
+        $run->backupHandle = $backup->handle;
+        $run->backupName = $backup->name;
+        if ($backup->state === Backup::DONE) {
             $run->step = 'update';
-        } elseif ($status === 'failed' || $now - $run->created >= self::PATIENCE) {
-            $this->refuse($run, $now, 'There is no backup, so nothing was updated.');
-            $run->mail = 'due';
+        } elseif ($backup->state === Backup::FAILED || $late) {
+            $this->noBackup($run, $now, $backup->state === Backup::FAILED ? $backup->text : 'The backup took too long.');
         }
+    }
+
+    private function noBackup(Run $run, int $now, string $why): void
+    {
+        $this->refuse($run, $now, "There is no backup, so nothing was updated. $why");
+        $run->mail = 'due';
+    }
+
+    private static function reason(Run $run): string
+    {
+        return 'before update: ' . implode(', ', array_map(static fn (Item $i): string => "$i->name $i->from to $i->to", $run->items));
     }
 
     private function update(Site $site, Run $run, int $now): void
@@ -259,7 +298,16 @@ final class Runner
         $run->state = Run::FAILED;
         $run->finished = $now;
         $run->mail = 'due';
-        $this->backup->hold($site, $run->backupHandle);
+        if ($run->backupName !== '') {
+            try {
+                $note = $this->backup->hold($site->withBackup($run->source), $run->backupName);
+            } catch (ReadFailed | BackupRefused $e) {
+                $note = "The backup $run->backupName could not be held, do it in ThreadSafe: {$e->getMessage()}";
+            }
+            if ($note !== '') {
+                $run->messages[] = $note;
+            }
+        }
     }
 
     private function close(Site $site, Run $run, int $now): void

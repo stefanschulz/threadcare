@@ -11,12 +11,14 @@ use ThreadCare\Mail\MailSettings;
 use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
+use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\Browser;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
+use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
 use ThreadCare\Updating\Item;
 use ThreadCare\Updating\NoBackup;
@@ -24,6 +26,8 @@ use ThreadCare\Updating\Run;
 use ThreadCare\Updating\Runner;
 use ThreadCare\Updating\RunStore;
 use ThreadCare\Updating\SiteCheck;
+use ThreadCare\Updating\ThreadSafe\ConnectionStore;
+use ThreadCare\Updating\ThreadSafe\ThreadSafeBackups;
 
 /** Updates by hand: choose, confirm, follow the run, tick off a failed one (docs/PHASE2.md 3.5). */
 final class RunPages
@@ -63,7 +67,7 @@ final class RunPages
         if ($inventory->allows === null) {
             return self::tile('Update', '<p>The connector of this site is too old to update. Install its newest version.</p>');
         }
-        if ($site->backup !== NoBackup::NAME) {
+        if ($site->backup === '') {
             return self::tile('Update', '<p>No backup source is chosen for this site. <a href="#backup">Choose one under <em>Edit</em></a>.</p>');
         }
         $rows = '';
@@ -154,8 +158,7 @@ final class RunPages
         }
 
         return Html::page('Update ' . $site->name, '<p>These are updated, one after the other:</p><ul class="choose">' . $rows . '</ul>'
-            . '<p class="notice warning">There is <strong>no backup</strong>: this site is set to be updated without one. '
-            . 'If an update breaks the site, you restore it yourself.</p>'
+            . $this->backupStatement($site)
             . '<form method="post" action="?page=start&amp;id=' . $id . '">' . Html::token($this->csrf) . $hidden
             . '<button data-busy="Starting…">Update now</button></form><p><a href="?page=site&amp;id=' . $id . '">Do not update</a></p>', $this->csrf, 200, true);
     }
@@ -192,7 +195,7 @@ final class RunPages
         if ($run->state === Run::RUNNING) {
             $doing = ['check' => 'checks the site', 'read' => 'reads the site', 'backup' => 'sees to the backup', 'update' => 'updates', 'close' => 'reads the site again'];
             $body .= '<p>ThreadCare ' . ($doing[$run->step] ?? 'works') . ' next. Leave this page open, or come back: the cron address goes on with it.</p>'
-                . '<form method="post" data-auto action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
+                . '<form method="post" data-auto="' . ($run->waitsForBackup() ? 5000 : 1500) . '" action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
         } elseif ($run->state === Run::FAILED && $run->ticked === null) {
             $body .= '<p class="notice">The update failed. This site is not updated again until you tick it off. Look at the site first: often it is '
                 . 'enough to switch off the one plugin or extension.</p>'
@@ -215,8 +218,73 @@ final class RunPages
             $this->runs,
             $slow,
             new SiteCheck($pages instanceof Browser ? $pages : new StreamTransport(30)),
-            new NoBackup(),
+            new Backups($this->data, $slow instanceof ApiTransport ? $slow : new StreamTransport(self::STEP)),
         );
+    }
+
+    /** The choice of the backup source, for the settings of a site. */
+    public function backupField(Site $site): string
+    {
+        $options = '';
+        $choices = ['' => 'Not chosen: ThreadCare does not update this site', NoBackup::NAME => 'Update without a backup'];
+        foreach ((new ConnectionStore($this->data))->all() as $connection) {
+            foreach ($connection->profiles as $p) {
+                $choices[ThreadSafeBackups::setting($connection->id, $p['id'])] = "ThreadSafe $connection->id: {$p['name']} ({$p['site']})";
+            }
+        }
+        foreach ($choices + [$site->backup => 'Gone: choose anew'] as $value => $text) {
+            $options .= '<option value="' . Html::e($value) . '"' . ($value === $site->backup ? ' selected' : '') . '>' . Html::e($text) . '</option>';
+        }
+
+        return '<label id="backup">Backup before an update<select name="backup">' . $options . '</select></label>'
+            . '<p><small>Without a backup you restore a broken site from your own. For ThreadSafe, pair it first under '
+            . '<a href="?page=system&amp;part=backup">System &gt; Backup</a>.</small></p>';
+    }
+
+    /** What was posted by {@see backupField()}, or nothing if there is no such source. */
+    public function backupSetting(string $posted): string
+    {
+        return $posted === NoBackup::NAME || $this->profile($posted) !== null ? $posted : '';
+    }
+
+    /** A sentence if the chosen profile seems to back up another site, else nothing. */
+    public function backupWarning(Site $site): string
+    {
+        $profile = $this->profile($site->backup)[1] ?? null;
+        $theirs = $profile === null ? '' : (string) parse_url($profile['site'], PHP_URL_HOST);
+        $ours = (string) parse_url($site->url, PHP_URL_HOST);
+        // a local profile names a path, which cannot be compared
+        $same = static fn (string $host): string => (string) preg_replace('/^www\./', '', strtolower($host));
+
+        return $theirs === '' || $same($theirs) === $same($ours) ? ''
+            : " Warning: the chosen profile backs up $theirs, this site is $ours. Is it the right one?";
+    }
+
+    private function backupStatement(Site $site): string
+    {
+        if ($site->backup === NoBackup::NAME) {
+            return '<p class="notice warning">There is <strong>no backup</strong>: this site is set to be updated without one. '
+                . 'If an update breaks the site, you restore it yourself.</p>';
+        }
+        $found = $this->profile($site->backup);
+        if ($found === null) {
+            return Html::notice('The backup source of this site is gone; nothing will be updated.', 'warning');
+        }
+
+        return '<p>First ThreadSafe backs up the profile <strong>' . Html::e($found[1]['name']) . '</strong> (' . Html::e($found[1]['site']) . '); '
+            . 'a backup younger than an hour serves. Without a backup nothing is updated.</p>' . Html::notice(trim($this->backupWarning($site)), 'warning');
+    }
+
+    /** @return array{string, array{id: string, name: string, site: string}}|null connection id and profile */
+    private function profile(string $setting): ?array
+    {
+        if (!str_starts_with($setting, ThreadSafeBackups::PREFIX)) {
+            return null;
+        }
+        [$id, $profile] = explode('/', substr($setting, strlen(ThreadSafeBackups::PREFIX)), 2) + [1 => ''];
+        $found = (new ConnectionStore($this->data))->find($id)?->profile($profile);
+
+        return $found === null ? null : [$id, $found];
     }
 
     /** @return list<string> */

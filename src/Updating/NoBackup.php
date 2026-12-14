@@ -11,26 +11,22 @@ final class NoBackup implements BackupSource
 {
     public const NAME = 'none';
 
-    public function start(Site $site): string
+    public function start(Site $site, string $requestId, string $reason): Backup
+    {
+        return new Backup(Backup::DONE, 'There is no backup: this site is set to be updated without one.');
+    }
+
+    public function status(Site $site, string $handle): Backup
+    {
+        return $this->start($site, '', '');
+    }
+
+    public function hold(Site $site, string $name): string
     {
         return '';
     }
 
-    public function status(Site $site, string $handle): string
-    {
-        return 'done';
-    }
-
-    public function describe(Site $site, string $handle): string
-    {
-        return 'There is no backup: this site is set to be updated without one.';
-    }
-
-    public function hold(Site $site, string $handle): void
-    {
-    }
-
-    public function release(Site $site, string $handle): void
+    public function release(Site $site, string $name): void
     {
     }
 }

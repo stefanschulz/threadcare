@@ -12,7 +12,6 @@ use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Update\UpdateKind;
-use ThreadCare\Updating\NoBackup;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\RunStore;
 
@@ -82,7 +81,7 @@ final class Overview
 
     /** The page of a site: its tile, how it is reached, its server, everything installed and the ways to change and remove it. */
     /** @param string $update what can be done, and $history what was done: from RunPages */
-    public function detail(Site $site, int $now, string $update = '', string $history = ''): string
+    public function detail(Site $site, int $now, string $update = '', string $history = '', string $backup = ''): string
     {
         $reading = $this->store->reading($site->id);
         $inventory = $reading->inventory;
@@ -133,9 +132,7 @@ final class Overview
         $body .= $history . '<section class="tile wide"><header><h2>Edit</h2></header><form class="edit" method="post" action="?page=edit&amp;id=' . Html::e($site->id) . '">'
             . Html::token($this->csrf) . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>'
             . '<label>New pairing string (only to pair again)<textarea name="pairing" rows="4" autocomplete="off" spellcheck="false"></textarea></label>'
-            . '<label class="check" id="backup"><input type="checkbox" name="backup" value="none"' . ($site->backup === NoBackup::NAME ? ' checked' : '') . '> '
-            . 'Update this site without a backup</label><p><small>Without this, ThreadCare does not update the site. There is no other backup source yet: '
-            . 'if an update breaks the site, you restore it from your own backup.</small></p>'
+            . $backup
             . '<label>A text the front page must show (checked around an update)<input name="check" maxlength="200" value="' . Html::e($site->checkText) . '"></label>'
             . '<button>Save</button></form></section>';
 

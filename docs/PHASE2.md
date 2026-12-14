@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **in progress (2026-12-13). Packages 1 to 7 and 9 of 9 are built. **The stage is not done:** its "done when" asks for a backup by ThreadSafe, which is package 8.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) uses the interface of ThreadSafe's phase 19, which is built there since 2026-12-13 (`docs/API.md` there) but not released; package 8 can be built now.
+Status: **built (2026-12-14), all 9 packages.** Proven on the Docker test sites, not yet on a real site; ThreadSafe's API (its phase 19, `docs/API.md` there) is not released yet. The decisions of section 8 are settled.
 
 ## 1. Goal
 
@@ -77,6 +77,14 @@ ThreadSafe's `docs/API.md` is the reference for the calls (`profiles`, `request`
 - `done` covers the statuses `ok`, `ok-with-warnings` and `unverified`. A request that has not started after a day, or that nobody asked about for a day, is dropped.
 - The clocks of the two hosts may differ by 120 seconds at most.
 
+**As built (package 8):** `src/Updating/ThreadSafe/`. Three things differ from the table above:
+
+- A pairing is made once, on *System > Backup* (or `threadcare backup add`), not per site: one client of ThreadSafe covers all its profiles, and the pairing string is shown only once there. Several ThreadSafes can be paired. A site's setting names a connection and a profile.
+- `BackupSource` is `start(site, requestId, reason)`, `status(site, job)`, `hold(site, name)`, `release(site, name)`; `describe` is part of what `start` and `status` answer. The request id comes from the run, so a call without an answer is repeated safely.
+- The profiles are read when pairing and on *Read profiles again*, not on every page. A remote profile whose address has another host than the site is warned about; a local profile names a path, which cannot be compared.
+
+A refusal that waiting can cure (`open-request`, `too-soon`) and silence are retried, the latter three times, all within an hour; then nothing is updated and a mail goes out. A backup that cannot be held or released is said in the run and does not change its outcome.
+
 ### 3.4 A job in ThreadCare
 
 One job per site and time: the chosen components, the backup, and the result of each. Steps:
@@ -122,7 +130,7 @@ Rules, windows and waiting times (stage 3), updating several sites with one clic
 
 The order is the order of work. Packages 1 to 7 do not wait for ThreadSafe; until package 8 the only source is *none*, so they are tried on test sites only.
 
-**Package 9, as built:** `tests/stack/web-run-test.sh` is the proof of section 1 with the source *none*: from an empty data directory through the web pages, a run on WordPress and on Joomla, a site on *report only*, and a failed update with mail, block and tick. When package 8 is built, the proof gets the backup, and `INSTALL.md` and `docs/WEB.md` the pairing with ThreadSafe.
+**Package 9, as built:** `tests/stack/web-run-test.sh` is the proof of section 1, since package 8 with the backup: from an empty data directory through the web pages, a WordPress site behind a ThreadSafe (files and database), Joomla with the source *none*, a site on *report only*, and a failed update with held backup, mail, block and tick. The ThreadSafe is the repository next door, run from its source.
 
 ## 5. Tests
 

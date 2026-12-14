@@ -15,6 +15,7 @@ use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Updating\RunStore;
+use ThreadCare\Updating\ThreadSafe\ConnectionStore;
 
 /**
  * The web interface: nothing is shown without the password and the second factor, and every change needs a POST with the token
@@ -119,9 +120,11 @@ final class App
         $store = new SiteStore($this->data);
         $updates = new RunPages($store, new RunStore($this->data), $this->data, $this->transport, $this->mailer, $request, $csrf);
         $sites = new SitePages($store, new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf, $updates);
-        $response = $page === 'system' && $request->query('part') !== 'cron'
-            ? (new MailPage($this->data, $this->mailer, $request, $csrf))->handle()
-            : $sites->handle($page, $session);
+        $response = match (true) {
+            $page !== 'system' || $request->query('part') === 'cron' => $sites->handle($page, $session),
+            $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), $this->transport, $request, $csrf))->handle(),
+            default => (new MailPage($this->data, $this->mailer, $request, $csrf))->handle(),
+        };
         $this->sessions->save($token, $session);
 
         return $response;

@@ -1,8 +1,8 @@
 <?php
 
 // For web-run-test.sh, inside the tools container: walks through the web pages of an instance that is new, at
-// http://127.0.0.1:8000, with the data directory THREADCARE_DATA: the proof of stage 2 (docs/PHASE2.md 1), without the
-// backup by ThreadSafe.
+// http://127.0.0.1:8000, with the data directory THREADCARE_DATA: the proof of stage 2 (docs/PHASE2.md 1). The WordPress
+// site is backed up by the ThreadSafe of the stack, the Joomla sites are updated without a backup.
 declare(strict_types=1);
 
 use ThreadCare\Auth\Totp;
@@ -61,7 +61,9 @@ $expect('the site is added', $status === 303 && $where === '?page=site&id=wp', "
 
 $page = $call('?page=site&id=wp')[1];
 $expect('without a backup choice nothing can be chosen', str_contains($page, 'No backup source is chosen'), $page);
-$call('?page=edit&id=wp', ['csrf' => $token, 'name' => 'wp', 'pairing' => '', 'backup' => 'none', 'check' => '']);
+$answer = $call('?page=system&part=backup', ['csrf' => $token, 'name' => 'ts', 'pairing' => (string) file_get_contents(dirname(__DIR__, 2) . '/.cache/stack/threadsafe.tsc')]);
+$expect('ThreadSafe is paired and names its profile', $answer[0] === 200 && str_contains($answer[1], '/srv/site'), $answer[1]);
+$call('?page=edit&id=wp', ['csrf' => $token, 'name' => 'wp', 'pairing' => '', 'backup' => 'threadsafe:ts/wp7', 'check' => '']);
 $page = $call('?page=site&id=wp')[1];
 file_put_contents("$data/site.html", $page);
 $expect('the updates can be chosen', str_contains($page, 'value="plugin tcpatch/tcpatch.php"') && str_contains($page, 'Update selected'), $page);
@@ -70,7 +72,7 @@ $expect('a major update is not to be had', preg_match('#value="plugin tcmajor/tc
 $chosen = ['csrf' => $token, 'c0' => 'plugin tcpatch/tcpatch.php', 'c1' => 'theme tctheme'];
 $page = $call('?page=confirm&id=wp', $chosen)[1];
 file_put_contents("$data/confirm.html", $page);
-$expect('the confirmation says that there is no backup', str_contains($page, 'no backup') && str_contains($page, 'tctheme'), $page);
+$expect('the confirmation names the backup', str_contains($page, 'First ThreadSafe backs up the profile') && str_contains($page, 'tctheme'), $page);
 [$status, $page] = $call('?page=start&id=wp', ['c0' => $chosen['c0']]);
 $expect('without the token nothing starts', $status === 403, "$status");
 [$status, $page, $where] = $call('?page=start&id=wp', $chosen);
@@ -81,21 +83,28 @@ $expect('a second one does not start', $call('?page=start&id=wp', $chosen)[2] ==
 $run = substr($where, strlen('?page=run&id=wp&run='));
 $page = $call($where)[1];
 file_put_contents("$data/run-running.html", $page);
-for ($i = 0; $i < 20 && str_contains($page, 'data-auto'); $i++) {
+for ($i = 0; $i < 300 && str_contains($page, 'data-auto'); $i++) {
     $call("?page=step&id=wp&run=$run", ['csrf' => $token]);
     $page = $call($where)[1];
+    if (str_contains($page, 'data-auto="5000"')) {
+        sleep(1);
+    }
 }
 file_put_contents("$data/run-done.html", $page);
 $expect('the run ends well', str_contains($page, 'Update done') && substr_count($page, '>done</span>') === 2, $page);
+$expect('behind a backup by ThreadSafe', str_contains($page, 'written and complete') && str_contains($page, 'http://threadsafe/profiles/wp7/backups/'), $page);
 $expect('the history lists it', str_contains($call('?page=site&id=wp')[1], '2 of 2 updated'));
 
 // follows a run to its end and returns its page
 $follow = static function (string $site, array $form) use ($call, $token): string {
     $where = $call("?page=start&id=$site", $form)[2];
     $page = $call($where)[1];
-    for ($i = 0; $i < 30 && str_contains($page, 'data-auto'); $i++) {
+    for ($i = 0; $i < 300 && str_contains($page, 'data-auto'); $i++) {
         $call(str_replace('page=run', 'page=step', $where), ['csrf' => $token]);
         $page = $call($where)[1];
+        if (str_contains($page, 'data-auto="5000"')) {
+            sleep(1);
+        }
     }
 
     return $page;
@@ -128,9 +137,12 @@ $page = $follow('wp', $chosen);
 $expect('a broken site fails the run', str_contains($page, 'Update failed') && str_contains($page, 'check after the update failed'), $page);
 $found = json_decode((string) file_get_contents('http://mailpit:8025/api/v1/search?query=' . rawurlencode("to:$mailbox")), true);
 $subject = is_array($found) ? (string) ($found['messages'][0]['Subject'] ?? '') : '';
+$expect('the backup of the failed update is held', str_contains($page, 'ThreadSafe holds the backup'), $page);
 $expect('the mail went out', $subject === 'ThreadCare: an update failed', $subject);
 $expect('the overview asks for a person', str_contains($call('')[1], '>Needs you</span>'));
 $expect('nothing else is updated', $call('?page=start&id=wp', $chosen)[2] === '?page=site&id=wp');
 preg_match('#\?page=run&amp;id=wp&amp;run=([A-Za-z0-9-]+)#', $call('?page=site&id=wp')[1], $last);
 $call('?page=tick&id=wp&run=' . ($last[1] ?? ''), ['csrf' => $token, 'sure' => '1']);
 $expect('ticked off, the site is free again', !str_contains($call('')[1], '>Needs you</span>'));
+$page = $call('?page=run&id=wp&run=' . ($last[1] ?? ''))[1];
+$expect('and the backup is released', !str_contains($page, 'still held'), $page);

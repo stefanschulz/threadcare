@@ -58,6 +58,20 @@ services:
     environment:
       THREADCARE_DATA: /var/threadcare
 
+  # the ThreadSafe next door (THREADSAFE_DIR), backing up the files and the database of the WordPress 7 test site
+  # (tests/stack/web-run-test.sh)
+  threadsafe:
+    profiles: ["threadsafe"]
+    build:
+      context: ${THREADSAFE_DIR:-../../threadsafe}/.docker/php
+    command: ["php", "-S", "0.0.0.0:80", "-t", "/app/public", "/app/public/index.php"]
+    volumes:
+      - ${THREADSAFE_DIR:-../../threadsafe}:/app:ro
+      - wordpress7_data:/srv/site:ro
+      - threadsafe_data:/srv/data
+    environment:
+      THREADSAFE_DATA: /srv/data
+
   mailpit:
     networks: [default, dev-proxy]
     labels:
@@ -225,6 +239,7 @@ volumes:
   db_data:
   web_data:
   cron_data:
+  threadsafe_data:
   joomla5_data:
   joomla6_data:
   joomlafloor_data:

@@ -18,4 +18,9 @@ final readonly class Site
         public string $checkText = '',
     ) {
     }
+
+    public function withBackup(string $backup): self
+    {
+        return new self($this->id, $this->name, $this->url, $this->secret, $backup, $this->checkText);
+    }
 }

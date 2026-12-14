@@ -10,8 +10,8 @@ use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
+use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
-use ThreadCare\Updating\NoBackup;
 use ThreadCare\Updating\Runner;
 use ThreadCare\Updating\RunStore;
 use ThreadCare\Updating\SiteCheck;
@@ -46,7 +46,7 @@ final class FrontController
         // updates nobody is watching; a step may take longer than a reading
         $runs = new RunStore($this->data);
         $slow = new StreamTransport(max(30, $budget));
-        $watcher = new Watcher($store, $runs, new Runner($store, $runs, $slow, new SiteCheck($slow), new NoBackup()), new FailureMail($this->data, $runs, Notifier::mailer(...)));
+        $watcher = new Watcher($store, $runs, new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow)), new FailureMail($this->data, $runs, Notifier::mailer(...)));
 
         // no names of sites: the answer may end up in the log of a cron service
         return Response::text($cron->alone(static function () use ($watcher, $round, $notifier, $releases, $budget): string {
