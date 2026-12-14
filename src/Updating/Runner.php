@@ -15,6 +15,7 @@ use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\JoomlaExtraction;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Rules\Planner;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
@@ -262,6 +263,8 @@ final class Runner
             $item->end(Item::DONE);
             $this->settle($site, $run, $now);
         } elseif ($job->version === $item->from && preg_match(self::DOWNLOAD, implode(' ', $job->messages)) === 1) {
+            // the rules do not try this version again (docs/PHASE3.md 2.3)
+            $this->sites->refuse($site->id, Planner::version($item->kind, $item->id, $item->to));
             $item->end(Item::SKIPPED, 'The package could not be downloaded; nothing was changed.');
         } else {
             $this->fail($site, $run, $item, $now, 'The updater reported an error.');

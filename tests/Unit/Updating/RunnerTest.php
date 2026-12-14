@@ -103,6 +103,7 @@ final class RunnerTest extends TestCase
 
         self::assertSame(Run::DONE, $run->state);
         self::assertSame([Item::SKIPPED, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
+        self::assertSame(['extension one ' . $run->items[0]->to], $this->sites->refused($this->site->id));
     }
 
     public function testAnUpdaterThatReportsAnErrorIs(): void

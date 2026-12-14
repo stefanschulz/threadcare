@@ -6,6 +6,8 @@ namespace ThreadCare\Site;
 
 use RuntimeException;
 use ThreadCare\Protocol\Inventory;
+use ThreadCare\Rules\Planner;
+use ThreadCare\Rules\Rules;
 
 /** One file per site under data/sites (holds the secret), one per last reading under data/readings. */
 final class SiteStore
@@ -68,12 +70,22 @@ final class SiteStore
 
     public function remove(string $id): void
     {
-        foreach (['sites', 'readings'] as $kind) {
+        foreach (['sites', 'readings', 'rules', 'sightings'] as $kind) {
             $file = $this->file($kind, $id);
             if (is_file($file)) {
                 unlink($file);
             }
         }
+    }
+
+    public function saveRules(string $id, Rules $rules): void
+    {
+        $this->write('rules', $id, $rules->toArray());
+    }
+
+    public function rules(string $id): Rules
+    {
+        return Rules::fromArray($this->read('rules', $id));
     }
 
     public function saveReading(string $id, Reading $reading): void
@@ -85,6 +97,49 @@ final class SiteStore
             'readAt' => $reading->readAt,
             'inventory' => $reading->inventory?->toJson(),
         ]);
+        if ($reading->failure === null && $reading->inventory !== null && $reading->readAt !== null) {
+            $this->sight($id, $reading->inventory, $reading->readAt);
+        }
+    }
+
+    /** @return array<string, int> when each version that is offered now was first seen, by {@see Planner::version()} */
+    public function seen(string $id): array
+    {
+        $seen = [];
+        foreach ((array) ($this->read('sightings', $id)['seen'] ?? []) as $version => $time) {
+            if (is_int($time)) {
+                $seen[(string) $version] = $time;
+            }
+        }
+
+        return $seen;
+    }
+
+    /** @return list<string> the versions the site could not install, by {@see Planner::version()} */
+    public function refused(string $id): array
+    {
+        return array_values(array_filter((array) ($this->read('sightings', $id)['refused'] ?? []), 'is_string'));
+    }
+
+    public function refuse(string $id, string $version): void
+    {
+        $refused = array_values(array_unique([...$this->refused($id), $version]));
+        $this->write('sightings', $id, ['seen' => $this->seen($id), 'refused' => $refused]);
+    }
+
+    /** What is not offered any more is forgotten, a refusal with it. */
+    private function sight(string $id, Inventory $inventory, int $now): void
+    {
+        $known = $this->seen($id);
+        $seen = [];
+        foreach ($inventory->components as $c) {
+            if ($c->offered !== null) {
+                $version = Planner::version($c->kind, $c->id, $c->offered);
+                $seen[$version] = $known[$version] ?? $now;
+            }
+        }
+        $refused = array_values(array_filter($this->refused($id), static fn (string $v): bool => isset($seen[$v])));
+        $this->write('sightings', $id, ['seen' => $seen, 'refused' => $refused]);
     }
 
     public function reading(string $id): Reading
