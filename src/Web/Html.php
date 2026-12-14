@@ -96,7 +96,7 @@ final class Html
 
         return Response::html(
             '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . (self::$folded ? ' data-nav="collapsed"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body>' . $frame . '</body></html>',
+            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="' . self::asset('app.css') . '"><script src="' . self::asset('app.js') . '" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );
     }
@@ -110,6 +110,28 @@ final class Html
         }
 
         return '<div class="tabs">' . $tabs . '</div>';
+    }
+
+    /** The address of a file of public/, new with every change of it, so that no browser goes on with an old one. */
+    private static function asset(string $file): string
+    {
+        return $file . '?v=' . (int) @filemtime(dirname(__DIR__, 2) . "/public/$file");
+    }
+
+    /** A button with a pencil that opens the {@see editor()} of the same id. */
+    public static function pen(string $id, string $label): string
+    {
+        return '<button type="button" class="pen" popovertarget="edit-' . $id . '" title="' . self::e($label) . '" aria-label="' . self::e($label) . '">'
+            . '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            . '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>';
+    }
+
+    /** An overlay with a form of its own; the browser opens and closes it without any script. */
+    public static function editor(string $id, string $title, string $action, string $fields, string $csrf): string
+    {
+        return '<div popover id="edit-' . $id . '" class="editor"><h2>' . self::e($title) . '</h2><form method="post" action="' . self::e($action) . '">'
+            . self::token($csrf) . '<input type="hidden" name="part" value="' . $id . '">' . $fields
+            . '<div class="row"><button>Save</button><button type="button" class="link" popovertarget="edit-' . $id . '" popovertargetaction="hide">Cancel</button></div></form></div>';
     }
 
     public static function token(string $csrf): string

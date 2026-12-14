@@ -54,7 +54,7 @@ final class BackupPage
         $plain = str_starts_with($connection->url, 'http://') ? ' Warning: plain HTTP.' : '';
 
         return $this->page('', ($old === null ? "Paired, fingerprint $connection->fingerprint." : 'The profiles were read.') . $plain
-            . ' Choose a profile for a site on its page, under Edit.', 200);
+            . ' Choose a profile for a site on its page, under Updates.', 200);
     }
 
     private function api(): ApiTransport

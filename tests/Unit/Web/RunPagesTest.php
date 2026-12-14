@@ -40,14 +40,14 @@ final class RunPagesTest extends TestCase
         ], 1000, [], null, 'small')));
         $pages = new RunPages($store, new RunStore($directory), $directory, static fn (int $t): StreamTransport => new StreamTransport($t), Notifier::mailer(...), new Request(), 'token');
 
-        self::assertStringContainsString('<a href="#backup">', $pages->section($site));
+        self::assertStringContainsString('Choose one on the site’s page', $pages->section($site));
 
         $section = $pages->section(new Site('a', 'A', $site->url, $site->secret, 'none'));
         self::assertStringContainsString('value="extension small"> ', $section);
         self::assertStringContainsString('value="extension big" disabled', $section);
         self::assertStringContainsString('Small &lt;b&gt;', $section);
         self::assertSame('', $pages->history($site));
-        self::assertSame('not chosen · <a href="#backup">change</a>', $pages->backupSummary($site));
+        self::assertStringContainsString('<dd>not chosen ', $pages->settings($site));
 
         (new ConnectionStore($directory))->save(new Connection('ts', 'https://b.example/', 'c', 's', 'f', [
             ['id' => 'path', 'name' => 'P', 'site' => '//srv/site'],

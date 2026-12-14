@@ -55,7 +55,7 @@ In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: 
 ThreadCare reads only, until you allow more in two places:
 
 1. **On the site,** in the connector: *ThreadCare may* - *Report only* (the default), *small updates* (patch and minor) or *every update*. The connector itself refuses what goes beyond it.
-2. **In ThreadCare,** on the page of the site under *Edit*: choose the backup before an update. Either a profile of ThreadSafe, or *Update without a backup* for a site you can restore otherwise. You may set a text that the front page must show; it is checked before and after every update.
+2. **In ThreadCare,** on the page of the site, in the box *Updates*: choose the backup before an update. Either a profile of ThreadSafe, or *Update without a backup* for a site you can restore otherwise. You may set a text that the front page must show; it is checked before and after every update.
 
 **Backups by ThreadSafe** need ThreadSafe 1.5.0 or newer and a profile for each site there. In ThreadSafe, *System > API*: make a client for ThreadCare with these profiles and the address of ThreadSafe as ThreadCare reaches it (HTTPS). In ThreadCare, *System > Backup*: paste the pairing string, once for all sites. The clocks of both hosts may differ by two minutes at most. A new profile: add it to a new client and pair again (a client cannot be changed).
 

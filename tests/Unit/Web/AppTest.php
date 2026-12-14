@@ -105,13 +105,13 @@ final class AppTest extends TestCase implements Transport
         self::assertStringContainsString('data-copy="#cron-address"', $cron);
 
         $id = ['id' => 'my-site'];
-        self::assertSame(400, $this->call('POST', 'edit', ['csrf' => $csrf, 'name' => ''], query: $id)->status);
-        self::assertSame(400, $this->call('POST', 'edit', ['csrf' => $csrf, 'name' => 'x', 'pairing' => 'nonsense'], query: $id)->status);
-        self::assertSame(303, $this->call('POST', 'edit', ['csrf' => $csrf, 'name' => 'Renamed', 'pairing' => ''], query: $id)->status);
+        self::assertSame(400, $this->call('POST', 'edit', ['csrf' => $csrf, 'part' => 'name', 'name' => ''], query: $id)->status);
+        self::assertSame(400, $this->call('POST', 'edit', ['csrf' => $csrf, 'part' => 'pairing', 'pairing' => 'nonsense'], query: $id)->status);
+        self::assertSame(303, $this->call('POST', 'edit', ['csrf' => $csrf, 'part' => 'name', 'name' => 'Renamed'], query: $id)->status);
         $page = $this->call('GET', 'site', query: $id)->body;
         self::assertStringContainsString('Renamed', $page);
         self::assertStringContainsString('1.0.1', $page, 'what was read is kept');
-        self::assertSame(303, $this->call('POST', 'edit', ['csrf' => $csrf, 'name' => 'Renamed', 'pairing' => $this->pairing()], query: $id)->status);
+        self::assertSame(303, $this->call('POST', 'edit', ['csrf' => $csrf, 'part' => 'pairing', 'pairing' => $this->pairing()], query: $id)->status);
         self::assertStringContainsString('Paired again', $this->call('GET', 'site', query: $id)->body);
 
         $read = $this->call('POST', 'readall', ['csrf' => $csrf]);

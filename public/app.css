@@ -172,7 +172,7 @@ input.f { position: absolute; width: 1px; opacity: 0; }
 .note.problem { color: var(--bad); }
 .act { display: flex; gap: .5rem; margin-top: auto; padding-top: 1rem; }
 .act form { margin: 0; }
-.act a, .act button { display: block; padding: .4rem .7rem; color: var(--text); background: none; border: 1px solid var(--line-strong); border-radius: 6px; font: 600 .72rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+.act a, .act button, .act [aria-disabled] { display: block; padding: .4rem .7rem; color: var(--text); background: none; border: 1px solid var(--line-strong); border-radius: 6px; font: 600 .72rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
 .act a:hover, .act button:hover { border-color: var(--accent); }
 
 .tile.wide { margin: 0 0 1.25rem; }
@@ -211,3 +211,19 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; width: .8
 .choose small, .steps small { display: block; color: var(--faint); }
 .steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .5rem; align-items: baseline; }
 .steps small { grid-column: 1 / -1; }
+button.pen { width: auto; margin: 0; padding: .15rem; background: none; border: 0; color: var(--faint); vertical-align: middle; cursor: pointer; }
+button.pen:hover, button.pen:focus-visible { color: inherit; }
+/* the boxes of a site's page hold sentences and pencils: two in a row at most */
+.tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 60rem) { .tiles.two { grid-template-columns: minmax(0, 1fr); } }
+.editor { width: min(30rem, calc(100% - 2rem)); padding: 1rem; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.editor::backdrop { background: rgb(0 0 0 / .5); }
+.editor h2 { margin: 0 0 .7rem; font-size: 1.05rem; }
+.editor .row { display: flex; gap: 1rem; align-items: center; }
+/* the pencil of the name stands beside it, not at the far end of the title line */
+.title button.pen { margin-right: auto; padding: .15rem; border: 0; }
+.act [aria-disabled] { color: var(--faint); border-color: var(--line); border-style: dashed; opacity: .5; cursor: default; }
+/* the main action of a tile stands apart at the right, and loud while there is something to do */
+.act .go { margin-left: auto; padding-left: 1.2rem; padding-right: 1.2rem; }
+.act a.go { background: var(--fill); color: var(--on-fill); border-color: var(--edge); }
+.act a.go:hover { filter: brightness(1.12); }

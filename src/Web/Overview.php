@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Web;
 
 use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Pairing;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
@@ -80,18 +81,26 @@ final class Overview
     }
 
     /** The page of a site: its tile, how it is reached, its server, everything installed and the ways to change and remove it. */
-    /** @param string $update what can be done, and $history what was done: from RunPages */
-    public function detail(Site $site, int $now, string $update = '', string $history = '', string $backup = '', string $source = ''): string
+    /** @param string $settings the tile about updates: from RunPages */
+    public function detail(Site $site, int $now, string $settings = ''): string
     {
         $reading = $this->store->reading($site->id);
         $inventory = $reading->inventory;
-        $body = '<div class="tiles">' . $this->tile($site, $reading, $now, true)['html']
+        $action = '?page=edit&id=' . $site->id;
+        $status = match (true) {
+            $reading->failure === SiteState::Unreachable => 'no answer',
+            $reading->failure === SiteState::Refused => 'refused',
+            $reading->readAt === null => 'not tried yet',
+            default => 'works',
+        };
+        $pairing = Html::e($status) . ' <code>' . Html::e(Pairing::fingerprint($site->secret)) . '</code> ' . Html::pen('pairing', 'Pair again');
+        $body = '<div class="tiles two">' . $this->tile($site, $reading, $now, true)['html']
             . self::facts('Connection', [
                 'Address' => $site->url,
                 'Last attempt' => Html::time($reading->triedAt),
                 'Last read' => Html::time($reading->readAt),
                 'Updates looked up' => Html::time($inventory?->checkedAt),
-            ], $source === '' ? '' : '<div><dt>Backup</dt><dd>' . $source . '</dd></div>');
+            ], '<div><dt>Pairing</dt><dd>' . $pairing . '</dd></div>');
         if ($inventory !== null) {
             $body .= self::facts('Server', [
                 'Connector' => $inventory->connector,
@@ -99,7 +108,7 @@ final class Overview
                 'Time limit' => $inventory->maxExecutionTime > 0 ? "$inventory->maxExecutionTime s" : 'none',
             ]);
         }
-        $body .= '</div>' . $update;
+        $body .= $settings . '</div>';
         if ($inventory !== null) {
             $components = $inventory->components;
             usort($components, static fn (Component $a, Component $b): int => [$a->kind !== 'core', $a->kind, strtolower($a->name)]
@@ -129,12 +138,8 @@ final class Overview
                 . '<ul class="installed">' . $items . '</ul></section>';
         }
 
-        $body .= $history . '<section class="tile wide"><header><h2>Edit</h2></header><form class="edit" method="post" action="?page=edit&amp;id=' . Html::e($site->id) . '">'
-            . Html::token($this->csrf) . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>'
-            . '<label>New pairing string (only to pair again)<textarea name="pairing" rows="4" autocomplete="off" spellcheck="false"></textarea></label>'
-            . $backup
-            . '<label>A text the front page must show (checked around an update)<input name="check" maxlength="200" value="' . Html::e($site->checkText) . '"></label>'
-            . '<button>Save</button></form></section>';
+        $body .= Html::editor('pairing', 'Pair again', $action, '<p>Only if the site moved, or a new pairing was made in its connector.</p>'
+            . '<label>New pairing string<textarea name="pairing" rows="4" required autocomplete="off" spellcheck="false"></textarea></label>', $this->csrf);
 
         return $body . '<section class="tile wide"><header><h2>Remove</h2></header><form method="post" action="?page=remove&amp;id=' . Html::e($site->id) . '">'
             . Html::token($this->csrf) . '<label class="check"><input type="checkbox" name="sure" value="1"> Forget this site and its secret</label>'
@@ -224,10 +229,14 @@ final class Overview
         }
 
         $id = Html::e($site->id);
+        // the way to the updates, off while there is nothing to do there; on the site's page the history is reached, too
+        $update = $pending > 0 || $blocking !== null ? '<a class="go" href="?page=updates&amp;id=' . $id . '">Update</a>' : '<span class="go" aria-disabled="true">Update</span>';
         $html = '<article class="tile ' . $level . ' t-' . implode(' t-', $tags) . '" data-state="' . $state->name . '">'
             . '<header><h2>' . ($detail ? 'Status' : Html::e($site->name)) . '</h2><span class="badge ' . $level . '">' . $word . '</span></header>' . $body
             . '<div class="act">' . ($detail ? '' : '<a href="?page=site&amp;id=' . $id . '">Details</a>') . '<form method="post" action="?page=check&amp;id=' . $id . '">'
-            . Html::token($this->csrf) . '<button data-busy="Reading…">Read now</button></form></div></article>';
+            . Html::token($this->csrf) . '<button data-busy="Reading…">Read now</button></form>'
+            . ($detail && ($this->runs?->of($site->id) ?? []) !== [] ? '<a href="?page=updates&amp;id=' . $id . '">History</a>' : '')
+            . $update . '</div></article>';
 
         return ['name' => $site->name, 'rank' => $rank, 'tags' => $tags, 'pending' => $pending, 'major' => $major, 'html' => $html];
     }

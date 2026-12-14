@@ -63,6 +63,9 @@ final class SitePages
         if ($response !== null) {
             return $response;
         }
+        if ($page === 'updates') {
+            return $this->updatesPage($site, $flash);
+        }
         if ($page === 'site') {
             return $this->site($site, $flash);
         }
@@ -117,46 +120,61 @@ final class SitePages
 
     private function site(Site $site, string $flash, string $error = ''): Response
     {
-        $overview = new Overview($this->store, $this->releases, $this->csrf);
+        $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs);
         // the error of the last attempt stands in the tile
-        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->section($site), $this->updates->history($site), $this->updates->backupField($site), $this->updates->backupSummary($site));
+        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->settings($site))
+            . Html::editor('name', 'Name of the site', '?page=edit&id=' . $site->id,
+                '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>', $this->csrf);
 
-        return $this->page($site->name, $body, $error === '' ? 200 : 400);
+        return Html::page($site->name, $body, $this->csrf, $error === '' ? 200 : 400, true, '', Html::pen('name', 'Rename'));
+    }
+
+    private function updatesPage(Site $site, string $flash): Response
+    {
+        $section = $this->updates->section($site);
+        $body = Html::notice($flash, 'warning') . ($section === '' ? '<p>Nothing to update.</p>' : $section) . $this->updates->history($site)
+            . '<p><a href="?page=site&amp;id=' . Html::e($site->id) . '">Back to the site</a></p>';
+
+        return $this->page("Updates: $site->name", $body, 200);
     }
 
     /**
-     * A new name, and a new pairing string if the connector made one. The id stays, and with it what was read.
+     * One setting of a site, as its overlay sends it: "name", "pairing", "backup" or "check". The id stays, and with it what
+     * was read.
      *
      * @param array<string, mixed> $session
      */
     private function edit(Site $site, array &$session): Response
     {
-        $name = trim((string) $this->request->post('name'));
-        if ($name === '' || strlen($name) > 100) {
-            return $this->site($site, '', 'Give the site a name of at most 100 characters.');
-        }
-        $string = trim((string) $this->request->post('pairing'));
+        $part = $this->request->post('part');
+        $name = $site->name;
         $url = $site->url;
         $secret = $site->secret;
+        $backup = $site->backup;
+        $check = $site->checkText;
         $fingerprint = '';
-        if ($string !== '') {
+        if ($part === 'name') {
+            $name = trim((string) $this->request->post('name'));
+            if ($name === '' || strlen($name) > 100) {
+                return $this->site($site, '', 'Give the site a name of at most 100 characters.');
+            }
+        } elseif ($part === 'pairing') {
             try {
-                ['url' => $url, 'secret' => $secret, 'fingerprint' => $fingerprint] = Pairing::decode($string);
+                ['url' => $url, 'secret' => $secret, 'fingerprint' => $fingerprint] = Pairing::decode((string) $this->request->post('pairing'));
             } catch (InvalidArgumentException $e) {
                 return $this->site($site, '', $e->getMessage());
             }
+        } elseif ($part === 'backup') {
+            $backup = $this->updates->backupSetting((string) $this->request->post('backup'));
+        } elseif ($part === 'check') {
+            $check = mb_substr(trim((string) $this->request->post('check')), 0, 200);
+        } else {
+            return $this->site($site, '', 'Nothing to save.');
         }
-        $changed = new Site(
-            $site->id,
-            $name,
-            $url,
-            $secret,
-            $this->updates->backupSetting((string) $this->request->post('backup')),
-            mb_substr(trim((string) $this->request->post('check')), 0, 200),
-        );
+        $changed = new Site($site->id, $name, $url, $secret, $backup, $check);
         $this->store->save($changed);
-        $flash = 'Saved.' . $this->updates->backupWarning($changed);
-        if ($string !== '') {
+        $flash = 'Saved.' . ($part === 'backup' ? $this->updates->backupWarning($changed) : '');
+        if ($part === 'pairing') {
             $warning = str_starts_with($url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
             $flash = "Paired again, fingerprint $fingerprint. " . $this->check($changed) . $warning;
         }

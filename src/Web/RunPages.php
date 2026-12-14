@@ -68,7 +68,7 @@ final class RunPages
             return self::tile('Update', '<p>The connector of this site is too old to update. Install its newest version.</p>');
         }
         if ($site->backup === '') {
-            return self::tile('Update', '<p>No backup source is chosen for this site. <a href="#backup">Choose one under <em>Edit</em></a>.</p>');
+            return self::tile('Update', '<p>No backup source is chosen for this site. <a href="?page=site&amp;id=' . Html::e($site->id) . '">Choose one on the site’s page</a>, in the box <em>Updates</em>.</p>');
         }
         $rows = '';
         $free = 0;
@@ -102,7 +102,7 @@ final class RunPages
     public function handle(string $page, Site $site, array &$session): ?Response
     {
         $post = $this->request->isPost();
-        $back = Response::redirect('?page=site&id=' . $site->id);
+        $back = Response::redirect('?page=updates&id=' . $site->id);
         if ($page === 'confirm' && $post) {
             return $this->confirm($site);
         }
@@ -154,13 +154,13 @@ final class RunPages
         }
         $id = Html::e($site->id);
         if ($rows === '') {
-            return Html::page('Update', '<p>Nothing is selected.</p><p><a href="?page=site&amp;id=' . $id . '">Back</a></p>', $this->csrf, 400, true);
+            return Html::page('Update', '<p>Nothing is selected.</p><p><a href="?page=updates&amp;id=' . $id . '">Back</a></p>', $this->csrf, 400, true);
         }
 
         return Html::page('Update ' . $site->name, '<p>These are updated, one after the other:</p><ul class="choose">' . $rows . '</ul>'
             . $this->backupStatement($site)
             . '<form method="post" action="?page=start&amp;id=' . $id . '">' . Html::token($this->csrf) . $hidden
-            . '<button data-busy="Starting…">Update now</button></form><p><a href="?page=site&amp;id=' . $id . '">Do not update</a></p>', $this->csrf, 200, true);
+            . '<button data-busy="Starting…">Update now</button></form><p><a href="?page=updates&amp;id=' . $id . '">Do not update</a></p>', $this->csrf, 200, true);
     }
 
     private function step(Site $site, string $id): void
@@ -222,40 +222,42 @@ final class RunPages
         );
     }
 
-    /** The chosen source in a few words, as HTML, with the way to its setting. */
-    public function backupSummary(Site $site): string
+    /** The tile of what happens around an update: the backup before it and the check after it, each with its overlay. */
+    public function settings(Site $site): string
     {
+        $action = '?page=edit&id=' . $site->id;
         $found = $this->profile($site->backup);
-        $text = match (true) {
+        $backup = match (true) {
             $site->backup === '' => 'not chosen',
             $site->backup === NoBackup::NAME => 'none',
             $found !== null => "ThreadSafe: {$found[1]['name']}",
             default => 'gone, choose anew',
         };
-
-        return Html::e($text) . ' · <a href="#backup">change</a>';
-    }
-
-    /** The choice of the backup source, for the settings of a site. */
-    public function backupField(Site $site): string
-    {
-        $options = '';
         $choices = ['' => 'Not chosen: ThreadCare does not update this site', NoBackup::NAME => 'Update without a backup'];
         foreach ((new ConnectionStore($this->data))->all() as $connection) {
             foreach ($connection->profiles as $p) {
                 $choices[ThreadSafeBackups::setting($connection->id, $p['id'])] = "ThreadSafe $connection->id: {$p['name']} ({$p['site']})";
             }
         }
+        $options = '';
         foreach ($choices + [$site->backup => 'Gone: choose anew'] as $value => $text) {
             $options .= '<option value="' . Html::e($value) . '"' . ($value === $site->backup ? ' selected' : '') . '>' . Html::e($text) . '</option>';
         }
+        $row = static fn (string $label, string $value, string $pen): string => '<div><dt>' . $label . '</dt><dd>' . Html::e($value) . ' ' . $pen . '</dd></div>';
 
-        return '<label id="backup">Backup before an update<select name="backup">' . $options . '</select></label>'
-            . '<p><small>Without a backup you restore a broken site from your own. For ThreadSafe, pair it first under '
-            . '<a href="?page=system&amp;part=backup">System &gt; Backup</a>.</small></p>';
+        return '<section class="tile"><header><h2>Updates</h2></header><dl class="rows facts-rows">'
+            . $row('Backup before', $backup, Html::pen('backup', 'Choose the backup'))
+            . $row('Check after', $site->checkText === '' ? 'front page and login page' : "both pages, and \"$site->checkText\"", Html::pen('check', 'Set the check'))
+            . '</dl></section>'
+            . Html::editor('backup', 'Backup before an update', $action, '<label>Source<select name="backup">' . $options . '</select></label>'
+                . '<p><small>Without a backup you restore a broken site from your own. For ThreadSafe, pair it first under '
+                . '<a href="?page=system&amp;part=backup">System &gt; Backup</a>.</small></p>', $this->csrf)
+            . Html::editor('check', 'Check after an update', $action, '<p>The front page and the login page must answer as before the update, without a PHP error.</p>'
+                . '<label>Text that is always on the front page (optional)<input name="check" maxlength="200" value="' . Html::e($site->checkText) . '"></label>'
+                . '<p><small>If it is missing after an update, the update has failed.</small></p>', $this->csrf);
     }
 
-    /** What was posted by {@see backupField()}, or nothing if there is no such source. */
+    /** What was posted by {@see settings()}, or nothing if there is no such source. */
     public function backupSetting(string $posted): string
     {
         return $posted === NoBackup::NAME || $this->profile($posted) !== null ? $posted : '';

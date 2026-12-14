@@ -59,13 +59,15 @@ $pairing = (string) file_get_contents(dirname(__DIR__, 2) . '/.cache/stack/wordp
 [$status, , $where] = $call('?page=add', ['csrf' => $token, 'name' => 'wp', 'pairing' => $pairing]);
 $expect('the site is added', $status === 303 && $where === '?page=site&id=wp', "$status $where");
 
-$page = $call('?page=site&id=wp')[1];
+$page = $call('?page=updates&id=wp')[1];
 $expect('without a backup choice nothing can be chosen', str_contains($page, 'No backup source is chosen'), $page);
 $answer = $call('?page=system&part=backup', ['csrf' => $token, 'name' => 'ts', 'pairing' => (string) file_get_contents(dirname(__DIR__, 2) . '/.cache/stack/threadsafe.tsc')]);
 $expect('ThreadSafe is paired and names its profile', $answer[0] === 200 && str_contains($answer[1], '/srv/site'), $answer[1]);
-$call('?page=edit&id=wp', ['csrf' => $token, 'name' => 'wp', 'pairing' => '', 'backup' => 'threadsafe:ts/wp7', 'check' => '']);
-$page = $call('?page=site&id=wp')[1];
-file_put_contents("$data/site.html", $page);
+$call('?page=edit&id=wp', ['csrf' => $token, 'part' => 'backup', 'backup' => 'threadsafe:ts/wp7']);
+file_put_contents("$data/site.html", $call('?page=site&id=wp')[1]);
+$expect('the site page leads to the updates', str_contains($call('?page=site&id=wp')[1], 'href="?page=updates&amp;id=wp"'));
+$page = $call('?page=updates&id=wp')[1];
+file_put_contents("$data/updates.html", $page);
 $expect('the updates can be chosen', str_contains($page, 'value="plugin tcpatch/tcpatch.php"') && str_contains($page, 'Update selected'), $page);
 $expect('a major update is not to be had', preg_match('#value="plugin tcmajor/tcmajor.php" disabled#', $page) === 1, $page);
 
@@ -78,7 +80,7 @@ $expect('without the token nothing starts', $status === 403, "$status");
 [$status, $page, $where] = $call('?page=start&id=wp', $chosen);
 $expect('the run starts', $status === 303 && str_starts_with($where, '?page=run&id=wp&run='), "$status $where $page");
 $expect('the overview shows it', str_contains($call('')[1], '>Updating</span>'));
-$expect('a second one does not start', $call('?page=start&id=wp', $chosen)[2] === '?page=site&id=wp');
+$expect('a second one does not start', $call('?page=start&id=wp', $chosen)[2] === '?page=updates&id=wp');
 
 $run = substr($where, strlen('?page=run&id=wp&run='));
 $page = $call($where)[1];
@@ -93,7 +95,8 @@ for ($i = 0; $i < 300 && str_contains($page, 'data-auto'); $i++) {
 file_put_contents("$data/run-done.html", $page);
 $expect('the run ends well', str_contains($page, 'Update done') && substr_count($page, '>done</span>') === 2, $page);
 $expect('behind a backup by ThreadSafe', str_contains($page, 'written and complete') && str_contains($page, 'http://threadsafe/profiles/wp7/backups/'), $page);
-$expect('the history lists it', str_contains($call('?page=site&id=wp')[1], '2 of 2 updated'));
+$expect('the site page has the way to the history', str_contains($call('?page=site&id=wp')[1], '>History</a>'));
+$expect('the history lists it', str_contains($call('?page=updates&id=wp')[1], '2 of 2 updated'));
 
 // follows a run to its end and returns its page
 $follow = static function (string $site, array $form) use ($call, $token): string {
@@ -112,7 +115,7 @@ $follow = static function (string $site, array $form) use ($call, $token): strin
 $add = static function (string $name, string $service) use ($call, $token): void {
     $pairing = (string) file_get_contents(dirname(__DIR__, 2) . "/.cache/stack/$service.pairing");
     $call('?page=add', ['csrf' => $token, 'name' => $name, 'pairing' => $pairing]);
-    $call("?page=edit&id=$name", ['csrf' => $token, 'name' => $name, 'pairing' => '', 'backup' => 'none', 'check' => '']);
+    $call("?page=edit&id=$name", ['csrf' => $token, 'part' => 'backup', 'backup' => 'none']);
 };
 
 // a Joomla site
@@ -122,7 +125,7 @@ $expect('Joomla: a run ends well', str_contains($page, 'Update done') && substr_
 
 // a site that allows the report only
 $add('report', 'joomla6');
-$page = $call('?page=site&id=report')[1];
+$page = $call('?page=updates&id=report')[1];
 $expect('report only: nothing can be chosen', str_contains($page, 'The site allows none of these') && !str_contains($page, 'Update selected'), $page);
 
 // a failed update: the site is stopped, and a mail goes out
@@ -140,8 +143,8 @@ $subject = is_array($found) ? (string) ($found['messages'][0]['Subject'] ?? '') 
 $expect('the backup of the failed update is held', str_contains($page, 'ThreadSafe holds the backup'), $page);
 $expect('the mail went out', $subject === 'ThreadCare: an update failed', $subject);
 $expect('the overview asks for a person', str_contains($call('')[1], '>Needs you</span>'));
-$expect('nothing else is updated', $call('?page=start&id=wp', $chosen)[2] === '?page=site&id=wp');
-preg_match('#\?page=run&amp;id=wp&amp;run=([A-Za-z0-9-]+)#', $call('?page=site&id=wp')[1], $last);
+$expect('nothing else is updated', $call('?page=start&id=wp', $chosen)[2] === '?page=updates&id=wp');
+preg_match('#\?page=run&amp;id=wp&amp;run=([A-Za-z0-9-]+)#', $call('?page=updates&id=wp')[1], $last);
 $call('?page=tick&id=wp&run=' . ($last[1] ?? ''), ['csrf' => $token, 'sure' => '1']);
 $expect('ticked off, the site is free again', !str_contains($call('')[1], '>Needs you</span>'));
 $page = $call('?page=run&id=wp&run=' . ($last[1] ?? ''))[1];
