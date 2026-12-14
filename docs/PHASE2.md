@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **built (2026-12-14), all 9 packages.** Proven on the Docker test sites, not yet on a real site; ThreadSafe's API (its phase 19, `docs/API.md` there) is not released yet. The decisions of section 8 are settled.
+Status: **built (2026-12-14), all 9 packages.** Proven on the Docker test sites, not yet on a real site; ThreadSafe's API (its phase 19, `docs/API.md` there) is released with ThreadSafe 1.5.0. The decisions of section 8 are settled.
 
 ## 1. Goal
 
@@ -149,7 +149,7 @@ The code that changes a site exists from this phase on. It is off until the admi
 | `admin-ajax.php` is closed by a security plugin | Shown as refused; the front address stays for reading |
 | Paid updaters behave unlike the standard ways | Reported as a failed or refused update; spike 4 covers the standard ways only |
 | The check misses a broken form | Said in the documentation; it finds a dead site |
-| ThreadSafe's API is not released yet | A stack test can run ThreadSafe from its source; a real instance needs the release |
+| ThreadSafe is older than its API | A real instance needs ThreadSafe 1.5.0 or newer; a stack test runs it from its source |
 
 ## 8. Decisions
 

@@ -16,7 +16,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | stage 2 | update by hand, with a backup before it ([docs/PHASE2.md](docs/PHASE2.md)) | built (all 9 packages); not yet tried against a real site |
 | stage 3 and 4 | see [docs/CONCEPT.md](docs/CONCEPT.md) section 10 | not started |
 
-Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), which is built there but not released; the stack runs it from its source.
+Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), released with ThreadSafe 1.5.0; the stack runs ThreadSafe from its source.
 
 ## Rules
 
