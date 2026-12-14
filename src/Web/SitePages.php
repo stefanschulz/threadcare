@@ -119,7 +119,7 @@ final class SitePages
     {
         $overview = new Overview($this->store, $this->releases, $this->csrf);
         // the error of the last attempt stands in the tile
-        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->section($site), $this->updates->history($site), $this->updates->backupField($site));
+        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->section($site), $this->updates->history($site), $this->updates->backupField($site), $this->updates->backupSummary($site));
 
         return $this->page($site->name, $body, $error === '' ? 200 : 400);
     }

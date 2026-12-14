@@ -81,7 +81,7 @@ final class Overview
 
     /** The page of a site: its tile, how it is reached, its server, everything installed and the ways to change and remove it. */
     /** @param string $update what can be done, and $history what was done: from RunPages */
-    public function detail(Site $site, int $now, string $update = '', string $history = '', string $backup = ''): string
+    public function detail(Site $site, int $now, string $update = '', string $history = '', string $backup = '', string $source = ''): string
     {
         $reading = $this->store->reading($site->id);
         $inventory = $reading->inventory;
@@ -91,7 +91,7 @@ final class Overview
                 'Last attempt' => Html::time($reading->triedAt),
                 'Last read' => Html::time($reading->readAt),
                 'Updates looked up' => Html::time($inventory?->checkedAt),
-            ]);
+            ], $source === '' ? '' : '<div><dt>Backup</dt><dd>' . $source . '</dd></div>');
         if ($inventory !== null) {
             $body .= self::facts('Server', [
                 'Connector' => $inventory->connector,
@@ -142,14 +142,14 @@ final class Overview
     }
 
     /** @param array<string, string> $facts */
-    private static function facts(string $title, array $facts): string
+    private static function facts(string $title, array $facts, string $more = ''): string
     {
         $rows = '';
         foreach ($facts as $label => $value) {
             $rows .= '<div><dt>' . $label . '</dt><dd>' . Html::e($value) . '</dd></div>';
         }
 
-        return '<section class="tile"><header><h2>' . $title . '</h2></header><dl class="rows facts-rows">' . $rows . '</dl></section>';
+        return '<section class="tile"><header><h2>' . $title . '</h2></header><dl class="rows facts-rows">' . $rows . $more . '</dl></section>';
     }
 
     /** @return array{name: string, rank: int, tags: list<string>, pending: int, major: int, html: string} */

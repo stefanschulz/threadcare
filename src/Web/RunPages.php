@@ -222,6 +222,20 @@ final class RunPages
         );
     }
 
+    /** The chosen source in a few words, as HTML, with the way to its setting. */
+    public function backupSummary(Site $site): string
+    {
+        $found = $this->profile($site->backup);
+        $text = match (true) {
+            $site->backup === '' => 'not chosen',
+            $site->backup === NoBackup::NAME => 'none',
+            $found !== null => "ThreadSafe: {$found[1]['name']}",
+            default => 'gone, choose anew',
+        };
+
+        return Html::e($text) . ' · <a href="#backup">change</a>';
+    }
+
     /** The choice of the backup source, for the settings of a site. */
     public function backupField(Site $site): string
     {
@@ -251,9 +265,9 @@ final class RunPages
     public function backupWarning(Site $site): string
     {
         $profile = $this->profile($site->backup)[1] ?? null;
-        $theirs = $profile === null ? '' : (string) parse_url($profile['site'], PHP_URL_HOST);
+        // only a web address has a host to compare: a local profile names a path, which may begin like one ("//server/...")
+        $theirs = $profile === null || preg_match('#^https?://#i', $profile['site']) !== 1 ? '' : (string) parse_url($profile['site'], PHP_URL_HOST);
         $ours = (string) parse_url($site->url, PHP_URL_HOST);
-        // a local profile names a path, which cannot be compared
         $same = static fn (string $host): string => (string) preg_replace('/^www\./', '', strtolower($host));
 
         return $theirs === '' || $same($theirs) === $same($ours) ? ''

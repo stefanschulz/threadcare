@@ -14,6 +14,8 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Tests\Support\TempDirectory;
 use ThreadCare\Updating\RunStore;
+use ThreadCare\Updating\ThreadSafe\Connection;
+use ThreadCare\Updating\ThreadSafe\ConnectionStore;
 use ThreadCare\Web\Request;
 use ThreadCare\Web\RunPages;
 
@@ -45,5 +47,13 @@ final class RunPagesTest extends TestCase
         self::assertStringContainsString('value="extension big" disabled', $section);
         self::assertStringContainsString('Small &lt;b&gt;', $section);
         self::assertSame('', $pages->history($site));
+        self::assertSame('not chosen · <a href="#backup">change</a>', $pages->backupSummary($site));
+
+        (new ConnectionStore($directory))->save(new Connection('ts', 'https://b.example/', 'c', 's', 'f', [
+            ['id' => 'path', 'name' => 'P', 'site' => '//srv/site'],
+            ['id' => 'other', 'name' => 'O', 'site' => 'https://other.example/'],
+        ]));
+        self::assertSame('', $pages->backupWarning($site->withBackup('threadsafe:ts/path')));
+        self::assertStringContainsString('other.example', $pages->backupWarning($site->withBackup('threadsafe:ts/other')));
     }
 }
