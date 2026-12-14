@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **in progress (2026-12-13). Packages 1 to 7 and 9 of 9 are built. **The stage is not done:** its "done when" asks for a backup by ThreadSafe, which is package 8.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) needs ThreadSafe's phase 19 (`docs/PHASE19.md` there), which is a concept as well.
+Status: **in progress (2026-12-13). Packages 1 to 7 and 9 of 9 are built. **The stage is not done:** its "done when" asks for a backup by ThreadSafe, which is package 8.** The decisions of section 8 are settled. The backup from ThreadSafe (package 8) uses the interface of ThreadSafe's phase 19, which is built there since 2026-12-13 (`docs/API.md` there) but not released; package 8 can be built now.
 
 ## 1. Goal
 
@@ -65,7 +65,17 @@ The interface of CONCEPT 8: `start`, `status`, `describe`, `hold`, `release`. Tw
 
 A site with no choice cannot be updated. ThreadCare asks with a `maxAge` of one hour (section 8), so that several updates in a row use one backup. It says "written and complete", not "restorable" (PHASE19 3.5). No backup, or one too slow: no update.
 
-A gap to close in phase 19 before it is built: it lets a client hold only a backup that the client requested (3.2), but `maxAge` may answer with a nightly one. Either a client may hold whatever it was answered with, or ThreadCare asks without `maxAge` and accepts the limit of one backup an hour.
+ThreadSafe's `docs/API.md` is the reference for the calls (`profiles`, `request`, `status`, `hold`, `release`), the signature and the refusals. Phase 19 closed the gap this plan had found: a client may also hold a backup that `maxAge` answered with (at most 3 held backups per profile, all clients together). ThreadCare has not called the API yet.
+
+**For package 8**, found by comparing `docs/API.md` with `BackupSource` and `Runner`:
+
+- `request` takes a `requestId` chosen by the client; sending the same one again answers the same job. It has to be saved with the run **before** the call, so that a call without an answer can be repeated. `start` gets only the site today.
+- A new job is usually `queued` and has no `backup` yet, but `Runner::backUp` calls `describe` right after `start`, and calls `start` again while `$run->backup` is empty. A second request with another `requestId` is refused (`open-request`).
+- `hold` and `release` take the profile and the **backup name**, not the job id. An ended job is forgotten after 30 days, and `hold` needs the job: hold within that time, and keep the name, or a backup ticked off late cannot be released.
+- `queued` is `running` for ThreadCare. Refusals carry `error`, `message` and sometimes `retryAfter` (`too-soon`: one backup an hour on request; `open-request`; `hold-limit`): a person has to see why nothing was updated.
+- Where the host of ThreadSafe cannot start a worker, each `status` call does one step of the backup: keep asking, and allow such a call much longer than an ordinary one.
+- `done` covers the statuses `ok`, `ok-with-warnings` and `unverified`. A request that has not started after a day, or that nobody asked about for a day, is dropped.
+- The clocks of the two hosts may differ by 120 seconds at most.
 
 ### 3.4 A job in ThreadCare
 
@@ -131,7 +141,7 @@ The code that changes a site exists from this phase on. It is off until the admi
 | `admin-ajax.php` is closed by a security plugin | Shown as refused; the front address stays for reading |
 | Paid updaters behave unlike the standard ways | Reported as a failed or refused update; spike 4 covers the standard ways only |
 | The check misses a broken form | Said in the documentation; it finds a dead site |
-| Phase 19 takes long | Packages 1 to 7 are independent of it |
+| ThreadSafe's API is not released yet | A stack test can run ThreadSafe from its source; a real instance needs the release |
 
 ## 8. Decisions
 
@@ -148,4 +158,4 @@ The code that changes a site exists from this phase on. It is off until the admi
 
 ### 8.2 Open
 
-The gap in phase 19 about holding a backup (3.3), to be settled when phase 19 is.
+Nothing. The gap in phase 19 about holding a backup is closed (3.3).

@@ -16,7 +16,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | stage 2 | update by hand, with a backup before it ([docs/PHASE2.md](docs/PHASE2.md)) | packages 1 to 7 and 9 of 9 built; 8 (backup by ThreadSafe) is open |
 | stage 3 and 4 | see [docs/CONCEPT.md](docs/CONCEPT.md) section 10 | not started |
 
-Stage 2 needs ThreadSafe's phase 19 (`../threadsafe/docs/PHASE19.md`), which is a concept and not built (only package 8 of the stage 2 plan waits for it).
+Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), which is built there but not released; package 8 of the stage 2 plan, the only one left, can be built (its section 3.3 says what to watch).
 
 ## Rules
 
@@ -57,4 +57,4 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 
 ## Next steps
 
-Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; package 3 (WordPress connector) is built too; package 4 (site store, client, classification, `bin/threadcare`) too; package 5 (cron address, `src/Schedule/`, stack test `tests/stack/cron-test.sh`) as well; package 6 (web interface, `src/Web/` and `src/Auth/`, copied in part from ThreadSafe) too; package 7 (mail, `src/Mail/`) and package 8 (the proof in `tests/Integration/WebTest.php`, [INSTALL.md](INSTALL.md), [docs/WEB.md](docs/WEB.md)) complete stage 1. Stage 2 needs ThreadSafe's phase 19, and a plan of its own. Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh` (the same for `wordpress`), then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) left a decision on WordPress for the stage 2 plan.
+Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; package 3 (WordPress connector) is built too; package 4 (site store, client, classification, `bin/threadcare`) too; package 5 (cron address, `src/Schedule/`, stack test `tests/stack/cron-test.sh`) as well; package 6 (web interface, `src/Web/` and `src/Auth/`, copied in part from ThreadSafe) too; package 7 (mail, `src/Mail/`) and package 8 (the proof in `tests/Integration/WebTest.php`, [INSTALL.md](INSTALL.md), [docs/WEB.md](docs/WEB.md)) complete stage 1. Stage 2 is planned in [docs/PHASE2.md](docs/PHASE2.md); its package 8 (backup by ThreadSafe) is open. Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh` (the same for `wordpress`), then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) left a decision on WordPress for the stage 2 plan.

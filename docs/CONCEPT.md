@@ -105,7 +105,7 @@ ThreadCare knows backups only through a small interface, so that ThreadSafe is o
 
 | Source | State |
 |---|---|
-| **ThreadSafe** | first and only source to be built; needs the interface of `docs/PHASE19.md` in the ThreadSafe repository |
+| **ThreadSafe** | first and only source to be built; uses the interface of ThreadSafe's phase 19 (`docs/API.md` there) |
 | Akeeba Backup on the site | later, if a site needs it. It has a remote interface; version 2 of it was announced as deprecated in 2026. Not examined |
 | UpdraftPlus on the site | later, if a site needs it. Not examined |
 | none | explicit choice per site |
