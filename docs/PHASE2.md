@@ -1,6 +1,6 @@
 # Phase 2 - Update by hand, with a backup before it (stage 2)
 
-Status: **built (2026-12-14), all 9 packages.** Proven on the Docker test sites, not yet on a real site; ThreadSafe's API (its phase 19, `docs/API.md` there) is released with ThreadSafe 1.5.0. The decisions of section 8 are settled.
+Status: **built (2026-12-14), all 9 packages.** Proven on the Docker test sites; on 2026-12-14 a first update with a backup ran on a real site, with nothing unusual; ThreadSafe's API (its phase 19, `docs/API.md` there) is released with ThreadSafe 1.5.0. The decisions of section 8 are settled.
 
 ## 1. Goal
 
