@@ -227,3 +227,7 @@ button.pen:hover, button.pen:focus-visible { color: inherit; }
 .act .go { margin-left: auto; padding-left: 1.2rem; padding-right: 1.2rem; }
 .act a.go { background: var(--fill); color: var(--on-fill); border-color: var(--edge); }
 .act a.go:hover { filter: brightness(1.12); }
+.choose.rules li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.choose.rules select { margin-left: auto; width: auto; }
+.days { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .5rem 0; }
+.days .check { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }

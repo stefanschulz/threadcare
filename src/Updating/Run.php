@@ -15,6 +15,8 @@ final class Run
     public const REFUSED = 'refused';
 
     public string $state = self::RUNNING;
+    /** started by the rules, not by a person */
+    public bool $byRules = false;
     /** "check", "read", "backup", "update" or "close" */
     public string $step = 'check';
     public int $touched;
@@ -78,6 +80,7 @@ final class Run
         }
         $run = new self(self::text($data, 'id'), self::text($data, 'site'), self::text($data, 'source'), self::number($data, 'created') ?? 0, $items);
         $run->state = self::text($data, 'state');
+        $run->byRules = ($data['byRules'] ?? null) === true;
         $run->step = self::text($data, 'step');
         $run->touched = self::number($data, 'touched') ?? 0;
         $run->finished = self::number($data, 'finished');

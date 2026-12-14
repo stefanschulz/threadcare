@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Web;
 
 use Closure;
+use DateTimeImmutable;
 use RuntimeException;
 use ThreadCare\Mail\Mailer;
 use ThreadCare\Mail\MailSettings;
@@ -15,9 +16,15 @@ use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\Browser;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Rules\Mode;
+use ThreadCare\Rules\Planner;
+use ThreadCare\Rules\Rules;
+use ThreadCare\Rules\TimingStore;
+use ThreadCare\Rules\Verdict;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
+use ThreadCare\Updating\Autopilot;
 use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
 use ThreadCare\Updating\Item;
@@ -39,6 +46,8 @@ final class RunPages
      * @param Closure(int): Transport $transport makes a transport with this timeout in seconds
      * @param Closure(MailSettings, int): Mailer $mailer
      */
+    public readonly TimingStore $timing;
+
     public function __construct(
         private readonly SiteStore $store,
         public readonly RunStore $runs,
@@ -48,6 +57,7 @@ final class RunPages
         private readonly Request $request,
         private readonly string $csrf,
     ) {
+        $this->timing = new TimingStore($data);
     }
 
     /** The part of a site's page about updating: what can be chosen, or why nothing can. */
@@ -91,7 +101,7 @@ final class RunPages
         $rows = '';
         foreach (array_slice($this->runs->of($site->id), 0, 20) as $run) {
             $done = count(array_filter($run->items, static fn (Item $i): bool => $i->state === Item::DONE));
-            $rows .= '<li><a href="' . self::link($site, $run) . '">' . Html::time($run->created) . '</a>: ' . Html::e($run->state)
+            $rows .= '<li><a href="' . self::link($site, $run) . '">' . Html::time($run->created) . '</a>' . ($run->byRules ? ' by the rules' : '') . ': ' . Html::e($run->state)
                 . ($run->state === Run::FAILED && $run->ticked !== null ? ', ticked off' : '') . ", $done of " . count($run->items) . ' updated</li>';
         }
 
@@ -103,6 +113,12 @@ final class RunPages
     {
         $post = $this->request->isPost();
         $back = Response::redirect('?page=updates&id=' . $site->id);
+        if ($page === 'rules' && $post) {
+            $this->saveExceptions($site);
+            $session['flash'] = 'Saved.';
+
+            return $back;
+        }
         if ($page === 'confirm' && $post) {
             return $this->confirm($site);
         }
@@ -243,18 +259,145 @@ final class RunPages
         foreach ($choices + [$site->backup => 'Gone: choose anew'] as $value => $text) {
             $options .= '<option value="' . Html::e($value) . '"' . ($value === $site->backup ? ' selected' : '') . '>' . Html::e($text) . '</option>';
         }
+        $rules = $this->store->rules($site->id);
+        $timing = $this->timing->load();
         $row = static fn (string $label, string $value, string $pen): string => '<div><dt>' . $label . '</dt><dd>' . Html::e($value) . ' ' . $pen . '</dd></div>';
 
         return '<section class="tile"><header><h2>Updates</h2></header><dl class="rows facts-rows">'
             . $row('Backup before', $backup, Html::pen('backup', 'Choose the backup'))
             . $row('Check after', $site->checkText === '' ? 'front page and login page' : "both pages, and \"$site->checkText\"", Html::pen('check', 'Set the check'))
+            . $row('By itself', self::byItself($rules), Html::pen('rules', 'Set the rules'))
+            . $row('Window', ($rules->window === null ? 'as set for all sites: ' : '') . WindowForm::describe($timing->windowFor($rules)) . " ($timing->zone)", Html::pen('window', 'Set the window'))
             . '</dl></section>'
+            . Html::editor('rules', 'Automatic updates', $action, '<label class="check"><input type="checkbox" name="on" value="1"' . ($rules->on ? ' checked' : '') . '> Update this site by itself</label>'
+                . '<label class="check"><input type="checkbox" name="minor" value="1"' . ($rules->minor ? ' checked' : '') . '> Also minor updates, not only patches</label>'
+                . '<label>Days a version waits<input type="number" name="wait" min="0" max="' . Rules::MOST_WAIT_DAYS . '" value="' . $rules->waitDays . '" required></label>'
+                . '<p><small>Major updates wait for you. Switch off other automatic updates of this site (WordPress itself, EasyUpdates, HTProtect).</small></p>', $this->csrf)
+            . Html::editor('window', 'Window of this site', $action, '<label class="check"><input type="checkbox" name="own" value="1"' . ($rules->window !== null ? ' checked' : '') . '> A window of its own</label>'
+                . WindowForm::fields($timing->windowFor($rules))
+                . '<p><small>Otherwise the one under <a href="?page=system&amp;part=automatic">System &gt; Automatic</a> holds.</small></p>', $this->csrf)
             . Html::editor('backup', 'Backup before an update', $action, '<label>Source<select name="backup">' . $options . '</select></label>'
                 . '<p><small>Without a backup you restore a broken site from your own. For ThreadSafe, pair it first under '
                 . '<a href="?page=system&amp;part=backup">System &gt; Backup</a>.</small></p>', $this->csrf)
             . Html::editor('check', 'Check after an update', $action, '<p>The front page and the login page must answer as before the update, without a PHP error.</p>'
                 . '<label>Text that is always on the front page (optional)<input name="check" maxlength="200" value="' . Html::e($site->checkText) . '"></label>'
                 . '<p><small>If it is missing after an update, the update has failed.</small></p>', $this->csrf);
+    }
+
+    /**
+     * The overlays "rules" and "window" of {@see settings()}.
+     *
+     * @return string what to say about it
+     */
+    public function saveRules(Site $site, string $part): string
+    {
+        $old = $this->store->rules($site->id);
+        if ($part === 'window') {
+            $window = null;
+            if ($this->request->post('own') === '1') {
+                $window = WindowForm::read($this->request);
+                if ($window === null) {
+                    return 'Not saved: a window needs a day and both times.';
+                }
+            }
+            $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $old->components, $window));
+
+            return 'Saved.';
+        }
+        $wait = (string) $this->request->post('wait');
+        if (preg_match('/^\d{1,3}$/D', $wait) !== 1 || (int) $wait > Rules::MOST_WAIT_DAYS) {
+            return 'Not saved: the days to wait are a number up to ' . Rules::MOST_WAIT_DAYS . '.';
+        }
+        $on = $this->request->post('on') === '1';
+        $this->store->saveRules($site->id, new Rules($on, $this->request->post('minor') === '1', (int) $wait, $old->components, $old->window));
+
+        return 'Saved.' . ($on && ($site->backup === '' || $site->backup === NoBackup::NAME) ? ' Nothing is updated by itself until a backup source is chosen.' : '');
+    }
+
+    /** What the rules will do with the pending updates, and the exceptions for single components. */
+    public function rulesTile(Site $site, int $now): string
+    {
+        $reading = $this->store->reading($site->id);
+        $inventory = $reading->inventory;
+        if ($inventory === null) {
+            return '';
+        }
+        $rules = $this->store->rules($site->id);
+        $timing = $this->timing->load();
+        $window = $timing->windowFor($rules);
+        $hold = Planner::hold($site, $rules, $reading, $this->runs->blocking($site->id) !== null, $now);
+        // not before the day after the last run by the rules
+        $free = $now;
+        foreach ($this->runs->of($site->id) as $run) {
+            $free = $run->byRules ? max($free, $run->created + Autopilot::PAUSE) : $free;
+        }
+        $when = static function (int $from) use ($window, $timing): string {
+            $next = $window->next($from, $timing->zone());
+
+            return $next === null ? 'never: the window has no day' : (new DateTimeImmutable("@$next"))->setTimezone($timing->zone())->format('Y-m-d H:i');
+        };
+        $rows = '';
+        $shown = [];
+        $n = 0;
+        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now) as $planned) {
+            $c = $planned->component;
+            $key = "$c->kind $c->id";
+            $says = match ($planned->verdict) {
+                Verdict::Take => $hold ?? 'taken from ' . $when($free),
+                Verdict::Young => $hold ?? 'waits, taken from ' . $when(max($free, $planned->from ?? $now)),
+                Verdict::Off => 'by hand: the rules are off',
+                Verdict::Never => 'never',
+                Verdict::ByHand => 'by hand',
+                Verdict::Major => 'by hand: major',
+                Verdict::Minor => 'by hand: minor',
+                Verdict::Unknown => 'by hand: the version cannot be told apart',
+                Verdict::Site => 'by hand: the site does not allow it',
+                Verdict::Refused => 'by hand: its package could not be downloaded',
+            };
+            // two offers of one component have one exception
+            $rows .= '<li>' . self::component($inventory, $c) . ' <small>' . Html::e($says) . '</small>'
+                . (isset($shown[$key]) ? '' : self::exception($n++, $key, $rules)) . '</li>';
+            $shown[$key] = true;
+        }
+        foreach (array_diff_key($rules->components, $shown) as $key => $mode) {
+            $rows .= '<li>' . Html::e($key) . ' <small>nothing pending</small>' . self::exception($n++, $key, $rules) . '</li>';
+        }
+
+        return $rows === '' ? '' : self::tile('Rules', '<p>Times in ' . Html::e($timing->zone) . '.</p><form method="post" action="?page=rules&amp;id=' . Html::e($site->id) . '">'
+            . Html::token($this->csrf) . '<ul class="choose rules">' . $rows . '</ul><button>Save the exceptions</button></form>');
+    }
+
+    private static function exception(int $n, string $key, Rules $rules): string
+    {
+        $current = isset($rules->components[$key]) ? $rules->components[$key]->value : '';
+        $options = '';
+        foreach (['' => 'by its kind', 'automatic' => 'automatic', 'hand' => 'by hand', 'never' => 'never'] as $value => $text) {
+            $options .= '<option value="' . $value . '"' . ($value === $current ? ' selected' : '') . ">$text</option>";
+        }
+
+        return '<input type="hidden" name="k' . $n . '" value="' . Html::e($key) . '"><select name="m' . $n . '" aria-label="Rule for ' . Html::e($key) . '">' . $options . '</select>';
+    }
+
+    private function saveExceptions(Site $site): void
+    {
+        $old = $this->store->rules($site->id);
+        $components = $old->components;
+        for ($n = 0; ($key = $this->request->post("k$n")) !== null; $n++) {
+            $mode = Mode::tryFrom((string) $this->request->post("m$n"));
+            if ($mode === null) {
+                unset($components[$key]);
+            } else {
+                $components[$key] = $mode;
+            }
+        }
+        $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $components, $old->window));
+    }
+
+    private static function byItself(Rules $rules): string
+    {
+        return $rules->on
+            ? ($rules->minor ? 'patch and minor updates' : 'patches only') . ", after $rules->waitDays days"
+            : 'off';
     }
 
     /** What was posted by {@see settings()}, or nothing if there is no such source. */

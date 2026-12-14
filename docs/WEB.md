@@ -68,3 +68,7 @@ The command line writes "(old)" after the pending updates of a list that is not 
 - **The updates of a site** have a page of their own, with the history: *Update* on its tile in the overview and on the site’s page. There every pending update has a box; what the site does not allow cannot be chosen. *Update selected* leads to a confirmation that names components, versions and the backup.
 - **The run page** shows each component with its outcome and what the updater said. While the run is going, the page takes the next step by itself (without script: *Continue*). Left alone for two minutes, the cron address goes on with it.
 - **A failed run** blocks the site until it is ticked off on its page. The overview shows *Updating* or *Needs you*.
+
+## Automatic updates
+
+On a site's page, the tile *Updates* has *By itself* (the rules: off until turned on, minor updates or patches only, the days a version waits) and *Window*. Its update page says for each pending update what the rules will do and when, and takes an exception per component: by its kind, automatic, by hand, never. *System > Automatic* holds the time zone and the window of the sites without their own. When the cron address is called further apart than a window lasts, that page and *System > Cron* say so.

@@ -6,7 +6,7 @@ namespace ThreadCare\Updating;
 
 use ThreadCare\Site\SiteStore;
 
-/** For the cron call: goes on with runs nobody is watching, and sends the mails that are still due. */
+/** For the cron call: goes on with runs nobody is watching and with those the rules started, and sends the mails that are still due. */
 final class Watcher
 {
     /** Seconds without a step after which a run counts as not watched. */
@@ -30,7 +30,8 @@ final class Watcher
         $steps = 0;
         foreach ($this->sites->all() as $site) {
             foreach ($this->runs->of($site->id) as $run) {
-                $unwatched = $run->state === Run::RUNNING && $now - $run->touched >= self::UNWATCHED;
+                // nobody waits in front of a run the rules started: it is not left to rest first
+                $unwatched = $run->state === Run::RUNNING && ($run->byRules || $now - $run->touched >= self::UNWATCHED);
                 while ($unwatched && time() - $start < $budget / 2) {
                     $next = $this->runner->advance($site, $run->id, time());
                     if ($next === null) {

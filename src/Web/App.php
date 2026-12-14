@@ -11,6 +11,7 @@ use ThreadCare\Mail\Mailer;
 use ThreadCare\Mail\MailSettings;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Rules\TimingStore;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
@@ -122,6 +123,7 @@ final class App
         $sites = new SitePages($store, new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf, $updates);
         $response = match (true) {
             $page !== 'system' || $request->query('part') === 'cron' => $sites->handle($page, $session),
+            $request->query('part') === 'automatic' => (new AutomaticPage($store, new TimingStore($this->data), new Cron($this->data), $request, $csrf))->handle(),
             $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), $this->transport, $request, $csrf))->handle(),
             default => (new MailPage($this->data, $this->mailer, $request, $csrf))->handle(),
         };

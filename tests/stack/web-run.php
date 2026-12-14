@@ -96,6 +96,14 @@ file_put_contents("$data/run-done.html", $page);
 $expect('the run ends well', str_contains($page, 'Update done') && substr_count($page, '>done</span>') === 2, $page);
 $expect('behind a backup by ThreadSafe', str_contains($page, 'written and complete') && str_contains($page, 'http://threadsafe/profiles/wp7/backups/'), $page);
 $expect('the site page has the way to the history', str_contains($call('?page=site&id=wp')[1], '>History</a>'));
+$call('?page=edit&id=wp', ['csrf' => $token, 'part' => 'rules', 'on' => '1', 'minor' => '1', 'wait' => '3']);
+$expect('the rules are turned on', str_contains($call('?page=site&id=wp')[1], 'patch and minor updates, after 3 days'));
+$expect('the updates page says what they will do', str_contains($call('?page=updates&id=wp')[1], 'by hand: major'));
+file_put_contents("$data/rules.html", $call('?page=updates&id=wp')[1]);
+$expect('the time zone is set under System', str_contains($call('?page=system&part=automatic', ['csrf' => $token, 'zone' => 'Europe/Berlin', 'd1' => '1', 'from' => '02:00', 'to' => '05:00'])[1], 'Saved.'));
+file_put_contents("$data/system.html", $call('?page=system&part=automatic')[1]);
+file_put_contents("$data/site.html", $call('?page=site&id=wp')[1]);
+$call('?page=edit&id=wp', ['csrf' => $token, 'part' => 'rules', 'wait' => '3']);
 $expect('the history lists it', str_contains($call('?page=updates&id=wp')[1], '2 of 2 updated'));
 
 // follows a run to its end and returns its page

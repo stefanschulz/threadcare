@@ -107,6 +107,7 @@ final class SitePages
         $command = '*/10 * * * * php ' . dirname(__DIR__, 2) . '/bin/threadcare cron';
         $body = Html::systemTabs('cron')
             . ($last === null ? '<p class="notice warning">The cron address has not been called yet.</p>' : '<p>Last call: ' . Html::time($last) . '</p>')
+            . AutomaticPage::cronHint($this->store, $this->updates->timing, $this->cron)
             . '<p class="hint">The sites are read and the mails are sent only when something calls ThreadCare every few minutes: a cron job that '
             . 'fetches the address below, or one that runs the command. Either is enough.</p>'
             . '<h2>The address</h2>' . self::copyable('cron-address', $address)
@@ -132,14 +133,14 @@ final class SitePages
     private function updatesPage(Site $site, string $flash): Response
     {
         $section = $this->updates->section($site);
-        $body = Html::notice($flash, 'warning') . ($section === '' ? '<p>Nothing to update.</p>' : $section) . $this->updates->history($site)
+        $body = Html::notice($flash, 'warning') . ($section === '' ? '<p>Nothing to update.</p>' : $section) . $this->updates->rulesTile($site, time()) . $this->updates->history($site)
             . '<p><a href="?page=site&amp;id=' . Html::e($site->id) . '">Back to the site</a></p>';
 
         return $this->page("Updates: $site->name", $body, 200);
     }
 
     /**
-     * One setting of a site, as its overlay sends it: "name", "pairing", "backup" or "check". The id stays, and with it what
+     * One setting of a site, as its overlay sends it: "name", "pairing", "backup", "check", "rules" or "window". The id stays, and with it what
      * was read.
      *
      * @param array<string, mixed> $session
@@ -147,6 +148,11 @@ final class SitePages
     private function edit(Site $site, array &$session): Response
     {
         $part = $this->request->post('part');
+        if ($part === 'rules' || $part === 'window') {
+            $session['flash'] = $this->updates->saveRules($site, $part);
+
+            return Response::redirect('?page=site&id=' . $site->id);
+        }
         $name = $site->name;
         $url = $site->url;
         $secret = $site->secret;

@@ -1,6 +1,6 @@
 # Stage 3: automatic updates by rule
 
-Status: **planned (2026-12-14); packages 1 to 3 built.** The decisions of section 6 are settled.
+Status: **planned (2026-12-14); packages 1 to 5 built.** The decisions of section 6 are settled.
 
 Stage 2 updates what a person ticks. Stage 3 lets ThreadCare tick by the rules of [CONCEPT.md](CONCEPT.md) section 6 and start the same run, inside a time window. Nothing about the run itself changes: backup, one component after the other, check after each, block and mail on a failure ([PHASE2.md](PHASE2.md) 3.4). ThreadSafe needs no change.
 
@@ -22,6 +22,7 @@ A test site with the rules on is updated by the cron address alone: a patch and 
 
 - One default window for the installation, which a site can replace: weekdays, from and to, in a time zone set once for the installation. Times are shown in UTC today; the window needs the local one.
 - A run is **started** only inside the window; one that has started is finished.
+- At most one run by the rules per site in 20 hours, also after one that changed nothing.
 - The cron address must be called often enough. The System page says when the calls are too far apart for a window to be met.
 
 ### 2.3 What holds it back
@@ -39,7 +40,7 @@ A version whose package could not be downloaded is not taken again by the rules 
 
 ## 3. Order within a run
 
-Translations, then plugins, themes and extensions, then the core last. A failure then stops the run before the largest step.
+Plugins, themes and extensions, then the core, then translations, which other updates may bring or change. A failure then stops the run before the largest step. This holds for runs by hand too.
 
 ## 4. Work packages
 

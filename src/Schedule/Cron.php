@@ -41,6 +41,7 @@ final class Cron
      */
     public function alone(callable $work): string
     {
+        $last = $this->lastCall();
         $lock = fopen("$this->directory/cron.lock", 'c');
         if ($lock === false) {
             return "cannot lock\n";
@@ -49,12 +50,24 @@ final class Cron
             if (!flock($lock, LOCK_EX | LOCK_NB)) {
                 return "busy\n";
             }
+            // how far apart the calls are, for the hint about windows
+            if ($last !== null) {
+                file_put_contents("$this->directory/cron-gap", (string) (time() - $last));
+            }
             touch("$this->directory/cron.lock");
 
             return $work();
         } finally {
             fclose($lock);
         }
+    }
+
+    /** Seconds between the last two calls, or null before there were two. */
+    public function gap(): ?int
+    {
+        $file = "$this->directory/cron-gap";
+
+        return is_file($file) ? (int) file_get_contents($file) : null;
     }
 
     private function secret(): SecretFile

@@ -10,6 +10,8 @@ use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
+use ThreadCare\Rules\TimingStore;
+use ThreadCare\Updating\Autopilot;
 use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
 use ThreadCare\Updating\Runner;
@@ -46,14 +48,17 @@ final class FrontController
         // updates nobody is watching; a step may take longer than a reading
         $runs = new RunStore($this->data);
         $slow = new StreamTransport(max(30, $budget));
-        $watcher = new Watcher($store, $runs, new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow)), new FailureMail($this->data, $runs, Notifier::mailer(...)));
+        $runner = new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow));
+        $watcher = new Watcher($store, $runs, $runner, new FailureMail($this->data, $runs, Notifier::mailer(...)));
+        $autopilot = new Autopilot($store, $runs, $runner, new TimingStore($this->data));
 
         // no names of sites: the answer may end up in the log of a cron service
-        return Response::text($cron->alone(static function () use ($watcher, $round, $notifier, $releases, $budget): string {
+        return Response::text($cron->alone(static function () use ($autopilot, $watcher, $round, $notifier, $releases, $budget): string {
             $start = microtime(true);
+            $started = $autopilot->run(time());
             $steps = $watcher->run($budget, time());
             $result = $round->run(max(2, $budget - (int) (microtime(true) - $start)));
-            $answer = "read {$result['done']}, left {$result['left']}" . ($steps > 0 ? ", update steps $steps" : '');
+            $answer = "read {$result['done']}, left {$result['left']}" . ($started > 0 ? ", updates started $started" : '') . ($steps > 0 ? ", update steps $steps" : '');
             // the PHP releases, for the hints in the overview; it gives up after 5 seconds
             if ($budget - (microtime(true) - $start) >= $budget / 2) {
                 $releases->refresh(time());

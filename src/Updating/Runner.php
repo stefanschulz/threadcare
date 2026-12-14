@@ -44,10 +44,11 @@ final class Runner
     }
 
     /**
-     * @param list<string> $ids components as the inventory names them, "kind id"
+     * @param list<string> $ids components as the inventory names them, "kind id", or "kind id offered" for one version
+     * @param bool $byRules started by the rules, not by a person
      * @throws RuntimeException why no run can be started
      */
-    public function create(Site $site, array $ids, int $now): Run
+    public function create(Site $site, array $ids, int $now, bool $byRules = false): Run
     {
         if ($site->backup === '') {
             throw new RuntimeException('No backup source is chosen for this site.');
@@ -61,7 +62,7 @@ final class Runner
         $inventory = $this->sites->reading($site->id)->inventory;
         $items = [];
         foreach ($inventory->components ?? [] as $c) {
-            if ($c->offered !== null && in_array("$c->kind $c->id", $ids, true)) {
+            if ($c->offered !== null && (in_array("$c->kind $c->id", $ids, true) || in_array(Planner::version($c->kind, $c->id, $c->offered), $ids, true))) {
                 $item = new Item($c->kind, $c->id, $c->installed, $c->offered);
                 $item->name = $c->name;
                 $items[] = $item;
@@ -70,9 +71,16 @@ final class Runner
         if ($items === []) {
             throw new RuntimeException('None of the chosen components has an update.');
         }
-        // translations come last: other updates may bring or change them
-        usort($items, static fn (Item $a, Item $b): int => ($a->kind === 'translation') <=> ($b->kind === 'translation'));
+        // the core after the rest, so that a failure stops before the largest step; translations last, other updates may
+        // bring or change them
+        $rank = static fn (Item $i): int => match ($i->kind) {
+            'translation' => 2,
+            'core' => 1,
+            default => 0,
+        };
+        usort($items, static fn (Item $a, Item $b): int => $rank($a) <=> $rank($b));
         $run = new Run(gmdate('Ymd-His', $now) . '-' . bin2hex(random_bytes(3)), $site->id, $site->backup, $now, $items);
+        $run->byRules = $byRules;
         $this->runs->save($run);
 
         return $run;

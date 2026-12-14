@@ -15,15 +15,7 @@ dc exec -T -u www-data wordpress7 php /tmp/dummies.php </dev/null
 wp plugin activate tcpatch >/dev/null 2>&1
 setting small
 
-# the ThreadSafe of the stack: a profile of the WordPress 7 site, and a client for ThreadCare
-ts() { dc --profile threadsafe exec -T -w /app threadsafe "$@" </dev/null; }
-dc --profile threadsafe up -d --build threadsafe >/dev/null 2>&1
-ts sh -c 'echo threadcare > /tmp/db'
-ts php bin/threadsafe profile show wp7 >/dev/null 2>&1 || ts php bin/threadsafe profile add wp7 --type=wordpress --path=/srv/site \
-    --storage=/srv/data/storage/wp7 --db-host=db --db-name=wp7 --db-user=root --db-password-file=/tmp/db >/dev/null
-ts php bin/threadsafe api client remove threadcare >/dev/null 2>&1 || true
-mkdir -p .cache/stack
-ts php bin/threadsafe api client add threadcare --profile=wp7 --url=http://threadsafe/ | grep -o 'tsc1:[A-Za-z0-9_-]*' > .cache/stack/threadsafe.tsc
+threadsafe_wordpress7
 # allows <service> <report|small|everything>: the setting of a Joomla test site
 allows() {
     dc exec -T -u www-data "$1" php -r 'require "/var/www/html/configuration.php"; $c = new JConfig(); $d = new mysqli($c->host, $c->user, $c->password, $c->db);

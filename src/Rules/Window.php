@@ -46,6 +46,14 @@ final readonly class Window
         return ['days' => $this->days, 'from' => $this->from, 'to' => $this->to];
     }
 
+    /** Seconds it is open on one of its days. */
+    public function length(): int
+    {
+        $minutes = static fn (string $time): int => (int) substr($time, 0, 2) * 60 + (int) substr($time, 3);
+
+        return (($minutes($this->to) - $minutes($this->from) + 1439) % 1440 + 1) * 60;
+    }
+
     public function contains(int $now, DateTimeZone $zone): bool
     {
         return $this->next($now, $zone) === $now;
