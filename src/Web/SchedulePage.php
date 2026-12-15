@@ -86,9 +86,12 @@ final class SchedulePage
             : '<div class="scroll"><table class="schedule"><thead><tr>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table></div>'
                 . '<div class="bulk"><span>For the selected sites:</span>'
                 . '<button name="do" value="on">Rules on</button><button name="do" value="off">Rules off</button>'
-                . '<button name="do" value="default">Use the default window</button></div>'
-                . '<details class="bulk"><summary>Set one window for them</summary>' . WindowForm::fields($default)
-                . '<button name="do" value="window">Set the window</button></details>';
+                . '<button name="do" value="default">Use the default window</button>'
+                . '<button type="button" popovertarget="edit-window-all">Set one window</button></div>'
+                // inside the form, so that the ticks of the table go with it
+                . '<div popover id="edit-window-all" class="editor"><h2>One window for the selected sites</h2>' . WindowForm::fields($default)
+                . '<div class="row"><button name="do" value="window">Set the window</button>'
+                . '<button type="button" class="link" popovertarget="edit-window-all" popovertargetaction="hide">Cancel</button></div></div>';
 
         return AutomaticPage::cronHint($this->store, $this->timing, $this->cron)
             . ($flash === '' ? '' : Html::notice($flash, 'ok'))

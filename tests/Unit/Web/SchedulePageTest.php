@@ -56,6 +56,8 @@ final class SchedulePageTest extends TestCase
         self::assertStringContainsString('<td>1970-01-01 02:00<small>patches and minor, wait 0 d</small></td>', $html);
         self::assertStringContainsString('No backup source is set.', $html);
         self::assertStringContainsString('1 by itself', $html);
+        self::assertStringContainsString('popovertarget="edit-window-all">Set one window</button>', $html);
+        self::assertStringContainsString('<div popover id="edit-window-all"', $html);
         self::assertStringContainsString('<a href="?page=site&amp;id=a">A</a>', $html);
         self::assertStringContainsString('popovertarget="edit-w-a"', $html);
         self::assertStringContainsString('<div popover id="edit-w-a" class="editor"><h2>Window of A</h2>', $html);
