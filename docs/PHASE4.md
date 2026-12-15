@@ -1,6 +1,6 @@
 # Stage 4: installing and updating ThreadCare itself
 
-Status: **planned (2026-12-15), decisions of section 7.1 settled; work package 1 of 10 built.**
+Status: **planned (2026-12-15), decisions of section 7.1 settled; work packages 1 and 2 of 10 built.**
 
 ThreadCare updates other programs and cannot yet update itself. Today it is a folder with `composer install --no-dev` that is uploaded and, for a new version, replaced by hand ([INSTALL.md](../INSTALL.md), "Keeping it"). A half-replaced folder, a forgotten `composer install` or a lost `data/` break an installation that is supposed to look after other people's sites. This stage gives ThreadCare what ThreadSafe has had since its phase 7 ([`../threadsafe/docs/PHASE7.md`](../../threadsafe/docs/PHASE7.md)): a release package, a layout that makes a switch of versions one atomic step, a web installer, and an update from the web interface that checks, switches and rolls back. The design is copied from there and adapted (CONCEPT 12.2, point 1: copy first, make a library when both have settled). Further backup sources, which stood here before, move to "later" in [CONCEPT.md](CONCEPT.md) section 10.
 
@@ -75,7 +75,7 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 ## 4. Work packages
 
 1. **Spikes (built, results in section 8):** what the stub and the layout need on common hosts (a home outside the document root, `.htaccess`, opcache after a pointer change, upload limits, a single file that is also a ZIP), read against ThreadSafe's findings ([`PHASE7.md`](../../threadsafe/docs/PHASE7.md) section 8 and the field test). The plan text is corrected where a spike says so.
-2. **The release build:** `tools/build-release.php`, `release.json`, reproducibility, `tools/test-release.php`.
+2. **The release build (built, section 9):** `tools/build-release.php`, `release.json`, reproducibility, `tools/test-release.php`.
 3. **The layout:** `Home` (the pointer), the stub, static files through it, the clone fallback, `data/version.json`, and `<home>/bin/threadcare`, the launcher that the crontab line names (section 8, point 5).
 4. **The shared preflight and `doctor`.**
 5. **The web installer** and the single file.
@@ -134,3 +134,15 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 6. **The connector packages** (`dist/`) are read by no code of the web application; they are files for a person to install on a site. A release builds them with `tools/build-connector.php` (which uses `PharData`, so the build host needs `phar`) and carries them; `INSTALL.md` stops asking people to build them.
 
 **Left for the field test,** with the probe: `open_basedir`, whether the parent of the document root is writable, the upload limits and opcache of the real host, the cost of a PHP process for each static file (the interface has `app.css`, `app.js`, the favicon and eight fonts; with `immutable` and `?v=` each is fetched once per version, and the copy into the document root stays the fallback).
+
+## 9. As built
+
+### Work package 2: the release build
+
+`src/Release/`: `ZipWriter` and `ZipReader` (zlib only; the writer is deterministic and takes a base for the offsets behind a stub, section 8 point 3; the reader follows the central directory and refuses an unsafe name - `..`, absolute, backslash, drive letter, control characters -, a link, an encrypted or unknown way of packing, twice the same name, more than 5000 entries or 128 MB, and checks every entry against its CRC-32 when it is read), `Manifest` (`release.json`: program, version, `dataFormat`, SHA-256, size and mode of every file; `problems()` names a file that is missing, different or not listed), `ReleaseBuilder` (the program, `vendor/` of a `composer install --no-dev`, the two connectors as archives under `connectors/`, the user documents, the version stamped into `Version::CURRENT`; sorted names, the fixed time 2026-01-01, modes 0644 and 0755 for `bin/threadcare`), `Package`, `PackageException`. `Version::DATA_FORMAT` (1) is new.
+
+`php tools/build-release.php --version=X.Y.Z [--out=dist/release]` makes the `vendor/` in a clean temporary directory (`composer install --no-dev --optimize-autoloader --no-scripts`, from `composer.json` and `composer.lock` and nothing else of the checkout), builds, and writes `threadcare-X.Y.Z.zip` and `SHA256SUMS`. `php tools/test-release.php` builds twice (the bytes are the same), checks the package against its manifest, unpacks it into a clean directory and starts the command line and the web interface (PHP's own server, `public/` of the unpacked release) from there. A release of the present state is 151 files and 0.39 MB.
+
+Decisions taken while building: the connector archives in a release are made by the new writer, so they are reproducible; `tools/build-connector.php` (PharData) stays as it is for the stack and may use the same code later. `composer.json` now requires `ext-zlib` (`composer.lock` refreshed with `composer update --lock`, no package changed). The installer (work package 5) adds the stub in front of the same bytes: only the base of `ZipWriter` differs.
+
+Proof: `ZipTest` and `ReleaseTest` (45 tests: read back, same bytes, `unzip -t`, behind a stub with and without the shift, every unsafe name, a link, a damaged entry, an encrypted one, what a release holds and leaves out, the stamp, the connectors, a changed, a missing and an extra file); `php tools/test-release.php` (11 checks) in the tools container.

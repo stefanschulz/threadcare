@@ -6,7 +6,8 @@
     "require": {
         "php": "^8.4",
         "ext-json": "*",
-        "ext-mbstring": "*"
+        "ext-mbstring": "*",
+        "ext-zlib": "*"
     },
     "require-dev": {
         "php-parallel-lint/php-parallel-lint": "^1.4",
@@ -29,7 +30,7 @@
         "optimize-autoloader": true
     },
     "scripts": {
-        "lint": "parallel-lint --colors src bin/threadcare satellites tests tools/build-connector.php public",
+        "lint": "parallel-lint --colors src bin/threadcare satellites tests tools/build-connector.php tools/build-release.php tools/test-release.php public",
         "stan": "phpstan analyse --memory-limit=512M",
         "test": "phpunit --testsuite unit",
         "test:integration": "phpunit --testsuite integration",
