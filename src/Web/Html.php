@@ -16,6 +16,7 @@ final class Html
     /** Icons of the menu, from ThreadSafe. */
     private const ICONS = [
         'sites' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+        'updates' => '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5M5 20h14"/>',
         'schedule' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
         'add' => '<path d="M12 5v14M5 12h14"/>',
         'system' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -84,7 +85,7 @@ final class Html
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {
             $menu = '';
-            foreach ($links ? ['' => ['Sites', 'sites'], 'schedule' => ['Schedule', 'schedule'], 'add' => ['Add a site', 'add'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
+            foreach ($links ? ['' => ['Sites', 'sites'], 'pending' => ['Updates', 'updates'], 'schedule' => ['Schedule', 'schedule'], 'add' => ['Add a site', 'add'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
                 $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ' title="' . $label . '">' . self::icon($icon) . '<span class="label">' . $label . '</span></a>';
             }
             $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'

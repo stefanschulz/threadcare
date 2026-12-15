@@ -78,3 +78,7 @@ On a site's page, the tile *Updates* has *By itself* (the rules: off until turne
 - **What holds them back:** a blocked site, a run going, a reading that is old or failed, no backup source (*Update without a backup* holds for updates by hand only), and the limit the connector sets on the site (*report only* or *small updates*).
 - **A failing update** blocks the site like any other run and mails at once. The history says *by the rules* for runs they started. The summary mail lists what was installed since the previous one, by hand or by the rules.
 - **Set the time zone first** (*System > Automatic*; it is UTC until you do): the window is read in it.
+
+## All pending updates
+
+The menu entry *Updates* lists every site with a pending update, held-up sites first, then those with most. A site that cannot be updated says why (a run is going or failed, the connector is too old, no backup choice); the others have a box for every update the site allows. *patches*, *patches and minor* and *none* tick by kind; a major update is never ticked for you. *Review the selection* shows the components and the backup of each site before anything starts.

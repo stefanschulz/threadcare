@@ -1,6 +1,6 @@
 # Stage 3c: all pending updates on one page
 
-Status: **planned (2026-12-15), decisions settled; package 1 of 4 built.** Set aside when stage 3 was planned ("afterwards"). The overview shows how many updates each site has, and a site's updates page lets a person choose and start; with ten sites that is ten visits. This stage puts all pending updates of all sites on one page and starts the runs together.
+Status: **planned (2026-12-15), decisions settled; packages 1 and 2 of 4 built.** Set aside when stage 3 was planned ("afterwards"). The overview shows how many updates each site has, and a site's updates page lets a person choose and start; with ten sites that is ten visits. This stage puts all pending updates of all sites on one page and starts the runs together.
 
 ## 1. Done when
 
@@ -34,7 +34,7 @@ No window and no waiting time: this is by hand, now. No selection by rule across
 ## 3. Work packages
 
 1. **The collection (built: `src/Updating/Choice.php`, `Option`, `Hindrance`):** one place that says for every site what may be chosen and why not, shared by the updates page and the new one (`src/Web/` or `src/Updating/`; the single page uses it afterwards). Unit tests.
-2. **The page with the quick choices** and the menu entry *Updates*; confirmation page. Unit tests, snapshot of the page.
+2. **The page with the quick choices (built: `src/Web/UpdatesPage.php`, page `pending`; the button *Update now* leads to `startall`, which package 3 makes)** and the menu entry *Updates*; confirmation page. Unit tests, snapshot of the page.
 3. **Starting the runs and carrying them on:** one run per site, failures of one start not stopping the others; `Run` gets its *started by* (rules, together, person) and the watcher advances every unattended run; the history says it. Stack test: two sites started together, finished by the cron address alone.
 4. **Proof and documentation:** `tests/stack/web-run.php` with two sites (WordPress 7 behind a backup by ThreadSafe, Joomla 5 without), [WEB.md](WEB.md), [INSTALL.md](../INSTALL.md).
 

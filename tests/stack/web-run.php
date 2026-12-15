@@ -108,6 +108,12 @@ file_put_contents("$data/schedule.html", $schedule);
 $expect('the schedule shows the site with its rules and window', str_contains($schedule, 'Times in Europe/Berlin') && str_contains($schedule, 'aria-pressed="true"') && str_contains($schedule, 'patches and minor') && str_contains($schedule, 'Mon 02:00 to 05:00'), $schedule);
 $call('?page=schedule', ['csrf' => $token, 'do' => 'off', 's_wp' => '1']);
 $expect('it turns the rules of ticked sites off', str_contains($call('?page=schedule')[1], 'Saved for 1 site.') && str_contains($call('?page=site&id=wp')[1], 'By itself'), $call('?page=schedule')[1]);
+$pending = $call('?page=pending')[1];
+file_put_contents("$data/pending.html", $pending);
+$expect('the updates of all sites are on one page', str_contains($pending, 'formaction="?page=review"') && str_contains($pending, 'name="pick" value="minor"'), $pending);
+$expect('a box is there to choose from', preg_match('/name="u0" value="(wp\|[^"]+)"/', $pending, $box) === 1, $pending);
+$reviewed = $call('?page=review', ['csrf' => $token, 'u0' => html_entity_decode($box[1] ?? '')])[1];
+$expect('the review names the site and goes on to start', str_contains($reviewed, 'action="?page=startall"') && str_contains($reviewed, 'Update now'), $reviewed);
 $call('?page=edit&id=wp', ['csrf' => $token, 'part' => 'rules', 'wait' => '3']);
 $expect('the history lists it', str_contains($call('?page=updates&id=wp')[1], '2 of 2 updated'));
 

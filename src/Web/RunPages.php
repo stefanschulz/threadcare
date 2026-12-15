@@ -418,7 +418,7 @@ final class RunPages
             : " Warning: the chosen profile backs up $theirs, this site is $ours. Is it the right one?";
     }
 
-    private function backupStatement(Site $site): string
+    public function backupStatement(Site $site): string
     {
         if ($site->backup === NoBackup::NAME) {
             return '<p class="notice warning">There is <strong>no backup</strong>: this site is set to be updated without one. '
@@ -459,7 +459,7 @@ final class RunPages
         return $chosen;
     }
 
-    private static function component(Inventory $inventory, Component $c): string
+    public static function component(Inventory $inventory, Component $c): string
     {
         $kind = Classifier::classify($inventory->system, $c)->value;
 

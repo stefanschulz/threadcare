@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Web;
+
+use ThreadCare\Site\Site;
+use ThreadCare\Site\SiteStore;
+use ThreadCare\Updating\Choice;
+use ThreadCare\Updating\Hindrance;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\RunStore;
+
+/**
+ * All pending updates of all sites on one page, to choose from across sites (docs/PHASE3C.md 2.1 and 2.2). What may be
+ * chosen is {@see Choice}'s answer, the same as on the page of a site.
+ */
+final class UpdatesPage
+{
+    /** What the quick choices tick, by the kinds of update. */
+    private const PICKS = ['patch' => ['patch'], 'minor' => ['patch', 'minor']];
+
+    /** Numbers the boxes of the page: the request holds a field for each. */
+    private int $field = 0;
+
+    public function __construct(
+        private readonly SiteStore $store,
+        private readonly RunStore $runs,
+        private readonly RunPages $updates,
+        private readonly Request $request,
+        private readonly string $csrf,
+    ) {
+    }
+
+    public function render(string $flash): string
+    {
+        $pick = (string) $this->request->post('pick');
+        // a stray Enter keeps what is ticked
+        $pick = $pick === 'keep' ? '' : $pick;
+        $ticked = $pick === '' ? $this->selected() : [];
+        $blocks = '';
+        foreach ($this->sites() as [$site, $choice]) {
+            $blocks .= $this->block($site, $choice, $pick, $ticked);
+        }
+        if ($blocks === '') {
+            return ($flash === '' ? '' : Html::notice($flash, 'ok')) . '<p>No site has a pending update.</p>';
+        }
+
+        return ($flash === '' ? '' : Html::notice($flash, 'ok'))
+            . '<form method="post" action="?page=pending">' . Html::token($this->csrf)
+            // Enter in the page must not do a quick choice or start anything
+            . '<button hidden name="pick" value="keep" tabindex="-1" aria-hidden="true"></button>'
+            . '<div class="bulk"><span>Tick:</span><button name="pick" value="patch">patches</button><button name="pick" value="minor">patches and minor</button>'
+            . '<button name="pick" value="none">none</button></div>'
+            . $blocks
+            . '<div class="bulk"><button formaction="?page=review">Review the selection</button></div></form>';
+    }
+
+    /**
+     * What the selection comes to, for the page of confirmation; the status is 400 when nothing is selected.
+     *
+     * @return array{string, int} the body of the page, and its status
+     */
+    public function review(): array
+    {
+        $rows = '';
+        $hidden = '';
+        $n = 0;
+        $selected = $this->selected();
+        foreach ($this->sites() as [$site, $choice]) {
+            $list = '';
+            foreach ($choice->options as $option) {
+                $inventory = $this->store->reading($site->id)->inventory;
+                if ($inventory !== null && in_array($option->key(), $selected[$site->id] ?? [], true) && $choice->has($option->key())) {
+                    $list .= '<li>' . RunPages::component($inventory, $option->component) . '</li>';
+                    $hidden .= '<input type="hidden" name="u' . $n++ . '" value="' . Html::e($site->id . '|' . $option->key()) . '">';
+                }
+            }
+            if ($list !== '') {
+                $rows .= '<section class="tile wide"><header><h2>' . Html::e($site->name) . '</h2></header><ul class="choose">' . $list . '</ul>' . $this->updates->backupStatement($site) . '</section>';
+            }
+        }
+        if ($rows === '') {
+            return ['<p>Nothing is selected.</p><p><a href="?page=pending">Back</a></p>', 400];
+        }
+
+        return ['<p>These are updated, one run for each site and the components of a site one after the other:</p>' . $rows
+            . '<form method="post" action="?page=startall">' . Html::token($this->csrf) . $hidden
+            . '<button data-busy="Starting…">Update now</button></form><p><a href="?page=pending">Do not update</a></p>', 200];
+    }
+
+    /** @return list<array{Site, Choice}> the sites that have a pending update: held ones first, then those with most */
+    private function sites(): array
+    {
+        $found = [];
+        foreach ($this->store->all() as $site) {
+            $choice = Choice::of($site, $this->store->reading($site->id), $this->runs->blocking($site->id));
+            if ($choice->hindrance !== Hindrance::Nothing) {
+                $found[] = [$site, $choice];
+            }
+        }
+        usort($found, static function (array $a, array $b): int {
+            return [(int) ($b[1]->blocking !== null), count($b[1]->options), $a[0]->name] <=> [(int) ($a[1]->blocking !== null), count($a[1]->options), $b[0]->name];
+        });
+
+        return $found;
+    }
+
+    /**
+     * What is ticked, by site: a field each, "site|kind id".
+     *
+     * @return array<string, list<string>>
+     */
+    private function selected(): array
+    {
+        $selected = [];
+        foreach ($this->request->post as $name => $value) {
+            if (preg_match('/^u\d+$/D', (string) $name) === 1 && str_contains($value, '|')) {
+                [$site, $key] = explode('|', $value, 2);
+                $selected[$site][] = $key;
+            }
+        }
+
+        return $selected;
+    }
+
+    /** @param array<string, list<string>> $ticked */
+    private function block(Site $site, Choice $choice, string $pick, array $ticked): string
+    {
+        $name = Html::e($site->name);
+        $head = '<header><h2><a href="?page=site&amp;id=' . Html::e($site->id) . '">' . $name . '</a></h2></header>';
+        $why = match ($choice->hindrance) {
+            Hindrance::Blocked => $this->blockedText($site, $choice->blocking),
+            Hindrance::OldConnector => '<p class="notice warning">The connector of this site is too old to update. Install its newest version.</p>',
+            Hindrance::NoBackup => '<p class="notice warning">No backup source is chosen. <a href="?page=site&amp;id=' . Html::e($site->id) . '">Choose one on the site’s page</a>, in the box <em>Updates</em>.</p>',
+            default => '',
+        };
+        $inventory = $this->store->reading($site->id)->inventory;
+        $rows = '';
+        foreach ($choice->options as $option) {
+            $on = $choice->hindrance === null && $option->allowed && match ($pick) {
+                '' => in_array($option->key(), $ticked[$site->id] ?? [], true),
+                'patch', 'minor' => in_array($option->kind, self::PICKS[$pick], true),
+                default => false,
+            };
+            $box = $choice->hindrance === null && $option->allowed
+                ? '<input type="checkbox" name="u' . $this->field++ . '" value="' . Html::e($site->id . '|' . $option->key()) . '"' . ($on ? ' checked' : '') . '> '
+                : '<input type="checkbox" disabled> ';
+            $rows .= '<li><label class="check">' . $box . ($inventory === null ? '' : RunPages::component($inventory, $option->component)) . '</label>'
+                . ($choice->hindrance === null && !$option->allowed ? '<small>The site does not allow this update.</small>' : '') . '</li>';
+        }
+
+        return '<section class="tile wide">' . $head . $why . '<ul class="choose">' . $rows . '</ul></section>';
+    }
+
+    private function blockedText(Site $site, ?Run $run): string
+    {
+        $text = $run?->state === Run::RUNNING ? 'An update of this site is running.' : 'An update failed and waits for you.';
+
+        return '<p class="notice warning">' . $text . ' <a href="?page=run&amp;id=' . Html::e($site->id) . ($run === null ? '' : '&amp;run=' . Html::e($run->id)) . '">Show it</a></p>';
+    }
+}

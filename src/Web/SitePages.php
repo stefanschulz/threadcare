@@ -52,6 +52,19 @@ final class SitePages
 
             return $this->cronPage();
         }
+        if ($page === 'pending' || $page === 'review') {
+            $all = new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf);
+            if ($page === 'review') {
+                if (!$post) {
+                    return Response::redirect('?page=pending');
+                }
+                [$body, $status] = $all->review();
+
+                return $this->page('Update', $body, $status, 'pending');
+            }
+
+            return $this->page('Updates', $all->render($flash), nav: 'pending');
+        }
         if ($page === 'schedule') {
             $schedule = new SchedulePage($this->store, $this->updates->runs, $this->updates->timing, $this->cron, $this->request, $this->csrf);
             if ($post) {
