@@ -1,6 +1,6 @@
 # Stage 4: installing and updating ThreadCare itself
 
-Status: **planned (2026-12-15), decisions of section 7.1 settled.**
+Status: **planned (2026-12-15), decisions of section 7.1 settled; work package 1 of 10 built.**
 
 ThreadCare updates other programs and cannot yet update itself. Today it is a folder with `composer install --no-dev` that is uploaded and, for a new version, replaced by hand ([INSTALL.md](../INSTALL.md), "Keeping it"). A half-replaced folder, a forgotten `composer install` or a lost `data/` break an installation that is supposed to look after other people's sites. This stage gives ThreadCare what ThreadSafe has had since its phase 7 ([`../threadsafe/docs/PHASE7.md`](../../threadsafe/docs/PHASE7.md)): a release package, a layout that makes a switch of versions one atomic step, a web installer, and an update from the web interface that checks, switches and rolls back. The design is copied from there and adapted (CONCEPT 12.2, point 1: copy first, make a library when both have settled). Further backup sources, which stood here before, move to "later" in [CONCEPT.md](CONCEPT.md) section 10.
 
@@ -15,7 +15,7 @@ A release package built by a tool is installed on a clean Docker host with PHP's
 - `Version::CURRENT` is stamped at the build; the tag `vX.Y.Z` must equal it. Releases below 1.0.0 are marked pre-release on GitHub.
 - `php tools/build-release.php --version=X.Y.Z` makes `threadcare-X.Y.Z.zip` (program files, the autoloader of `composer install --no-dev`, `public/`, the built connectors from `dist/`, `release.json`) and `threadcare-install.php` (2.3). `release.json` holds the version, the data format (2.5) and the SHA-256 of every file. Builds are reproducible: the same sources give the same bytes.
 - Next to them `SHA256SUMS`. Nothing is signed in this stage; the sum comes from the release page of the repository, which the person trusts as they trust the download.
-- A package stays small (the program is about 1 MB with the connectors) so that it passes the usual upload limits (2 MB `upload_max_filesize`).
+- A package stays small (under 0.5 MB with the connectors, section 8) so that it passes the usual upload limits (2 MB `upload_max_filesize`).
 
 ### 2.2 The layout on a host
 
@@ -39,7 +39,7 @@ A release package built by a tool is installed on a clean Docker host with PHP's
 
 ### 2.4 The preflight, shared
 
-One list of checks, used by the installer, the update and `bin/threadcare doctor`: PHP 8.4 or newer, `json`, `mbstring`, `openssl`; the home and `data/` writable; `allow_url_fopen` or the stream wrapper ThreadCare needs for HTTPS; `max_execution_time` and the memory for the update steps; the rewrite of the cron address; free space for a second release. Each check says what it found and what to do.
+One list of checks, used by the installer, the update and `bin/threadcare doctor`: PHP 8.4 or newer, `json`, `mbstring`, `openssl`, `zlib` (a ZIP is read with it, section 8); the home and `data/` writable; `allow_url_fopen` or the stream wrapper ThreadCare needs for HTTPS; `max_execution_time` and the memory for the update steps; the rewrite of the cron address; free space for a second release. Each check says what it found and what to do.
 
 ### 2.5 The update from the web interface
 
@@ -74,9 +74,9 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 
 ## 4. Work packages
 
-1. **Spikes:** what the stub and the layout need on common hosts (a home outside the document root, `.htaccess`, opcache after a pointer change, upload limits, a single file that is also a ZIP), read against ThreadSafe's findings ([`PHASE7.md`](../../threadsafe/docs/PHASE7.md) section 8 and the field test). The plan text is corrected where a spike says so.
+1. **Spikes (built, results in section 8):** what the stub and the layout need on common hosts (a home outside the document root, `.htaccess`, opcache after a pointer change, upload limits, a single file that is also a ZIP), read against ThreadSafe's findings ([`PHASE7.md`](../../threadsafe/docs/PHASE7.md) section 8 and the field test). The plan text is corrected where a spike says so.
 2. **The release build:** `tools/build-release.php`, `release.json`, reproducibility, `tools/test-release.php`.
-3. **The layout:** `Home` (the pointer), the stub, static files through it, the clone fallback, `data/version.json`.
+3. **The layout:** `Home` (the pointer), the stub, static files through it, the clone fallback, `data/version.json`, and `<home>/bin/threadcare`, the launcher that the crontab line names (section 8, point 5).
 4. **The shared preflight and `doctor`.**
 5. **The web installer** and the single file.
 6. **The update:** the section on *System*, `self-update`, the steps of 2.5, the migrations, the rollback.
@@ -121,3 +121,16 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 | 1 | Where does the home go by default | `<document root>/../threadcare-home` if writable, else inside the document root, closed |
 | 2 | Are the connector packages part of a release | Yes: one version number to look at, and the page tells which connector version they carry |
 | 3 | Name of the command | `self-update`, because `update` is for sites |
+
+## 8. Findings of work package 1 (spikes)
+
+**Done 2026-12-15.** `tools/spikes/install/package.php` (packing, a ZIP behind a stub, reading, the pointer) and `tools/spikes/install/probe.php` (a probe of a host for the layout, written for old PHP; **for the owner to run on the host of the field test**: put it in the document root and open it, or `php probe.php`). Measured in the `tools` container (PHP 8.4.25, local disk): the numbers say what the PHP part costs, not what a host does. ThreadSafe's findings ([`PHASE7.md`](../../threadsafe/docs/PHASE7.md) section 8) were read in full and hold for ThreadCare too; what the spikes added is below.
+
+1. **The reference PHP has no ZIP extension** (`zip` absent, `zlib` and `phar` present), and a host may have none either. The installer and the update must read a ZIP themselves, with `gzinflate()` from zlib. A reader of the central directory is 25 lines, a writer for the build 30 (the spike has both and they are byte-compatible with `unzip`). ThreadSafe's `ZipReader` and `ZipWriter` (930 lines: resume, ZIP64, parts) are far more than this stage needs and are **not copied**; "copy first" of the plan holds for the design, not for these classes. **Change:** `zlib` joins `json`, `mbstring` and `openssl` in the requirements, in `composer.json` and in the preflight.
+2. **The package is small:** 141 files, 1.26 MB, **0.37 MB as a ZIP** (level 9), with the autoloader of `composer install --no-dev`, the connectors not counted. Packing takes 0.6 s, reading and inflating all of it 0 s and 1.1 MB of memory, writing 141 files 0.02 s on a local disk (ThreadSafe saw 2.2 s on the bind mount of Docker for Windows: the extraction still goes in steps that watch the time). **Change** to 2.1: "about 1 MB" becomes "under 0.5 MB with the connectors".
+3. **A ZIP behind a PHP stub works only with the offsets shifted** by the length of the stub: put together plainly, `unzip -t` warns ("512 extra bytes at beginning") and a reader that follows the offsets fails; written for the stub's length (the stub padded to a fixed 512 bytes first), `unzip -t` reports no error and the reader returns every entry equal to its file (141 of 141). The stub stops at `__halt_compiler();`, and the ZIP behind it is never parsed as PHP.
+4. **The pointer** is replaced by `rename()`, also over a read-only (0444) file, and read with `file_get_contents()`, never included (opcache with `validate_timestamps=0` would keep an old one). It stays `current.php` with a first line that ends the script (`<?php http_response_code(404); exit; ?>`) and the data as JSON after it; included as a web request would, it ends at once. **Change** to 2.2: the format of the pointer.
+5. **Two places of the program name the directory of the running release** and must go through the pointer: `public/index.php` and `bin/threadcare` both take `vendor/` and `data/` from `dirname(__DIR__)`. And **the crontab line** that the page *System > Cron* proposes (`SitePages`) names `bin/threadcare` by its path: a path inside `releases/0.1.0/` would stop working at the next update. **Change** to work package 3: `<home>/bin/threadcare`, a launcher that reads the pointer as the web stub does, and the page proposes that path. `Html::asset` (`?v=` from the file's time) keeps working, because the stub serves the files of the active release.
+6. **The connector packages** (`dist/`) are read by no code of the web application; they are files for a person to install on a site. A release builds them with `tools/build-connector.php` (which uses `PharData`, so the build host needs `phar`) and carries them; `INSTALL.md` stops asking people to build them.
+
+**Left for the field test,** with the probe: `open_basedir`, whether the parent of the document root is writable, the upload limits and opcache of the real host, the cost of a PHP process for each static file (the interface has `app.css`, `app.js`, the favicon and eight fonts; with `immutable` and `?v=` each is fetched once per version, and the copy into the document root stays the fallback).
