@@ -90,6 +90,18 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertSame(2, $this->command([])[0]);
     }
 
+    public function testDoctorSaysWhatThisHostAllowsAndSucceedsWhenItCanRunThreadCare(): void
+    {
+        $out = fopen('php://memory', 'w+');
+        self::assertNotFalse($out);
+        $code = (new Application(new SiteStore($this->directory), $this, STDIN, $out, null, $this->directory, sys_get_temp_dir()))->run(['doctor']);
+        $out = (string) stream_get_contents($out, -1, 0);
+
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('ok      PHP: ' . PHP_VERSION, $out);
+        self::assertStringContainsString('Extension zlib: loaded', $out);
+        self::assertStringContainsString('This host can run ThreadCare.', $out);
+    }
     /**
      * @param list<string> $args
      * @return array{int, string}

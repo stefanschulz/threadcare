@@ -19,4 +19,5 @@ exit((new ThreadCare\Cli\Application(
     STDOUT,
     new ThreadCare\Schedule\Cron($data),
     $data,
+    ThreadCare\Release\Home::base(dirname(__DIR__)),
 ))->run(array_slice($argv, 1)));

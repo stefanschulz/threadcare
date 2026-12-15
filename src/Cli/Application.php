@@ -13,6 +13,8 @@ use ThreadCare\Mail\MailFailed;
 use ThreadCare\Mail\MailSettings;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Protocol\Pairing;
+use ThreadCare\Release\Check;
+use ThreadCare\Release\Preflight;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\StreamTransport;
@@ -57,6 +59,7 @@ final class Application
         threadcare admin password                            set the password of the web interface (asked for, or from stdin)
         threadcare admin two-factor off                      the way back when the phone is lost
         threadcare mail summary                              send the summary now (set up in the web interface)
+        threadcare doctor                                    what this host allows: PHP, extensions, rights, limits
 
         TEXT;
 
@@ -73,6 +76,7 @@ final class Application
         private $out,
         private readonly ?Cron $cron = null,
         private readonly ?string $data = null,
+        private readonly ?string $home = null,
     ) {
         $this->checker = new Checker($store, $transport);
     }
@@ -107,6 +111,7 @@ final class Application
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
             $args === ['admin', 'two-factor', 'off'] && $this->data !== null => $this->factorOff($this->data),
             $args === ['mail', 'summary'] && $this->data !== null => $this->mailSummary($this->data),
+            $args === ['doctor'] && $this->data !== null => $this->doctor($this->home ?? dirname($this->data), $this->data),
             default => $this->fail(self::USAGE),
         };
     }
@@ -398,6 +403,26 @@ final class Application
         $this->line($was ? 'The second factor is off. It is set up again at the next login.' : 'The second factor was not on.');
 
         return 0;
+    }
+
+    private function doctor(string $home, string $data): int
+    {
+        $checks = Preflight::run(Preflight::facts($home, $data), $home, $data);
+        foreach ($checks as $check) {
+            $mark = match ($check->status) {
+                Check::OK => 'ok     ',
+                Check::WARNING => 'WARNING',
+                default => 'FAILED ',
+            };
+            $this->line($mark . ' ' . $check->name . ': ' . $check->found);
+            if ($check->advice !== '') {
+                $this->line('        ' . $check->advice);
+            }
+        }
+        $ready = Preflight::ready($checks);
+        $this->line($ready ? 'This host can run ThreadCare.' : 'This host cannot run ThreadCare yet: see what FAILED.');
+
+        return $ready ? 0 : 1;
     }
 
     private function mailSummary(string $data): int

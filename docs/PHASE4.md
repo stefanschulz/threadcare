@@ -1,6 +1,6 @@
 # Stage 4: installing and updating ThreadCare itself
 
-Status: **planned (2026-12-15), decisions of section 7.1 settled; work packages 1 to 3 of 10 built.**
+Status: **planned (2026-12-15), decisions of section 7.1 settled; work packages 1 to 4 of 10 built.**
 
 ThreadCare updates other programs and cannot yet update itself. Today it is a folder with `composer install --no-dev` that is uploaded and, for a new version, replaced by hand ([INSTALL.md](../INSTALL.md), "Keeping it"). A half-replaced folder, a forgotten `composer install` or a lost `data/` break an installation that is supposed to look after other people's sites. This stage gives ThreadCare what ThreadSafe has had since its phase 7 ([`../threadsafe/docs/PHASE7.md`](../../threadsafe/docs/PHASE7.md)): a release package, a layout that makes a switch of versions one atomic step, a web installer, and an update from the web interface that checks, switches and rolls back. The design is copied from there and adapted (CONCEPT 12.2, point 1: copy first, make a library when both have settled). Further backup sources, which stood here before, move to "later" in [CONCEPT.md](CONCEPT.md) section 10.
 
@@ -78,7 +78,7 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 1. **Spikes (built, results in section 8):** what the stub and the layout need on common hosts (a home outside the document root, `.htaccess`, opcache after a pointer change, upload limits, a single file that is also a ZIP), read against ThreadSafe's findings ([`PHASE7.md`](../../threadsafe/docs/PHASE7.md) section 8 and the field test). The plan text is corrected where a spike says so.
 2. **The release build (built, section 9):** `tools/build-release.php`, `release.json`, reproducibility, `tools/test-release.php`.
 3. **The layout (built, section 9):** `Home` (the pointer), the stub, static files through it, the clone fallback, `data/version.json`, and `<home>/bin/threadcare`, the launcher that the crontab line names (section 8, point 5).
-4. **The shared preflight and `doctor`.**
+4. **The shared preflight and `doctor` (built, section 9).**
 5. **The web installer** and the single file.
 6. **The update:** the section on *System*, `self-update`, the steps of 2.5, the migrations, the rollback.
 7. **The release workflow,** `CHANGELOG.md`, the first release candidate.
@@ -157,3 +157,11 @@ Changes against the plan above: **the pointer holds the release only**, not its 
 `data/version.json` (`{"dataFormat": 1, "program": "X.Y.Z"}`): both entry points call `DataVersion::guard()` first; data of a newer format, or a file that cannot be read, stops the web interface (500 with the reason) and the command line (exit 1) before anything is touched. A missing file is written (only when `data/` exists and is writable; a failure to write is no error); **an existing file is never rewritten at the start**: moving `program` forward belongs to the update with its migrations (work package 6).
 
 Proof: `HomeTest` and `DataVersionTest` (15 tests: the pointer is replaced by rename also over a read-only one, ends the script when fetched as a page, a bad pointer names nothing, only a version names a directory, the stub is still PHP with the home in it, the launcher starts the active release and says when there is none, the formats); `php tools/test-release.php` (now 27 checks) builds two versions, lays them out as the installer will (home with `releases/`, pointer, launcher, a document root with the stub only), runs the command line and the web interface through them, serves the static files (type, immutable, 304, fonts, nothing outside the whitelist), switches the version by rewriting the pointer and back, and refuses newer data on both entries; `web-run-test.sh` (40 ok) shows that a clone works as before.
+
+### Work package 4: the shared preflight and `doctor`
+
+`src/Release/Preflight.php` and `Check.php`: `Preflight::facts($home, $data)` reads what this PHP and these directories allow, `Preflight::run($facts, ...)` turns facts into a list of checks, each `ok`, `warning` (it goes on, but look) or `failure` (it must not go on), with what it found and what to do. Working on facts is what lets every case be tried without a host that has it. The checks: PHP 8.4 or newer; the extensions `json`, `mbstring`, `openssl`, `zlib`; reaching the sites (`allow_url_fopen` on and an `https` stream, which is how `StreamTransport` reads them); the home and `data/` writable (a `data/` that does not exist yet is fine when its parent is writable); `open_basedir`, which must contain both; free space (about 50 MB for a second release, warning); time per request (under 20 s, warning), memory (under 64 MB, warning), the upload limit against a release (under 1 MB, warning). `threadcare doctor` prints them, with the advice under a line that is not ok, and exits 1 when something failed. The installer (work package 5) and the update (6) call `Preflight::run` the same way and add what only they can ask: the installer that `data/` cannot be fetched through the web, the update the requirements that the new release brings.
+
+Left out of the plan's list: the rewrite of the cron address (a shell cannot see what the web server rewrites; the installer tests the address through the web) and anything about opcache (the pointer is read as text, so it does not matter).
+
+Proof: `PreflightTest` (12 tests, one per check and for the sizes, plus this host) and one test of the command; `php bin/threadcare doctor` in the tools container.
