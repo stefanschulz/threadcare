@@ -23,6 +23,8 @@ final class ReleaseTest extends TestCase
         $this->put('public/app.css', 'body{}');
         $this->put('src/Core/Version.php', "<?php\nfinal class Version\n{\n    public const string CURRENT = '0.1.0-dev';\n}\n");
         $this->put('src/Other.php', '<?php // other');
+        $this->put('stub/index.php', '<?php // stub');
+        $this->put('stub/threadcare', '<?php // launcher');
         $this->put('satellites/shared/Shared.php', '<?php // shared');
         $this->put('satellites/joomla/plg_system_threadcare/threadcare.xml', '<extension><version>1.2.3</version></extension>');
         $this->put('satellites/joomla/plg_system_threadcare/threadcare.php', '<?php // joomla');
@@ -52,7 +54,7 @@ final class ReleaseTest extends TestCase
         $package = $this->builder()->build('1.0.0');
         $names = array_keys(ZipReader::fromBytes($package->bytes)->files());
 
-        foreach (['bin/threadcare', 'public/index.php', 'src/Other.php', 'satellites/shared/Shared.php', 'vendor/autoload.php', 'vendor/composer/x.php',
+        foreach (['bin/threadcare', 'public/index.php', 'stub/index.php', 'stub/threadcare', 'src/Other.php', 'satellites/shared/Shared.php', 'vendor/autoload.php', 'vendor/composer/x.php',
             'INSTALL.md', 'docs/WEB.md', 'release.json', 'connectors/plg_system_threadcare-1.2.3.zip', 'connectors/threadcare-connector-wordpress-4.5.6.zip'] as $expected) {
             self::assertContains($expected, $names);
         }

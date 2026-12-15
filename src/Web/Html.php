@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Web;
 
 use ThreadCare\Core\Version;
+use ThreadCare\Release\Home;
 
 /** The frame of every page. Addresses are relative ("?page=..."), so that any directory and any server works. */
 final class Html
@@ -117,7 +118,8 @@ final class Html
     /** The address of a file of public/, new with every change of it, so that no browser goes on with an old one. */
     private static function asset(string $file): string
     {
-        return $file . '?v=' . (int) @filemtime(dirname(__DIR__, 2) . "/public/$file");
+        // in a release the version says it; from a checkout the change of the file does
+        return $file . '?v=' . (Home::isInstalled() ? Version::CURRENT : (string) (int) @filemtime(dirname(__DIR__, 2) . "/public/$file"));
     }
 
     /** A button with a pencil that opens the {@see editor()} of the same id. */

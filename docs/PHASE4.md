@@ -1,6 +1,6 @@
 # Stage 4: installing and updating ThreadCare itself
 
-Status: **planned (2026-12-15), decisions of section 7.1 settled; work packages 1 and 2 of 10 built.**
+Status: **planned (2026-12-15), decisions of section 7.1 settled; work packages 1 to 3 of 10 built.**
 
 ThreadCare updates other programs and cannot yet update itself. Today it is a folder with `composer install --no-dev` that is uploaded and, for a new version, replaced by hand ([INSTALL.md](../INSTALL.md), "Keeping it"). A half-replaced folder, a forgotten `composer install` or a lost `data/` break an installation that is supposed to look after other people's sites. This stage gives ThreadCare what ThreadSafe has had since its phase 7 ([`../threadsafe/docs/PHASE7.md`](../../threadsafe/docs/PHASE7.md)): a release package, a layout that makes a switch of versions one atomic step, a web installer, and an update from the web interface that checks, switches and rolls back. The design is copied from there and adapted (CONCEPT 12.2, point 1: copy first, make a library when both have settled). Further backup sources, which stood here before, move to "later" in [CONCEPT.md](CONCEPT.md) section 10.
 
@@ -21,12 +21,13 @@ A release package built by a tool is installed on a clean Docker host with PHP's
 
 ```
 <home>/                 the home of the installation, outside the document root if the host allows
-  current.php           the pointer: <?php return ['release' => '0.1.0', 'path' => '.../releases/0.1.0'];
+  current.php           the pointer: a first line that ends the script, then {"release":"0.1.0"} (section 8, point 4)
+  bin/threadcare        the launcher: reads the pointer and starts bin/threadcare of that release; the crontab line names it
   releases/0.1.0/       one release, all of it
   releases/0.1.1/
   data/                 as today; THREADCARE_DATA may still point elsewhere
   updates/              uploaded packages, until verified
-<document root>/        public/: index.php is a stub that reads the pointer as text (not by include, so that opcache cannot hold an old one) and runs the public/index.php of that release
+<document root>/        index.php, the stub: reads the pointer as text (not by include, so that opcache cannot hold an old one), serves the static files of that release and runs its public/index.php
 ```
 
 - The static files of a release (`app.css`, `app.js`, the favicon) are served through the stub with `?v=` as now, so that the document root never holds files of a version.
@@ -76,7 +77,7 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 
 1. **Spikes (built, results in section 8):** what the stub and the layout need on common hosts (a home outside the document root, `.htaccess`, opcache after a pointer change, upload limits, a single file that is also a ZIP), read against ThreadSafe's findings ([`PHASE7.md`](../../threadsafe/docs/PHASE7.md) section 8 and the field test). The plan text is corrected where a spike says so.
 2. **The release build (built, section 9):** `tools/build-release.php`, `release.json`, reproducibility, `tools/test-release.php`.
-3. **The layout:** `Home` (the pointer), the stub, static files through it, the clone fallback, `data/version.json`, and `<home>/bin/threadcare`, the launcher that the crontab line names (section 8, point 5).
+3. **The layout (built, section 9):** `Home` (the pointer), the stub, static files through it, the clone fallback, `data/version.json`, and `<home>/bin/threadcare`, the launcher that the crontab line names (section 8, point 5).
 4. **The shared preflight and `doctor`.**
 5. **The web installer** and the single file.
 6. **The update:** the section on *System*, `self-update`, the steps of 2.5, the migrations, the rollback.
@@ -146,3 +147,13 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 Decisions taken while building: the connector archives in a release are made by the new writer, so they are reproducible; `tools/build-connector.php` (PharData) stays as it is for the stack and may use the same code later. `composer.json` now requires `ext-zlib` (`composer.lock` refreshed with `composer update --lock`, no package changed). The installer (work package 5) adds the stub in front of the same bytes: only the base of `ZipWriter` differs.
 
 Proof: `ZipTest` and `ReleaseTest` (45 tests: read back, same bytes, `unzip -t`, behind a stub with and without the shift, every unsafe name, a link, a damaged entry, an encrypted one, what a release holds and leaves out, the stamp, the connectors, a changed, a missing and an extra file); `php tools/test-release.php` (11 checks) in the tools container.
+
+### Work package 3: the layout
+
+`stub/index.php` (the stub of the document root; the installer writes the path of the home into its first line), `stub/threadcare` (the launcher, `<home>/bin/threadcare`) and `src/Release/Home.php`, `DataVersion.php`. Both small files read the pointer as text with no autoloader and say so in plain words when there is no release to start; the stub also serves the static files of the active release: a whitelist (`app.css`, `app.js`, `favicon.svg`, `fonts/<name>`), `Content-Type`, `ETag`, `Cache-Control: public, max-age=31536000, immutable` when the request has `?v=` and `no-cache` without it, 304 for a browser that has the file. Both define `THREADCARE_HOME`; `public/index.php` and `bin/threadcare` take `data/` from it (`THREADCARE_DATA` still wins) and find their own program by their place (`dirname(__DIR__)`), so a release needs no change when it is moved. From a clone nothing is defined and everything works as before.
+
+Changes against the plan above: **the pointer holds the release only**, not its path (`releases/<release>` is derived, so a moved home needs no change and a path in the pointer cannot be made to point anywhere); `Html::asset` asks for the files of a release with `?v=<version>` (from a clone still with the time of the file); the crontab line of *System > Cron* names `<home>/bin/threadcare` (`Home::command()`), which survives an update; the launcher needs no special handling of the shebang line of the real command (PHP skips it in an included file).
+
+`data/version.json` (`{"dataFormat": 1, "program": "X.Y.Z"}`): both entry points call `DataVersion::guard()` first; data of a newer format, or a file that cannot be read, stops the web interface (500 with the reason) and the command line (exit 1) before anything is touched. A missing file is written (only when `data/` exists and is writable; a failure to write is no error); **an existing file is never rewritten at the start**: moving `program` forward belongs to the update with its migrations (work package 6).
+
+Proof: `HomeTest` and `DataVersionTest` (15 tests: the pointer is replaced by rename also over a read-only one, ends the script when fetched as a page, a bad pointer names nothing, only a version names a directory, the stub is still PHP with the home in it, the launcher starts the active release and says when there is none, the formats); `php tools/test-release.php` (now 27 checks) builds two versions, lays them out as the installer will (home with `releases/`, pointer, launcher, a document root with the stub only), runs the command line and the web interface through them, serves the static files (type, immutable, 304, fonts, nothing outside the whitelist), switches the version by rewriting the pointer and back, and refuses newer data on both entries; `web-run-test.sh` (40 ok) shows that a clone works as before.

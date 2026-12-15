@@ -7,6 +7,7 @@ namespace ThreadCare\Web;
 use Closure;
 use InvalidArgumentException;
 use ThreadCare\Protocol\Pairing;
+use ThreadCare\Release\Home;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
@@ -133,7 +134,7 @@ final class SitePages
         $base = str_ends_with($base, '/cron') ? '' : $base;
         $address = ($this->request->https ? 'https://' : 'http://') . $this->request->header('host') . $base . $this->cron->path();
         $last = $this->cron->lastCall();
-        $command = '*/10 * * * * php ' . dirname(__DIR__, 2) . '/bin/threadcare cron';
+        $command = '*/10 * * * * php ' . Home::command(dirname(__DIR__, 2)) . ' cron';
         $body = Html::systemTabs('cron')
             . ($last === null ? '<p class="notice warning">The cron address has not been called yet.</p>' : '<p>Last call: ' . Html::time($last) . '</p>')
             . AutomaticPage::cronHint($this->store, $this->updates->timing, $this->cron)

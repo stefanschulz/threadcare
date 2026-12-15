@@ -17,7 +17,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | stage 3 | automatic updates by rule ([docs/PHASE3.md](docs/PHASE3.md)) | built (all 7 packages) |
 | stage 3b | the schedule of all sites ([docs/PHASE3B.md](docs/PHASE3B.md)) | built |
 | stage 3c | all pending updates on one page ([docs/PHASE3C.md](docs/PHASE3C.md)) | built (all 4 packages) |
-| stage 4 | installing and updating ThreadCare itself ([docs/PHASE4.md](docs/PHASE4.md)) | planned, packages 1 and 2 of 10 built |
+| stage 4 | installing and updating ThreadCare itself ([docs/PHASE4.md](docs/PHASE4.md)) | planned, packages 1 to 3 of 10 built |
 
 Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), released with ThreadSafe 1.5.0; the stack runs ThreadSafe from its source.
 
@@ -55,7 +55,8 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 | `bin/threadcare` | command line (`src/Cli/`) |
 | `tests/Unit`, `tests/Integration` | PHPUnit; integration tests need the stack |
 | `tests/stack/` | scripts that set up the Docker test sites |
-| `src/Release/` | the release package: ZIP writer and reader, manifest, builder (stage 4) |
+| `src/Release/` | the release package and the layout of a home: ZIP writer and reader, manifest, builder, pointer, data format (stage 4) |
+| `stub/` | the stub of the document root and the launcher of a home (stage 4) |
 | `tools/spikes/` | throw-away code of the spikes |
 | `.docker/` | the development stack |
 | `data/` | working data of a running instance (ignored) |

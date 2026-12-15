@@ -19,7 +19,7 @@ final class ReleaseBuilder
     public const int TIME = 1767225600;
 
     /** What of the repository goes into a release: directories and single files. */
-    private const array PROGRAM = ['bin', 'public', 'satellites', 'src'];
+    private const array PROGRAM = ['bin', 'public', 'satellites', 'src', 'stub'];
     private const array FILES = ['.htaccess', 'composer.json', 'LICENSE', 'README.md', 'INSTALL.md', 'CHANGELOG.md', 'docs/WEB.md', 'docs/CONNECTOR.md'];
     private const array EXECUTABLE = ['bin/threadcare'];
 

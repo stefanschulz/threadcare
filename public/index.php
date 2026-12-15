@@ -3,7 +3,8 @@
 /**
  * The only entry point of the web interface. Point the document root of the web server at this directory; everything else of
  * ThreadCare then cannot be fetched at all. The cron address and the web interface
- * start here.
+ * start here. In an installation from a release the document root holds the stub instead (stub/index.php), which defines
+ * THREADCARE_HOME and then starts this file of the active release.
  */
 declare(strict_types=1);
 
@@ -23,7 +24,13 @@ if (!is_file($autoload)) {
 }
 require $autoload;
 
-$data = getenv('THREADCARE_DATA') ?: dirname(__DIR__) . '/data';
+$data = getenv('THREADCARE_DATA') ?: ThreadCare\Release\Home::base(dirname(__DIR__)) . '/data';
+$refusal = ThreadCare\Release\DataVersion::guard($data);
+if ($refusal !== null) {
+    http_response_code(500);
+    echo $refusal, "\n";
+    exit;
+}
 try {
     (new ThreadCare\Web\FrontController($data))->handle(ThreadCare\Web\Request::fromGlobals())->send();
 } catch (Throwable $e) {

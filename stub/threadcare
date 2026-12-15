@@ -1,0 +1,24 @@
+<?php
+
+// The command line of ThreadCare as the home has it: bin/threadcare in the home, the file that the crontab line names. It reads
+// the pointer current.php as the stub of the web interface does and starts the command line of the release that is active, with
+// the data of the home. Nothing in it changes with a release.
+$home = dirname(__DIR__);
+
+$release = null;
+$pointer = @file_get_contents($home . '/current.php');
+if ($pointer !== false && strpos($pointer, "\n") !== false) {
+    $data = json_decode(substr($pointer, strpos($pointer, "\n") + 1), true);
+    if (is_array($data) && isset($data['release']) && is_string($data['release'])
+        && preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/', $data['release']) === 1) {
+        $release = $data['release'];
+    }
+}
+$entry = $home . '/releases/' . $release . '/bin/threadcare';
+if ($release === null || !is_file($entry)) {
+    fwrite(STDERR, "ThreadCare has no release to start: the pointer or the release directory is missing in $home.\n");
+    exit(1);
+}
+
+define('THREADCARE_HOME', $home);
+require $entry;

@@ -5,7 +5,12 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-$data = getenv('THREADCARE_DATA') ?: dirname(__DIR__) . '/data';
+$data = getenv('THREADCARE_DATA') ?: ThreadCare\Release\Home::base(dirname(__DIR__)) . '/data';
+
+if (($refusal = ThreadCare\Release\DataVersion::guard($data)) !== null) {
+    fwrite(STDERR, $refusal . "\n");
+    exit(1);
+}
 
 exit((new ThreadCare\Cli\Application(
     new ThreadCare\Site\SiteStore($data),
