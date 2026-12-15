@@ -52,6 +52,16 @@ final class SitePages
 
             return $this->cronPage();
         }
+        if ($page === 'schedule') {
+            $schedule = new SchedulePage($this->store, $this->updates->runs, $this->updates->timing, $this->cron, $this->request, $this->csrf);
+            if ($post) {
+                $session['flash'] = $schedule->apply();
+
+                return Response::redirect('?page=schedule');
+            }
+
+            return $this->page('Schedule', $schedule->render(time(), $flash), nav: 'schedule');
+        }
         if ($page === 'add') {
             return $post ? $this->add($session) : $this->addForm('', '', 200);
         }

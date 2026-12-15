@@ -103,6 +103,11 @@ file_put_contents("$data/rules.html", $call('?page=updates&id=wp')[1]);
 $expect('the time zone is set under System', str_contains($call('?page=system&part=automatic', ['csrf' => $token, 'zone' => 'Europe/Berlin', 'd1' => '1', 'from' => '02:00', 'to' => '05:00'])[1], 'Saved.'));
 file_put_contents("$data/system.html", $call('?page=system&part=automatic')[1]);
 file_put_contents("$data/site.html", $call('?page=site&id=wp')[1]);
+$schedule = $call('?page=schedule')[1];
+file_put_contents("$data/schedule.html", $schedule);
+$expect('the schedule shows the site with its rules and window', str_contains($schedule, 'Times in Europe/Berlin') && str_contains($schedule, 'aria-pressed="true"') && str_contains($schedule, 'patches and minor') && str_contains($schedule, 'Mon 02:00 to 05:00'), $schedule);
+$call('?page=schedule', ['csrf' => $token, 'do' => 'off', 's_wp' => '1']);
+$expect('it turns the rules of ticked sites off', str_contains($call('?page=schedule')[1], 'Saved for 1 site.') && str_contains($call('?page=site&id=wp')[1], 'By itself'), $call('?page=schedule')[1]);
 $call('?page=edit&id=wp', ['csrf' => $token, 'part' => 'rules', 'wait' => '3']);
 $expect('the history lists it', str_contains($call('?page=updates&id=wp')[1], '2 of 2 updated'));
 

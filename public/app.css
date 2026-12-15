@@ -231,3 +231,17 @@ button.pen:hover, button.pen:focus-visible { color: inherit; }
 .choose.rules select { margin-left: auto; width: auto; }
 .days { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .5rem 0; }
 .days .check { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+
+/* the schedule: all sites at once */
+table.schedule thead th a { color: inherit; text-decoration: none; }
+table.schedule thead th a:hover { color: var(--text); }
+table.schedule td small { display: block; color: var(--faint); }
+.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0 0; }
+details.bulk { align-items: flex-start; }
+details.bulk summary { flex-basis: 100%; cursor: pointer; color: var(--accent); }
+button.power { display: inline-flex; padding: .3rem; border: 1px solid var(--line-strong); background: none; color: var(--faint); border-radius: 50%; }
+button.power.on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+/* only what is small and always the same keeps its width, so that the table keeps its shape when a switch changes */
+table.schedule th:nth-child(1), table.schedule td:nth-child(1) { width: 2.6rem; min-width: 2.6rem; }
+table.schedule th:nth-child(2), table.schedule td:nth-child(2) { width: 4rem; min-width: 4rem; }
+table.schedule th:nth-child(6), table.schedule td:nth-child(6) { width: 8rem; min-width: 8rem; white-space: nowrap; }
