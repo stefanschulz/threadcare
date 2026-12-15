@@ -263,7 +263,10 @@ final class Application
 
     private function printRun(Run $run): void
     {
-        $this->line("$run->id $run->state" . ($run->ticked === null ? '' : ' (ticked off)'));
+        $this->line("$run->id $run->state" . ($run->ticked === null ? '' : ' (ticked off)') . ($run->byRules ? ' by the rules' : ''));
+        if ($run->backupName !== '') {
+            $this->line("  backup $run->backupName");
+        }
         foreach ($run->items as $item) {
             $this->line("  $item->state  $item->kind $item->id  $item->from -> $item->to");
             foreach ($item->messages as $message) {

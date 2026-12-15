@@ -23,7 +23,7 @@ $put = static function (string $directory, array $files): void {
     }
 };
 
-foreach (['tcpatch' => '1.0.1', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1'] as $name => $offered) {
+foreach (['tcpatch' => '1.0.1', 'tcminor' => '1.1.0', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1'] as $name => $offered) {
     $files = static fn (string $version): array => ["$name.php" => "<?php\n/*\nPlugin Name: $name\nVersion: $version\n*/\n"];
     $put("$content/plugins/$name", $files('1.0.0'));
     if ($name !== 'tcbroken') {
@@ -51,7 +51,7 @@ add_filter('site_transient_update_plugins', static function ($offers) {
     if (!is_object($offers)) {
         return $offers;
     }
-    foreach (['tcpatch' => '1.0.1', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1', 'tcfatal' => '1.0.1'] as $name => $version) {
+    foreach (['tcpatch' => '1.0.1', 'tcminor' => '1.1.0', 'tcmajor' => '2.0.0', 'tcbroken' => '1.0.1', 'tcfatal' => '1.0.1'] as $name => $version) {
         $file = WP_PLUGIN_DIR . "/$name/$name.php";
         if (is_file($file) && strpos((string) file_get_contents($file), "Version: $version") === false) {
             $offers->response["$name/$name.php"] = (object) [

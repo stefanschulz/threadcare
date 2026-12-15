@@ -59,14 +59,25 @@ ThreadCare reads only, until you allow more in two places:
 
 **Backups by ThreadSafe** need ThreadSafe 1.5.0 or newer and a profile for each site there. In ThreadSafe, *System > API*: make a client for ThreadCare with these profiles and the address of ThreadSafe as ThreadCare reaches it (HTTPS). In ThreadCare, *System > Backup*: paste the pairing string, once for all sites. The clocks of both hosts may differ by two minutes at most. A new profile: add it to a new client and pair again (a client cannot be changed).
 
-Then *Read now*, choose in the box *Update* on the page of the site, confirm, and follow the run. Set up mail (next section) before: it is how you learn of a failed update of a run you do not watch. Details: [docs/WEB.md](docs/WEB.md).
+Then *Read now*, choose in the box *Update* on the page of the site, confirm, and follow the run. Set up mail (section 6) before: it is how you learn of a failed update of a run you do not watch. Details: [docs/WEB.md](docs/WEB.md).
 
 Good to know:
 
 - A step of a run can take a while. The host should allow PHP to run for some minutes, or at least not end a script at 30 seconds; a step that is cut off is asked about again.
 - Switch off other programs that update the same site by themselves (Joomla's automated core update, WordPress auto-updates, plugins such as Easy Updates Manager).
 
-## 5. Mail
+## 5. Updates by themselves
+
+Optional, and off until you turn it on for a site. Before you do:
+
+- **Switch off every other automatic update on that site:** the automated core update of Joomla, the auto-updates of WordPress, plugins such as Easy Updates Manager or HTProtect. Two programs updating the same site is how an update goes wrong unseen.
+- Have the backup choice of the site set to a profile of ThreadSafe: without a backup source nothing is updated by itself.
+- Call the cron address (section 2) at least as often as a window lasts (hourly is plenty for the default window of three hours), and set the time zone on *System > Automatic*; it is UTC until you do.
+- Set up mail (section 6): a failed update blocks the site and is mailed at once, and the summary tells what was installed.
+
+Then, on the page of the site, the tile *Updates*: turn on *By itself*, choose minor updates or patches only and the waiting time (3 days by default, counted from the first time ThreadCare saw the version offered), and look at the window. The page of the updates says for each pending update what will happen and when. Major updates always wait, unless you set that one component to *automatic*. Details: [docs/WEB.md](docs/WEB.md).
+
+## 6. Mail
 
 On the page *System*, part *Mail*: recipient, sender, daily or weekly, and `mail()` or SMTP. Send the test mail.
 

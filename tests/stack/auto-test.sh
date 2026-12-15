@@ -28,20 +28,25 @@ tc site set wp backup threadsafe:ts/wp7 >/dev/null
 tc check wp >/dev/null
 path="$(tc cron | grep -o '/cron/[a-f0-9]*' | head -1)"
 
-# rules <component id>...: on, without waiting, all day; every other pending component is left alone
+# rules <open|closed> <never|only> <component id>...: rules on (minor too), no waiting time. The window is open all day or
+# on no day at all. "never" sets the listed components to never and leaves the others to the rules by their kind; "only"
+# sets every other pending component to never.
 rules() {
     dc run --rm -T --no-deps tools php -r 'require "/app/vendor/autoload.php";
         $store = new ThreadCare\Site\SiteStore("/app/" . $argv[1]);
+        $listed = array_slice($argv, 4);
         $never = [];
         foreach ($store->reading("wp")->inventory->components as $c) {
-            if ($c->offered !== null && !in_array($c->id, array_slice($argv, 2), true)) {
+            if ($c->offered !== null && in_array($c->id, $listed, true) === ($argv[3] === "never")) {
                 $never["$c->kind $c->id"] = ThreadCare\Rules\Mode::Never;
             }
         }
         $store->saveRules("wp", new ThreadCare\Rules\Rules(true, true, 0, $never));
-        (new ThreadCare\Rules\TimingStore("/app/" . $argv[1]))->save(new ThreadCare\Rules\Timing("UTC", new ThreadCare\Rules\Window(from: "00:00", to: "00:00")));' \
+        $window = new ThreadCare\Rules\Window($argv[2] === "open" ? [1, 2, 3, 4, 5, 6, 7] : [], "00:00", "00:00");
+        (new ThreadCare\Rules\TimingStore("/app/" . $argv[1]))->save(new ThreadCare\Rules\Timing("UTC", $window));' \
         "$data" "$@" </dev/null 2>&1 | grep -vE '^ Container' || true
 }
+version() { wp plugin get "$1" --field=version 2>/dev/null | tail -1; }
 # calls the cron address until no run is going any more; prints the answers
 cron() {
     dc run --rm -T --no-deps -e THREADCARE_DATA="/app/$data" tools sh -c 'php -S 127.0.0.1:8000 -t public >/dev/null 2>&1 & sleep 1
@@ -52,23 +57,33 @@ cron() {
         done' sh "$path" </dev/null 2>&1 | grep -vE '^ Container' || true
 }
 
-rules tcpatch/tcpatch.php tcbroken/tcbroken.php
+# outside the window nothing starts, whatever is pending
+rules closed never tcbroken/tcbroken.php tcfatal/tcfatal.php
+expect 'outside its window nothing starts' 'none' "$(grep -q 'updates started' <<<"$(cron)" && echo started || echo none)"
+expect 'and nothing is installed' '1.0.0' "$(version tcpatch)"
+
+# inside it: patch and minor by their kind, the major update waits by its kind, "never" stays
+rules open never tcbroken/tcbroken.php tcfatal/tcfatal.php
 answer="$(cron)"
 expect 'the cron address starts a run' 'updates started 1' "$answer"
 history="$(tc runs wp)"
 expect 'and finishes it' ' done ' "$history"
-listed="$(tc site show wp)"
-expect 'what was not chosen waits' 'tcmajor' "$listed"
-expect 'the patch is installed' 'none' "$(grep -q 'tcpatch.*1\.0\.1' <<<"$listed" && echo "$listed" || echo none)"
+expect 'the history says the rules started it' 'by the rules' "$history"
+expect 'after a backup' 'backup ' "$history"
+expect 'the patch is installed' '1.0.1' "$(version tcpatch)"
+expect 'the minor update is installed' '1.1.0' "$(version tcminor)"
+expect 'the major update waits' '1.0.0' "$(version tcmajor)"
+expect 'what is set to never stays' '1.0.0 1.0.0' "$(version tcbroken) $(version tcfatal)"
 expect 'no second run the same day' 'none' "$(grep -q 'updates started' <<<"$(cron)" && echo started || echo none)"
 
 # the next day: the history is this test's own
 rm -rf "$data/runs/wp"
 tc check wp >/dev/null
-rules tcfatal/tcfatal.php
+rules open only tcfatal/tcfatal.php
 answer="$(cron)"
 expect 'a run with an update that takes the site down' 'updates started 1' "$answer"
 expect 'fails' ' failed ' "$(tc runs wp)"
+expect 'and the history says the rules did it' 'failed by the rules' "$(tc runs wp)"
 expect 'and sends the mail' 'ThreadCare: an update failed' "$(curl -s http://localhost:8701/api/v1/messages)"
 
 wp plugin deactivate tcfatal --skip-plugins=tcfatal >/dev/null 2>&1
