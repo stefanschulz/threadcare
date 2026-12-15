@@ -142,6 +142,30 @@ $add('joomla', 'joomla5');
 $page = $follow('joomla', ['csrf' => $token, 'c0' => 'extension plugin:content:tcpatch:0', 'c1' => 'theme template::tctemplate:0']);
 $expect('Joomla: a run ends well', str_contains($page, 'Update done') && substr_count($page, '>done</span>') === 2, $page);
 
+// the updates of all sites on one page: a run for each of two sites started together, finished by the cron address alone
+$cron = ltrim((new ThreadCare\Schedule\Cron($data))->path(), '/');
+$all = $call('?page=pending')[1];
+file_put_contents("$data/pending-two.html", $all);
+$expect('the page of all updates lists both sites', str_contains($all, '>wp</a>') && str_contains($all, '>joomla</a>'), $all);
+$together = ['csrf' => $token, 'u0' => 'wp|plugin tcminor/tcminor.php', 'u1' => 'joomla|extension plugin:content:tcbroken:0'];
+$expect('both have a box to choose', str_contains($all, 'value="wp|plugin tcminor/tcminor.php"') && str_contains($all, 'value="joomla|extension plugin:content:tcbroken:0"'), $all);
+$reviewed = $call('?page=review', $together)[1];
+$expect('the review names both', str_contains($reviewed, '<h2>wp</h2>') && str_contains($reviewed, '<h2>joomla</h2>') && str_contains($reviewed, 'Update now'), $reviewed);
+$expect('Update now starts them and follows them', $call('?page=startall', $together)[2] === '?page=pending&follow=1');
+$page = $call('?page=pending&follow=1')[1];
+file_put_contents("$data/pending-running.html", $page);
+$expect('the page says a run is going and renews itself', str_contains($page, 'is running') && str_contains($page, 'http-equiv="refresh"'), $page);
+for ($i = 0; $i < 60 && str_contains($page, 'is running'); $i++) {
+    $call($cron);
+    $page = $call('?page=pending')[1];
+    sleep(2);
+}
+$expect('the cron address alone finishes both', !str_contains($page, 'is running') && !str_contains($page, 'waits for you'), $page);
+foreach (['wp', 'joomla'] as $site) {
+    $history = $call("?page=updates&id=$site")[1];
+    $expect("$site: the history says it was started together", str_contains($history, 'started together: done'), $history);
+}
+
 // a site that allows the report only
 $add('report', 'joomla6');
 $page = $call('?page=updates&id=report')[1];

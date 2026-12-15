@@ -59,7 +59,7 @@ ThreadCare reads only, until you allow more in two places:
 
 **Backups by ThreadSafe** need ThreadSafe 1.5.0 or newer and a profile for each site there. In ThreadSafe, *System > API*: make a client for ThreadCare with these profiles and the address of ThreadSafe as ThreadCare reaches it (HTTPS). In ThreadCare, *System > Backup*: paste the pairing string, once for all sites. The clocks of both hosts may differ by two minutes at most. A new profile: add it to a new client and pair again (a client cannot be changed).
 
-Then *Read now*, choose in the box *Update* on the page of the site, confirm, and follow the run. Set up mail (section 6) before: it is how you learn of a failed update of a run you do not watch. Details: [docs/WEB.md](docs/WEB.md).
+Then *Read now*, choose in the box *Update* on the page of the site, confirm, and follow the run. For several sites at once use the menu entry *Updates*: tick across sites, review, and start one run for each; the cron address carries them on, so it must be called. Set up mail (section 6) before: it is how you learn of a failed update of a run you do not watch. Details: [docs/WEB.md](docs/WEB.md).
 
 Good to know:
 
