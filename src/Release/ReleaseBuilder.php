@@ -32,7 +32,8 @@ final class ReleaseBuilder
     ) {
     }
 
-    public function build(string $version): Package
+    /** @param int $base the length of what the ZIP lies behind (the program of the installer), for the offsets */
+    public function build(string $version, int $base = 0): Package
     {
         if (!Manifest::isVersion($version)) {
             throw new PackageException("Not a version: $version");
@@ -56,7 +57,7 @@ final class ReleaseBuilder
 
         ksort($files, SORT_STRING);
         $list = [];
-        $zip = new ZipWriter($this->time);
+        $zip = new ZipWriter($this->time, $base);
         foreach ($files as $name => $data) {
             $mode = in_array($name, self::EXECUTABLE, true) ? 0755 : 0644;
             $list[$name] = ['sha256' => hash('sha256', $data), 'size' => strlen($data), 'mode' => $mode];

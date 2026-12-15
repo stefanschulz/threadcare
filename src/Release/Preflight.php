@@ -30,7 +30,7 @@ final class Preflight
         foreach (['allow_url_fopen', 'max_execution_time', 'memory_limit', 'open_basedir', 'upload_max_filesize', 'post_max_size'] as $name) {
             $ini[$name] = ini_get($name);
         }
-        $free = @disk_free_space($home);
+        $free = @disk_free_space(self::existing($home));
 
         return [
             'php' => PHP_VERSION,
@@ -38,9 +38,19 @@ final class Preflight
             'wrappers' => stream_get_wrappers(),
             'ini' => $ini,
             'free' => $free === false ? null : (int) $free,
-            'writable' => [$home => is_writable($home), $data => is_dir($data) ? is_writable($data) : is_writable(dirname($data))],
+            'writable' => [$home => is_writable(self::existing($home)), $data => is_writable(self::existing($data))],
             'existing' => [$home => is_dir($home), $data => is_dir($data)],
         ];
+    }
+
+    /** The directory itself, or the nearest one above it that exists: where a missing one would be made. */
+    private static function existing(string $path): string
+    {
+        while (!is_dir($path) && dirname($path) !== $path) {
+            $path = dirname($path);
+        }
+
+        return $path;
     }
 
     /**

@@ -150,12 +150,79 @@ try {
     exec('php ' . escapeshellarg("$home/bin/threadcare") . ' site list 2>&1', $refused, $code);
     check('and the command line', $code === 1 && str_contains(implode(' ', $refused), 'format 99'));
     check('and leaves the file alone', (string) file_get_contents($file) === '{"dataFormat":99,"program":"99.0.0"}');
+
+    // the web installer: the same release behind a PHP program, put into an empty document root and followed page by page
+    check('the installer is built the same way twice', hash_file('sha256', "$work/build1/threadcare-install.php") === hash_file('sha256', "$work/build2/threadcare-install.php"));
+    exec('php -l ' . escapeshellarg("$work/build1/threadcare-install.php") . ' 2>&1', $lint, $lintCode);
+    check('the installer is a valid PHP file', $lintCode === 0, implode(' ', $lint));
+    exec('unzip -tq ' . escapeshellarg("$work/build1/threadcare-install.php") . ' 2>&1', $unzip, $unzipCode);
+    check('and a valid ZIP archive', $unzipCode === 0, implode(' ', $unzip));
+
+    $install = "$work/install";
+    $site = "$install/docroot";
+    $newHome = "$install/threadcare-home";
+    mkdir($site, 0755, true);
+    copy("$work/build1/threadcare-install.php", "$site/threadcare-install.php");
+    $port2 = $port + 1;
+    $server2 = proc_open(
+        ['php', '-S', "127.0.0.1:$port2", '-t', $site],
+        [0 => ['pipe', 'r'], 1 => ['file', "$work/server2.log", 'w'], 2 => ['file', "$work/server2.log", 'a']],
+        $pipes2,
+        $install,
+        ['PHP_CLI_SERVER_WORKERS' => '4'] + getenv(),
+    );
+    $send = static function (string $path, ?array $fields = null) use ($port2): array {
+        $options = ['ignore_errors' => true, 'timeout' => 30];
+        if ($fields !== null) {
+            $options += ['method' => 'POST', 'header' => 'Content-Type: application/x-www-form-urlencoded', 'content' => http_build_query($fields)];
+        }
+        $body = @file_get_contents("http://127.0.0.1:$port2$path", false, stream_context_create(['http' => $options]));
+
+        return [$body === false ? '' : $body, $http_response_header[0] ?? ''];
+    };
+    $page = '';
+    $status = '';
+    for ($i = 0; $i < 30 && $page === ''; $i++) {
+        usleep(100000);
+        [$page, $status] = $send('/threadcare-install.php');
+    }
+    check('the installer asks for its key', str_contains($page, 'type the key') && str_contains($status, ' 200'), $status);
+    $keyFile = (string) @file_get_contents("$site/threadcare-install-key.php");
+    preg_match('/^ThreadCare installer key: (\S+)$/m', $keyFile, $m);
+    $key = $m[1] ?? '';
+    check('it made a key file that cannot be fetched as a page', $key !== '' && !str_contains((string) $send('/threadcare-install-key.php')[0], $key));
+
+    [$page, $status] = $send('/threadcare-install.php', ['key' => 'wrong', 'step' => 'check']);
+    check('a wrong key is refused', str_contains($status, ' 403') && !str_contains($page, 'Install ThreadCare ' . $version . '</button>'), $status);
+    [$page] = $send('/threadcare-install.php', ['key' => $key, 'step' => 'check', 'home' => $newHome]);
+    check('with the key it shows what the host allows', str_contains($page, 'Extension zlib') && str_contains($page, 'Install ThreadCare ' . $version));
+
+    [$page] = $send('/threadcare-install.php', ['key' => $key, 'step' => 'install', 'home' => $newHome]);
+    for ($i = 0; $i < 20 && str_contains($page, 'value="continue"'); $i++) {
+        [$page] = $send('/threadcare-install.php', ['key' => $key, 'step' => 'continue', 'home' => $newHome]);
+    }
+    check('the installation runs to its end', str_contains($page, "ThreadCare $version is installed"), substr(strip_tags($page), 0, 200));
+    check('the address answers with the setup page when the installer asks it', str_contains($page, 'answers with the setup page'));
+    check('the installer and its key file removed themselves', !is_file("$site/threadcare-install.php") && !is_file("$site/threadcare-install-key.php"));
+    check('the layout is there', Home::active($newHome) === $version && is_file("$newHome/bin/threadcare") && is_dir("$newHome/data") && is_file("$newHome/releases/$version/release.json") && is_dir("$newHome/updates"));
+    check('the document root holds the stub and the rewrite only', array_values(array_diff(scandir($site) ?: [], ['.', '..'])) === ['.htaccess', 'index.php']);
+    check('the launcher is executable', is_executable("$newHome/bin/threadcare"));
+    [$page] = $send('/');
+    check('the new installation shows its setup page', str_contains($page, 'Set up ThreadCare'));
+    [$css] = $send("/app.css?v=$version");
+    check('and serves its files', $css === file_get_contents("$newHome/releases/$version/public/app.css"));
+    exec('php ' . escapeshellarg("$newHome/bin/threadcare") . ' doctor 2>&1', $doctor, $doctorCode);
+    check('the command line of the new home runs', $doctorCode === 0, implode(' ', array_slice($doctor, -1)));
+    [$page, $status] = $send('/threadcare-install.php');
+    check('the installer is gone for good', !str_contains($page, 'type the key'));
 } catch (Throwable $e) {
     check('no exception', false, $e->getMessage());
 } finally {
-    if (is_resource($server)) {
-        proc_terminate($server);
-        proc_close($server);
+    foreach ([$server, $server2 ?? null] as $process) {
+        if (is_resource($process)) {
+            proc_terminate($process);
+            proc_close($process);
+        }
     }
     removeTree($work);
 }
