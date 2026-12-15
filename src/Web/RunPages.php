@@ -24,6 +24,8 @@ use ThreadCare\Rules\Verdict;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
+use ThreadCare\Updating\Choice;
+use ThreadCare\Updating\Hindrance;
 use ThreadCare\Updating\Autopilot;
 use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
@@ -63,35 +65,32 @@ final class RunPages
     /** The part of a site's page about updating: what can be chosen, or why nothing can. */
     public function section(Site $site): string
     {
-        $inventory = $this->store->reading($site->id)->inventory;
-        $pending = $inventory === null ? [] : array_values(array_filter($inventory->components, static fn (Component $c): bool => $c->offered !== null));
-        $blocking = $this->runs->blocking($site->id);
-        if ($blocking !== null) {
-            $text = $blocking->state === Run::RUNNING ? 'An update of this site is running.' : 'An update failed and waits for you.';
+        $reading = $this->store->reading($site->id);
+        $inventory = $reading->inventory;
+        $choice = Choice::of($site, $reading, $this->runs->blocking($site->id));
+        $id = Html::e($site->id);
+        switch ($choice->hindrance) {
+            case Hindrance::Blocked:
+                $text = $choice->blocking?->state === Run::RUNNING ? 'An update of this site is running.' : 'An update failed and waits for you.';
 
-            return self::tile('Update', '<p class="notice warning">' . $text . ' <a href="' . self::link($site, $blocking) . '">Show it</a></p>');
-        }
-        if ($inventory === null || $pending === []) {
-            return '';
-        }
-        if ($inventory->allows === null) {
-            return self::tile('Update', '<p>The connector of this site is too old to update. Install its newest version.</p>');
-        }
-        if ($site->backup === '') {
-            return self::tile('Update', '<p>No backup source is chosen for this site. <a href="?page=site&amp;id=' . Html::e($site->id) . '">Choose one on the site’s page</a>, in the box <em>Updates</em>.</p>');
+                return self::tile('Update', '<p class="notice warning">' . $text . ' <a href="' . ($choice->blocking === null ? '' : self::link($site, $choice->blocking)) . '">Show it</a></p>');
+            case Hindrance::Nothing:
+                return '';
+            case Hindrance::OldConnector:
+                return self::tile('Update', '<p>The connector of this site is too old to update. Install its newest version.</p>');
+            case Hindrance::NoBackup:
+                return self::tile('Update', '<p>No backup source is chosen for this site. <a href="?page=site&amp;id=' . $id . '">Choose one on the site’s page</a>, in the box <em>Updates</em>.</p>');
+            default:
+                break;
         }
         $rows = '';
-        $free = 0;
-        foreach ($pending as $n => $c) {
-            $kind = Classifier::classify($inventory->system, $c)->value;
-            $allowed = Allows::permits($inventory->allows, $kind);
-            $free += $allowed ? 1 : 0;
-            $rows .= '<li><label class="check"><input type="checkbox" name="c' . $n . '" value="' . Html::e("$c->kind $c->id") . '"' . ($allowed ? '' : ' disabled') . '> '
-                . self::component($inventory, $c) . '</label>' . ($allowed ? '' : '<small>The site does not allow this update.</small>') . '</li>';
+        foreach ($choice->options as $n => $option) {
+            $rows .= '<li><label class="check"><input type="checkbox" name="c' . $n . '" value="' . Html::e($option->key()) . '"' . ($option->allowed ? '' : ' disabled') . '> '
+                . ($inventory === null ? '' : self::component($inventory, $option->component)) . '</label>' . ($option->allowed ? '' : '<small>The site does not allow this update.</small>') . '</li>';
         }
 
-        return self::tile('Update', '<form method="post" action="?page=confirm&amp;id=' . Html::e($site->id) . '">' . Html::token($this->csrf)
-            . '<ul class="choose">' . $rows . '</ul>' . ($free === 0
+        return self::tile('Update', '<form method="post" action="?page=confirm&amp;id=' . $id . '">' . Html::token($this->csrf)
+            . '<ul class="choose">' . $rows . '</ul>' . ($choice->free() === 0
                 ? '<p>The site allows none of these. Its administrator sets this in the connector.</p>'
                 : '<button>Update selected</button>') . '</form>');
     }
