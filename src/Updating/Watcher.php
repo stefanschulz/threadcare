@@ -30,8 +30,8 @@ final class Watcher
         $steps = 0;
         foreach ($this->sites->all() as $site) {
             foreach ($this->runs->of($site->id) as $run) {
-                // nobody waits in front of a run the rules started: it is not left to rest first
-                $unwatched = $run->state === Run::RUNNING && ($run->byRules || $now - $run->touched >= self::UNWATCHED);
+                // nobody waits in front of a run the rules or a mass start began: it is not left to rest first
+                $unwatched = $run->state === Run::RUNNING && ($run->unattended() || $now - $run->touched >= self::UNWATCHED);
                 while ($unwatched && time() - $start < $budget / 2) {
                     $next = $this->runner->advance($site, $run->id, time());
                     if ($next === null) {

@@ -46,9 +46,10 @@ final class Runner
     /**
      * @param list<string> $ids components as the inventory names them, "kind id", or "kind id offered" for one version
      * @param bool $byRules started by the rules, not by a person
+     * @param bool $together started with the runs of other sites from the page of all updates
      * @throws RuntimeException why no run can be started
      */
-    public function create(Site $site, array $ids, int $now, bool $byRules = false): Run
+    public function create(Site $site, array $ids, int $now, bool $byRules = false, bool $together = false): Run
     {
         if ($site->backup === '') {
             throw new RuntimeException('No backup source is chosen for this site.');
@@ -81,6 +82,7 @@ final class Runner
         usort($items, static fn (Item $a, Item $b): int => $rank($a) <=> $rank($b));
         $run = new Run(gmdate('Ymd-His', $now) . '-' . bin2hex(random_bytes(3)), $site->id, $site->backup, $now, $items);
         $run->byRules = $byRules;
+        $run->together = $together;
         $this->runs->save($run);
 
         return $run;

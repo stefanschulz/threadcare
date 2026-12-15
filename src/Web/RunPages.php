@@ -100,7 +100,7 @@ final class RunPages
         $rows = '';
         foreach (array_slice($this->runs->of($site->id), 0, 20) as $run) {
             $done = count(array_filter($run->items, static fn (Item $i): bool => $i->state === Item::DONE));
-            $rows .= '<li><a href="' . self::link($site, $run) . '">' . Html::time($run->created) . '</a>' . ($run->byRules ? ' by the rules' : '') . ': ' . Html::e($run->state)
+            $rows .= '<li><a href="' . self::link($site, $run) . '">' . Html::time($run->created) . '</a>' . ($run->byRules ? ' by the rules' : ($run->together ? ' started together' : '')) . ': ' . Html::e($run->state)
                 . ($run->state === Run::FAILED && $run->ticked !== null ? ', ticked off' : '') . ", $done of " . count($run->items) . ' updated</li>';
         }
 
@@ -223,7 +223,7 @@ final class RunPages
         return Html::page("Update $state: $site->name", $body, $this->csrf, 200, true);
     }
 
-    private function runner(): Runner
+    public function runner(): Runner
     {
         $slow = ($this->transport)(self::STEP);
         $pages = ($this->transport)(30);

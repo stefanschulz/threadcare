@@ -45,4 +45,6 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 
 `tests/stack/auto-test.sh` is the proof of stage 3: it sets rules on the WordPress 7 site and lets the cron address alone update it, behind a backup by ThreadSafe (needed as below). Outside the window nothing starts; inside it a patch and a minor update are installed, a major one waits, what is set to never stays, and the history says the rules did it; at the end a failing update blocks the site and sends the mail.
 
+`tests/stack/together-test.sh` starts a run on each of two WordPress sites together, as the page of all updates does, and has the cron address alone finish them (stage 3c; needs ThreadSafe as below).
+
 `tests/stack/web-run-test.sh` is the proof of stage 2: it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 site behind a backup by ThreadSafe, one on Joomla 5 without, Joomla 6 on *report only*, and a failed update with its mail. It needs the ThreadSafe repository next to this one (or `THREADSAFE_DIR`), with its `vendor/` (`composer install` there); the service `threadsafe` runs it from that source, read only.

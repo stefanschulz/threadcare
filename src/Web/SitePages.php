@@ -52,6 +52,11 @@ final class SitePages
 
             return $this->cronPage();
         }
+        if ($page === 'startall' && $post) {
+            $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->start();
+
+            return Response::redirect('?page=pending&follow=1');
+        }
         if ($page === 'pending' || $page === 'review') {
             $all = new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf);
             if ($page === 'review') {
@@ -63,7 +68,8 @@ final class SitePages
                 return $this->page('Update', $body, $status, 'pending');
             }
 
-            return $this->page('Updates', $all->render($flash), nav: 'pending');
+            // right after a start the page follows the runs; it is not renewed otherwise, so that no choice is lost
+            return $this->page('Updates', $all->render($flash), nav: 'pending', refresh: $this->request->query('follow') === '1' && $all->running() ? 8 : 0);
         }
         if ($page === 'schedule') {
             $schedule = new SchedulePage($this->store, $this->updates->runs, $this->updates->timing, $this->cron, $this->request, $this->csrf);
@@ -264,8 +270,8 @@ final class SitePages
         return min($this->request->maxExecutionTime > 0 ? $this->request->maxExecutionTime : 30, 50);
     }
 
-    private function page(string $title, string $body, int $status = 200, string $nav = '', string $action = ''): Response
+    private function page(string $title, string $body, int $status = 200, string $nav = '', string $action = '', int $refresh = 0): Response
     {
-        return Html::page($title, $body, $this->csrf, $status, true, $nav, $action);
+        return Html::page($title, $body, $this->csrf, $status, true, $nav, $action, $refresh);
     }
 }

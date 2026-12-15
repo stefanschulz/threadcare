@@ -75,7 +75,7 @@ final class Html
      * @param bool        $links whether the second factor is given, so that there is somewhere to go
      * @param string      $nav   the page to mark in the menu
      */
-    public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false, string $nav = '', string $action = ''): Response
+    public static function page(string $title, string $body, ?string $csrf = null, int $status = 200, bool $links = false, string $nav = '', string $action = '', int $refresh = 0): Response
     {
         $mark = '<a class="brand" href="./" title="ThreadCare">' . self::LOGO . '<span class="label">ThreadCare</span></a>';
         $heading = '<h1>' . self::e($title) . '</h1>';
@@ -97,7 +97,7 @@ final class Html
         }
 
         return Response::html(
-            '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . (self::$folded ? ' data-nav="collapsed"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . (self::$folded ? ' data-nav="collapsed"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' . ($refresh > 0 ? '<meta http-equiv="refresh" content="' . $refresh . '">' : '')
             . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="' . self::asset('app.css') . '"><script src="' . self::asset('app.js') . '" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );

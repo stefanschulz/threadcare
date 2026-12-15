@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use RuntimeException;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Updating\Choice;
 use ThreadCare\Updating\Hindrance;
+use ThreadCare\Updating\Item;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\RunStore;
 
@@ -89,6 +91,47 @@ final class UpdatesPage
             . '<button data-busy="Starting…">Update now</button></form><p><a href="?page=pending">Do not update</a></p>', 200];
     }
 
+    /** Starts one run for each site that has something chosen; says what came of it. */
+    public function start(): string
+    {
+        $sites = [];
+        foreach ($this->sites() as [$site, $choice]) {
+            $sites[$site->id] = [$site, $choice];
+        }
+        $started = 0;
+        $problems = [];
+        foreach ($this->selected() as $id => $keys) {
+            [$site, $choice] = $sites[$id] ?? [null, null];
+            $name = ($site ?? $this->store->find($id))->name ?? 'A site';
+            $keys = $choice === null ? [] : array_values(array_filter($keys, static fn (string $k): bool => $choice->has($k)));
+            if ($site === null || $keys === []) {
+                // it changed since the page of confirmation
+                $problems[] = "$name: nothing of what was chosen can be updated any more.";
+                continue;
+            }
+            try {
+                $this->updates->runner()->create($site, $keys, time(), together: true);
+                $started++;
+            } catch (RuntimeException $e) {
+                $problems[] = "$name: " . $e->getMessage();
+            }
+        }
+
+        return ($started === 0 ? 'Nothing was started.' : ($started === 1 ? '1 run was started.' : "$started runs were started.") . ' The cron address goes on with them; this page follows them.')
+            . ($problems === [] ? '' : ' ' . implode(' ', $problems));
+    }
+
+    /** Whether a run of a listed site is going. */
+    public function running(): bool
+    {
+        foreach ($this->sites() as [, $choice]) {
+            if ($choice->blocking?->state === Run::RUNNING) {
+                return true;
+            }
+        }
+
+        return false;
+    }
     /** @return list<array{Site, Choice}> the sites that have a pending update: held ones first, then those with most */
     private function sites(): array
     {
@@ -155,7 +198,10 @@ final class UpdatesPage
 
     private function blockedText(Site $site, ?Run $run): string
     {
-        $text = $run?->state === Run::RUNNING ? 'An update of this site is running.' : 'An update failed and waits for you.';
+        $done = $run === null ? 0 : count(array_filter($run->items, static fn (Item $i): bool => !in_array($i->state, [Item::WAITING, Item::RUNNING], true)));
+        $text = $run?->state === Run::RUNNING
+            ? 'An update of this site is running: ' . $done . ' of ' . count($run->items) . ' components done.'
+            : 'An update failed and waits for you.';
 
         return '<p class="notice warning">' . $text . ' <a href="?page=run&amp;id=' . Html::e($site->id) . ($run === null ? '' : '&amp;run=' . Html::e($run->id)) . '">Show it</a></p>';
     }

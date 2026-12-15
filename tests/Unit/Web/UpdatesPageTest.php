@@ -56,7 +56,7 @@ final class UpdatesPageTest extends TestCase
         self::assertStringNotContainsString('Site d', $html);
         // the site that is held comes first
         self::assertLessThan(strpos($html, 'Site a'), strpos($html, 'Site b'));
-        self::assertStringContainsString('An update of this site is running.', $html);
+        self::assertStringContainsString('An update of this site is running: 0 of 1 components done.', $html);
         self::assertStringContainsString('No backup source is chosen.', $html);
         // a: patch and minor, but not the major update; nothing for b and c
         self::assertSame(2, substr_count($html, 'type="checkbox" name="u'));
@@ -93,6 +93,28 @@ final class UpdatesPageTest extends TestCase
         self::assertSame(400, $status);
         self::assertStringContainsString('Nothing is selected.', $body);
         self::assertSame(400, $this->page()->review()[1]);
+    }
+
+    public function testOneRunIsStartedForEverySiteThatHasSomethingChosenAndTheOthersAreNamed(): void
+    {
+        $said = $this->page(['u0' => 'a|extension patch', 'u1' => 'a|extension big', 'u2' => 'b|extension patch', 'u3' => 'c|extension patch'])->start();
+
+        self::assertStringContainsString('1 run was started.', $said);
+        // b is running already, c has no backup choice: named, and nothing is started for them
+        self::assertStringContainsString('Site b: nothing of what was chosen can be updated any more.', $said);
+        self::assertStringContainsString('Site c: nothing of what was chosen can be updated any more.', $said);
+        $runs = (new RunStore($this->directory))->of('a');
+        self::assertCount(1, $runs);
+        self::assertTrue($runs[0]->together);
+        self::assertTrue($runs[0]->unattended());
+        self::assertFalse($runs[0]->byRules);
+        // the major update was not started: the site does not allow it
+        self::assertSame(['patch'], array_map(static fn ($i): string => $i->id, $runs[0]->items));
+
+        self::assertSame('Nothing was started.', $this->page([])->start());
+        // a second start finds the site busy
+        self::assertStringContainsString('Site a: nothing of what was chosen', $this->page(['u0' => 'a|extension patch'])->start());
+        self::assertTrue($this->page()->running());
     }
 
     /** @param array<string, string> $post */

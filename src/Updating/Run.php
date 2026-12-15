@@ -17,6 +17,8 @@ final class Run
     public string $state = self::RUNNING;
     /** started by the rules, not by a person */
     public bool $byRules = false;
+    /** started together with the runs of other sites, from the page of all updates: carried on by the cron address */
+    public bool $together = false;
     /** "check", "read", "backup", "update" or "close" */
     public string $step = 'check';
     public int $touched;
@@ -57,6 +59,12 @@ final class Run
         return $this->state === self::RUNNING && $this->step === 'backup' && $this->backup !== '';
     }
 
+    /** Nobody is expected to watch it: the cron address moves it on without the pause meant for abandoned runs. */
+    public function unattended(): bool
+    {
+        return $this->byRules || $this->together;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {
@@ -81,6 +89,7 @@ final class Run
         $run = new self(self::text($data, 'id'), self::text($data, 'site'), self::text($data, 'source'), self::number($data, 'created') ?? 0, $items);
         $run->state = self::text($data, 'state');
         $run->byRules = ($data['byRules'] ?? null) === true;
+        $run->together = ($data['together'] ?? null) === true;
         $run->step = self::text($data, 'step');
         $run->touched = self::number($data, 'touched') ?? 0;
         $run->finished = self::number($data, 'finished');
