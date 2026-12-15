@@ -126,7 +126,7 @@ For ThreadSafe `done` means *written and complete*, not *proven restorable* (PHA
 
 ## 10. Stages
 
-Each stage is useful by itself. The web interface may use small scripts of its own (the rule is in [PHASE1B.md](PHASE1B.md), section 2). Before stage 2 comes a small phase for the frame of the web interface ([PHASE1B.md](PHASE1B.md)). Updating ThreadCare itself is wanted later; it belongs to no stage yet.
+Each stage is useful by itself. The web interface may use small scripts of its own (the rule is in [PHASE1B.md](PHASE1B.md), section 2). Before stage 2 comes a small phase for the frame of the web interface ([PHASE1B.md](PHASE1B.md)). Installing and updating ThreadCare itself is stage 4 ([PHASE4.md](PHASE4.md)); further backup sources come later, if a site needs one.
 
 | Stage | Content | Needs ThreadSafe work |
 |---|---|---|
@@ -134,7 +134,8 @@ Each stage is useful by itself. The web interface may use small scripts of its o
 | 1 | **Overview and mails, read only:** web application, both connectors with `inventory` | no |
 | 2 | Update by hand from ThreadCare, with a backup before it ([PHASE2.md](PHASE2.md)) | yes (Phase 19) |
 | 3 | **Automatic updates by rule** | no more |
-| 4 | Further backup sources, if needed | no |
+| 4 | Installing and updating ThreadCare itself ([PHASE4.md](PHASE4.md)) | no |
+| later | Further backup sources (Akeeba, UpdraftPlus), if a site needs one | no |
 
 HTProtect and EasyUpdates keep running until stage 3 takes over on a site. Two programs must not update the same site, so then their automatic updates are switched off there.
 
