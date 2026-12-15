@@ -404,7 +404,7 @@ final class Application
             return $this->fail("Mail is not set up: see the page \"Mail\" of the web interface.\n");
         }
         try {
-            Notifier::mailer($settings, 30)->send(...(new Notifier($data, $this->store, Notifier::mailer(...)))->summary(time()));
+            Notifier::mailer($settings, 30)->send(...(new Notifier($data, $this->store, Notifier::mailer(...), new RunStore($data)))->summary(time()));
         } catch (MailFailed $e) {
             $this->line(self::clean($e->getMessage()));
 

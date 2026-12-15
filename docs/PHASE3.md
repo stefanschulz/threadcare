@@ -1,6 +1,6 @@
 # Stage 3: automatic updates by rule
 
-Status: **planned (2026-12-14); packages 1 to 5 built.** The decisions of section 6 are settled.
+Status: **planned (2026-12-14); packages 1 to 6 built.** The decisions of section 6 are settled.
 
 Stage 2 updates what a person ticks. Stage 3 lets ThreadCare tick by the rules of [CONCEPT.md](CONCEPT.md) section 6 and start the same run, inside a time window. Nothing about the run itself changes: backup, one component after the other, check after each, block and mail on a failure ([PHASE2.md](PHASE2.md) 3.4). ThreadSafe needs no change.
 
@@ -36,7 +36,7 @@ A version whose package could not be downloaded is not taken again by the rules 
 - The *Updates* tile of a site: the rules, the window and the waiting time, each with its pencil. The exceptions per component are on the update page.
 - The update page: for each pending update what the rules will do with it and when ("tonight", "waits until the 18th", "by hand: major").
 - The history: "by the rules" or the user.
-- The summary mail: what was updated since the last one. A failure mails at once, as now.
+- The summary mail: what was installed since the last one, by hand or by the rules, and a run that failed. A failure mails at once, as now.
 
 ## 3. Order within a run
 
@@ -49,7 +49,7 @@ Plugins, themes and extensions, then the core, then translations, which other up
 3. **Window and time zone.**
 4. **The round starts runs** (a run is told the offered version too: WordPress can offer a patch and a major update of its core at once, and only one of them may be taken) and moves them without the pause meant for abandoned runs; order of section 3; history says who started. Stack test.
 5. **Web:** settings (the time zone among them), exceptions, what the rules will do, and the hint about cron calls that are too far apart.
-6. **Mails:** updates done in the summary.
+6. **Mails:** updates done in the summary (built: `Notifier` reads the finished runs after the previous summary; the first one looks back one period).
 7. **Proof** of section 1 against the stack, and [WEB.md](WEB.md) and [INSTALL.md](../INSTALL.md), including: switch off the automatic updates of WordPress, EasyUpdates or HTProtect on a site before turning the rules on.
 
 ## 5. Risks

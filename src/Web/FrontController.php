@@ -43,10 +43,10 @@ final class FrontController
         $budget = min($request->maxExecutionTime > 0 ? $request->maxExecutionTime : 30, 50);
         $store = new SiteStore($this->data);
         $round = new Round($store, $transport, static fn (): float => microtime(true));
-        $notifier = new Notifier($this->data, $store, Notifier::mailer(...));
+        $runs = new RunStore($this->data);
+        $notifier = new Notifier($this->data, $store, Notifier::mailer(...), $runs);
         $releases = new PhpReleases($this->data);
         // updates nobody is watching; a step may take longer than a reading
-        $runs = new RunStore($this->data);
         $slow = new StreamTransport(max(30, $budget));
         $runner = new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow));
         $watcher = new Watcher($store, $runs, $runner, new FailureMail($this->data, $runs, Notifier::mailer(...)));

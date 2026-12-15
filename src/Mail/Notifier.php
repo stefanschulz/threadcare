@@ -10,10 +10,14 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Pending;
+use ThreadCare\Updating\Item;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\RunStore;
 
 /**
  * What is mailed: the summary, daily or weekly, also when there is nothing to report, and one mail when a site stops
- * answering. "Stops" means that a second attempt failed too, so that a single hiccup says nothing.
+ * answering. "Stops" means that a second attempt failed too, so that a single hiccup says nothing. The summary also says
+ * what was updated since the previous one, by hand or by the rules.
  */
 final class Notifier
 {
@@ -24,6 +28,7 @@ final class Notifier
         private readonly string $data,
         private readonly SiteStore $store,
         private readonly Closure $mailer,
+        private readonly ?RunStore $runs = null,
     ) {
     }
 
@@ -88,15 +93,26 @@ final class Notifier
         return $result;
     }
 
-    /** @return array{string, string} subject and text */
-    public function summary(int $now): array
+    /**
+     * @param int|null $since what was installed after this time is told; by default since the last summary
+     * @return array{string, string} subject and text
+     */
+    public function summary(int $now, ?int $since = null): array
     {
+        if ($since === null) {
+            $last = $this->state()['summaryAt'];
+            $every = self::EVERY[MailSettings::load($this->data)->summary ?? 'daily'] ?? self::EVERY['daily'];
+            $since = $last > 0 ? $last : $now - $every;
+        }
         $lines = [];
         $updates = 0;
         $unread = 0;
+        $installed = 0;
         foreach ($this->store->all() as $site) {
             $reading = $this->store->reading($site->id);
-            $lines[] = $this->line($site, $reading, $now);
+            $done = $this->done($site, $since);
+            $installed += $done['count'];
+            $lines[] = $this->line($site, $reading, $now) . $done['text'];
             if ($reading->state($now) !== SiteState::Fresh) {
                 $unread++;
             } elseif (Pending::summary($reading, $now) !== 'up to date') {
@@ -109,6 +125,9 @@ final class Notifier
             $updates === 0 && $unread === 0 => "all $total sites up to date",
             default => "$updates of $total sites with updates" . ($unread > 0 ? ", $unread not current" : ''),
         };
+        if ($installed > 0) {
+            $subject .= ', ' . ($installed === 1 ? '1 update' : "$installed updates") . ' installed';
+        }
 
         return ["ThreadCare: $subject", $total === 0 ? "No site is paired.\n" : implode("\n", $lines)];
     }
@@ -117,6 +136,36 @@ final class Notifier
     public function lastError(): string
     {
         return $this->state()['error'];
+    }
+
+    /**
+     * The updates installed on a site since a time, from the runs that ended after it.
+     *
+     * @return array{count: int, text: string}
+     */
+    private function done(Site $site, int $since): array
+    {
+        $count = 0;
+        $text = '';
+        foreach ($this->runs?->of($site->id) ?? [] as $run) {
+            if ($run->finished === null || $run->finished <= $since) {
+                continue;
+            }
+            $by = $run->byRules ? 'by the rules' : 'by hand';
+            $when = gmdate('Y-m-d H:i', $run->finished) . ' UTC';
+            foreach ($run->items as $item) {
+                if ($item->state === Item::DONE) {
+                    $count++;
+                    $name = $item->name !== '' ? $item->name : $item->id;
+                    $text .= '    installed ' . self::clean("$item->kind $name $item->from -> $item->to") . " ($by, $when)\n";
+                }
+            }
+            if ($run->state === Run::FAILED) {
+                $text .= "    a run $by failed and blocks the site, $when\n";
+            }
+        }
+
+        return ['count' => $count, 'text' => $text];
     }
 
     private function line(Site $site, Reading $reading, int $now): string

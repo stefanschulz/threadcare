@@ -18,6 +18,9 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Tests\Support\TempDirectory;
+use ThreadCare\Updating\Item;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\RunStore;
 
 final class MailTest extends TestCase implements Mailer
 {
@@ -118,6 +121,50 @@ final class MailTest extends TestCase implements Mailer
             self::assertStringNotContainsString('top-secret', $e->getMessage());
             self::assertStringNotContainsString(base64_encode("\0me\0top-secret"), (string) stream_get_contents($open));
         }
+    }
+
+    public function testTheSummaryTellsWhatWasInstalledSinceTheLastOne(): void
+    {
+        $this->read(self::NOW, null);
+        $runs = new RunStore($this->data);
+        $old = new Run('r1', 'a', 'none', self::NOW - 200_000, [$this->done('plugin', 'old', '1.0', '1.1')]);
+        $old->state = Run::DONE;
+        $old->finished = self::NOW - 150_000;
+        $byHand = new Run('r2', 'a', 'none', self::NOW - 5000, [$this->done('plugin', 'seo', '1.0', '1.1'), new Item('plugin', 'skipped', '1', '2')]);
+        $byHand->state = Run::DONE;
+        $byHand->finished = self::NOW - 4000;
+        $byRules = new Run('r3', 'a', 'none', self::NOW - 3000, [$this->done('core', 'joomla', '5.4.9', '5.4.10')]);
+        $byRules->byRules = true;
+        $byRules->state = Run::FAILED;
+        $byRules->finished = self::NOW - 100;
+        foreach ([$old, $byHand, $byRules] as $run) {
+            $runs->save($run);
+        }
+        $notifier = new Notifier($this->data, $this->store, fn (MailSettings $s, int $t): Mailer => $this, $runs);
+
+        // the first summary looks back one period
+        [$subject, $text] = $notifier->summary(self::NOW);
+        self::assertStringContainsString('2 updates installed', $subject);
+        self::assertStringContainsString('installed plugin seo 1.0 -> 1.1 (by hand', $text);
+        self::assertStringContainsString('installed core joomla 5.4.9 -> 5.4.10 (by the rules', $text);
+        self::assertStringContainsString('a run by the rules failed', $text);
+        self::assertStringNotContainsString('plugin old', $text);
+        self::assertStringNotContainsString('skipped', $text);
+
+        // later ones only what came after the previous summary
+        $notifier->run(self::NOW, true, 5);
+        self::assertStringContainsString('2 updates installed', $this->sent[0][0]);
+        [$subject, $text] = $notifier->summary(self::NOW + 90_000);
+        self::assertStringNotContainsString('installed', $subject);
+        self::assertStringNotContainsString('installed core', $text);
+    }
+
+    private function done(string $kind, string $id, string $from, string $to): Item
+    {
+        $item = new Item($kind, $id, $from, $to);
+        $item->state = Item::DONE;
+
+        return $item;
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
