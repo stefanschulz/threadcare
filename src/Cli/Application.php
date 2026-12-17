@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace ThreadCare\Cli;
 
+use ThreadCare\Core\Version;
+use ThreadCare\Release\Home;
+use ThreadCare\Release\PackageException;
+use ThreadCare\Release\SelfUpdate;
+use ThreadCare\Release\HealthCheck;
 use InvalidArgumentException;
 use RuntimeException;
 use ThreadCare\Auth\AccountException;
@@ -60,6 +65,8 @@ final class Application
         threadcare admin two-factor off                      the way back when the phone is lost
         threadcare mail summary                              send the summary now (set up in the web interface)
         threadcare doctor                                    what this host allows: PHP, extensions, rights, limits
+        threadcare self-update <package> --sha256=<sum> [--downgrade] [--no-check]
+        threadcare self-update --rollback [--no-check]
 
         TEXT;
 
@@ -111,6 +118,8 @@ final class Application
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
             $args === ['admin', 'two-factor', 'off'] && $this->data !== null => $this->factorOff($this->data),
             $args === ['mail', 'summary'] && $this->data !== null => $this->mailSummary($this->data),
+            $args === ['self-check'] => $this->selfCheck(),
+            ($args[0] ?? '') === 'self-update' && $this->data !== null => $this->selfUpdate(array_slice($args, 1), $this->data),
             $args === ['doctor'] && $this->data !== null => $this->doctor($this->home ?? dirname($this->data), $this->data),
             default => $this->fail(self::USAGE),
         };
@@ -401,6 +410,58 @@ final class Application
         $was = (new TwoFactorStore("$data/two-factor.json"))->disable(AccountStore::DEFAULT_USER);
         (new Sessions("$data/sessions"))->destroyExcept('');
         $this->line($was ? 'The second factor is off. It is set up again at the next login.' : 'The second factor was not on.');
+
+        return 0;
+    }
+
+    private function selfCheck(): int
+    {
+        $this->line(HealthCheck::answer(Version::CURRENT));
+
+        return 0;
+    }
+
+    /** @param list<string> $args */
+    private function selfUpdate(array $args, string $data): int
+    {
+        if (!Home::isInstalled() || $this->home === null) {
+            return $this->fail("This ThreadCare runs from a clone of its repository. Update it with git pull and composer install.\n");
+        }
+        $file = $sum = null;
+        $check = true;
+        $downgrade = $back = false;
+        foreach ($args as $arg) {
+            if (str_starts_with($arg, '--sha256=')) {
+                $sum = substr($arg, 9);
+            } elseif ($arg === '--no-check') {
+                $check = false;
+            } elseif ($arg === '--downgrade') {
+                $downgrade = true;
+            } elseif ($arg === '--rollback') {
+                $back = true;
+            } elseif (!str_starts_with($arg, '-') && $file === null) {
+                $file = $arg;
+            } else {
+                return $this->fail(self::USAGE);
+            }
+        }
+        if ($back ? ($file !== null || $sum !== null) : ($file === null || $sum === null)) {
+            return $this->fail(self::USAGE);
+        }
+        $update = new SelfUpdate($this->home, $data, HealthCheck::commandLine($this->home), 3600.0);
+        try {
+            if ($back) {
+                $version = $update->rollback($check);
+            } else {
+                $update->prepare((string) $file, (string) $sum, $downgrade);
+                while (!$update->step()) {
+                }
+                $version = $update->apply($check);
+            }
+        } catch (PackageException $e) {
+            return $this->fail($e->getMessage() . "\n");
+        }
+        $this->line("ThreadCare $version is in place.");
 
         return 0;
     }

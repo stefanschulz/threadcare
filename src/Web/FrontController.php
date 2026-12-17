@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Core\Version;
+use ThreadCare\Release\HealthCheck;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Schedule\Cron;
@@ -28,6 +30,13 @@ final class FrontController
 
     public function handle(Request $request): Response
     {
+        // an update asks here whether the release it switched to answers
+        $health = $request->query('health');
+        if ($health !== null) {
+            return HealthCheck::accepts($this->data, $health, time())
+                ? Response::text(HealthCheck::answer(Version::CURRENT) . "\n")->withHeader('Cache-Control: no-store')
+                : Response::text("Not found.\n", 404);
+        }
         $transport = static fn (int $timeout): StreamTransport => new StreamTransport($timeout);
         // the second form is for servers that do not rewrite addresses
         $secret = preg_match('#/cron/([^/]*)/?$#D', $request->path, $match) === 1 ? $match[1] : $request->query('cron');

@@ -1,3 +1,9 @@
+
+  // a step of a longer work, which the page carries on by itself; without scripts its button does
+  var next = document.querySelector('form[data-auto]');
+  if (next) {
+    next.submit();
+  }
 // The only script of ThreadCare, and no page needs it: <button data-copy="#id"> copies the text of that element (such buttons
 // are hidden until this file runs, class "js-only"), and the switch of the colour scheme and the folding of the
 // menu work without loading the page again (without this file they are forms). A button that reads sites shows that it

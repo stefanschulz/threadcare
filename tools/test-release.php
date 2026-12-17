@@ -215,6 +215,118 @@ try {
     check('the command line of the new home runs', $doctorCode === 0, implode(' ', array_slice($doctor, -1)));
     [$page, $status] = $send('/threadcare-install.php');
     check('the installer is gone for good', !str_contains($page, 'type the key'));
+    // the update, through the web pages of the new installation and then on its command line
+    $next = '9.9.11-test';
+    $build($next, "$work/build4");
+    $package = "$work/build4/threadcare-$next.zip";
+    $sum = (string) hash_file('sha256', $package);
+
+    $password = bin2hex(random_bytes(12));
+    $codes = ThreadCare\Auth\RecoveryCodes::generate();
+    (new ThreadCare\Auth\AccountStore("$newHome/data/account.json"))->setPassword('admin', $password);
+    (new ThreadCare\Auth\TwoFactorStore("$newHome/data/two-factor.json"))->enable('admin', ThreadCare\Auth\Totp::newSecret(), $codes);
+    @mkdir("$newHome/data/sites");
+    file_put_contents("$newHome/data/sites/marker.txt", 'kept');
+
+    $cookie = $csrf = '';
+    $browse = static function (string $path, ?array $fields = null, ?string $upload = null) use ($port, &$cookie, &$csrf): array {
+        $http = ['ignore_errors' => true, 'timeout' => 60, 'follow_location' => 0, 'header' => "Cookie: $cookie\r\n"];
+        if ($fields !== null) {
+            $fields += ['csrf' => $csrf];
+            $http['method'] = 'POST';
+            if ($upload === null) {
+                $http['header'] .= "Content-Type: application/x-www-form-urlencoded\r\n";
+                $http['content'] = http_build_query($fields);
+            } else {
+                $http['header'] .= "Content-Type: multipart/form-data; boundary=tc-test\r\n";
+                $http['content'] = '';
+                foreach ($fields as $name => $value) {
+                    $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
+                }
+                $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"package\"; filename=\"p.zip\"\r\nContent-Type: application/zip\r\n\r\n" . file_get_contents($upload) . "\r\n--tc-test--\r\n";
+            }
+        }
+        $body = (string) @file_get_contents('http://127.0.0.1:' . ($port + 1) . '/' . $path, false, stream_context_create(['http' => $http]));
+        $headers = $http_response_header ?? [];
+        foreach ($headers as $line) {
+            if (preg_match('/^Set-Cookie:\s*(tc_session=[^;]+)/i', $line, $m) === 1) {
+                $cookie = $m[1];
+            }
+        }
+        if (preg_match('/name="csrf" value="([^"]+)"/', $body, $m) === 1) {
+            $csrf = $m[1];
+        }
+
+        return [$body, $headers[0] ?? ''];
+    };
+    $at = '?page=system&part=update';
+    $unpackAndApply = static function () use ($browse, $at): string {
+        [$page] = $browse($at);
+        for ($i = 0; $i < 200 && str_contains($page, 'value="continue"'); $i++) {
+            $browse($at, ['step' => 'continue']);
+            [$page] = $browse($at);
+        }
+        check('it is verified and unpacked', str_contains($page, 'verified and unpacked'), substr(strip_tags($page), -300));
+        [$page] = $browse($at, ['step' => 'apply']);
+
+        return $page;
+    };
+
+    $browse('?page=login', ['password' => $password]);
+    $browse('');
+    $browse('', ['code' => $codes[0]]);
+    [$page] = $browse($at);
+    check('System has the page for updates', str_contains($page, 'Verify the package'));
+    $begin = ['step' => 'begin', 'sha256' => $sum, 'password' => $password];
+    [$page] = $browse($at, ['password' => 'not the password', 'code' => $codes[1]] + $begin, $package);
+    check('a session without the password begins no update', str_contains($page, 'password or the code is not right') && !is_file("$newHome/updates/state.json"));
+    [$page] = $browse($at, ['code' => $codes[1], 'sha256' => str_repeat('0', 64)] + $begin, $package);
+    check('a wrong sum is refused', str_contains($page, 'does not have this SHA-256') && Home::active($newHome) === $version);
+    [, $status] = $browse($at, ['code' => $codes[2]] + $begin, $package);
+    check('an uploaded package with its sum is taken', str_contains($status, ' 303'), $status);
+    check('nothing is switched before the person says so', Home::active($newHome) === $version);
+    $page = $unpackAndApply();
+    check('the switch checks itself over the web and is done', str_contains($page, "ThreadCare $next is in place") && Home::active($newHome) === $next, substr(strip_tags($page), -300));
+    [$page] = $browse($at);
+    check('the new version answers', str_contains($page, "This is ThreadCare $next"));
+    check('the data is kept', file_get_contents("$newHome/data/sites/marker.txt") === 'kept');
+    check('the previous release stays', is_dir("$newHome/releases/$version"));
+    [, $status] = $browse('?health=guess');
+    check('the health address says nothing without its token', str_contains($status, ' 404'), $status);
+
+    // a release that starts and does not answer
+    $broken = '9.9.12-test';
+    $good = ZipReader::open($package);
+    $writer = new ThreadCare\Release\ZipWriter(ThreadCare\Release\ReleaseBuilder::TIME);
+    $list = [];
+    foreach ($good->files() as $name => $entry) {
+        if ($name === Manifest::FILE) {
+            continue;
+        }
+        $bytes = $name === 'public/index.php' ? '<?php http_response_code(500); exit;' : $good->contents($entry);
+        $list[$name] = ['sha256' => hash('sha256', $bytes), 'size' => strlen($bytes), 'mode' => $entry->mode];
+        $writer->addFile($name, $bytes, $entry->mode);
+    }
+    $writer->addFile(Manifest::FILE, (new Manifest($broken, 1, $list))->toJson());
+    file_put_contents("$newHome/updates/threadcare-$broken.zip", $writer->bytes());
+    [, $status] = $browse($at, ['step' => 'begin', 'file' => "threadcare-$broken.zip", 'sha256' => (string) hash_file('sha256', "$newHome/updates/threadcare-$broken.zip"), 'password' => $password, 'code' => $codes[3]]);
+    check('a package from the updates directory is taken', str_contains($status, ' 303'), $status);
+    $page = $unpackAndApply();
+    check('a version that does not answer is rolled back by itself', str_contains($page, 'did not answer') && Home::active($newHome) === $next, substr(strip_tags($page), -300));
+    $browse($at, ['step' => 'cancel']);
+    [$page] = $browse($at);
+    check('and the old one goes on answering', str_contains($page, "This is ThreadCare $next"));
+
+    check('going back is offered', str_contains($page, "Go back to $version"));
+    [$page] = $browse($at, ['step' => 'rollback', 'password' => $password, 'code' => $codes[4]]);
+    check('going back works', str_contains($page, "ThreadCare $version is in place") && Home::active($newHome) === $version, substr(strip_tags($page), -300));
+
+    $cli = [];
+    exec('php ' . escapeshellarg("$newHome/bin/threadcare") . ' self-update ' . escapeshellarg($package) . ' --sha256=' . $sum . ' 2>&1', $cli, $cliCode);
+    check('the command line updates, and checks through the launcher', $cliCode === 0 && Home::active($newHome) === $next, implode(' ', $cli));
+    $cli = [];
+    exec('php ' . escapeshellarg("$newHome/bin/threadcare") . ' self-update --rollback 2>&1', $cli, $cliCode);
+    check('and goes back', $cliCode === 0 && Home::active($newHome) === $version, implode(' ', $cli));
 } catch (Throwable $e) {
     check('no exception', false, $e->getMessage());
 } finally {

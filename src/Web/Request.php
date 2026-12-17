@@ -12,6 +12,7 @@ final readonly class Request
      * @param array<string, string> $post
      * @param array<string, string> $cookies
      * @param array<string, string> $headers names in lower case
+     * @param array<string, string> $files   field name to the temporary file of an upload that arrived whole
      */
     public function __construct(
         public string $method = 'GET',
@@ -23,6 +24,7 @@ final readonly class Request
         public string $remoteAddress = '',
         public string $path = '/',
         public int $maxExecutionTime = 30,
+        public array $files = [],
     ) {
     }
 
@@ -48,7 +50,22 @@ final readonly class Request
             (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
             (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/'),
             (int) ini_get('max_execution_time'),
+            self::uploads(),
         );
+    }
+
+    /** @return array<string, string> */
+    private static function uploads(): array
+    {
+        $files = [];
+        foreach ($_FILES as $name => $file) {
+            $path = $file['tmp_name'] ?? null;
+            if (($file['error'] ?? null) === UPLOAD_ERR_OK && is_string($path) && is_uploaded_file($path)) {
+                $files[(string) $name] = $path;
+            }
+        }
+
+        return $files;
     }
 
     public function isPost(): bool

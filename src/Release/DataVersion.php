@@ -55,6 +55,7 @@ final class DataVersion
         $problem = self::problem($data);
         if ($problem === null) {
             self::stamp($data);
+            Migrations::run($data);
         }
 
         return $problem;
