@@ -7,6 +7,7 @@ parameters:
     excludePaths:
         # runs inside the Joomla test sites (needs their files)
         - tests/stack/pair-joomla-inside.php
+        - tests/stack/joomla-superuser-inside.php
         # plugins of the WordPress test sites
         - tests/stack/fixtures/*
     # public/index.php is left out: its check for an old PHP is "always false" for an analysis on 8.4 (lint covers it).

@@ -48,6 +48,8 @@ They lie in `dist/`.
 - **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site. Switch Joomla's automatic core updates off.
 - **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site.
 
+On Joomla these settings are a Super User's: log in as one. On WordPress they need the right to manage options.
+
 In ThreadCare: *Add a site*, give it a name, paste the pairing string. Details: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 
 ## 4. Updates by hand

@@ -112,6 +112,7 @@ A change that an older side would misread raises the number. ThreadCare shows a 
 
 `satellites/joomla/plg_system_threadcare/`, a system plugin for Joomla 5 and 6 on PHP 8.1 and newer. `php tools/build-connector.php joomla` builds the archive in `dist/`. Install it, open the plugin, set *Pairing* to Yes, enable it and save; then copy the pairing string. Setting *Pairing* to No and saving deletes the secret.
 
+- Only a Super User sees the pairing string and changes *Pairing* and *ThreadCare may*, from 0.2.1 on. Joomla lets the group *Administrator* edit plugins; for them the settings keep their stored values (also while the plugin is disabled, as the check sits in the form fields). Proof: `tests/stack/joomla-superuser-test.sh`.
 - Address: `<site>/index.php?threadcare=1`. It is meant to answer while the site is offline, too (not tested).
 - The secret and the seen nonces lie in the plugin's `data/` directory, the secret in a PHP file that shows nothing when fetched.
 - Extensions that come with Joomla are left out: they are updated with the core. Templates are reported as `theme`, language packs as `extension`.

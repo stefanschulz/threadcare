@@ -95,9 +95,9 @@ final class InstallerTest extends TestCase
 
     public function testAHomeInsideTheDocumentRootIsClosedAndSaidSo(): void
     {
-        $installer = $this->installer();
-        $installer->handle('GET', [], []);
         $inside = $this->docroot . '/threadcare-home';
+        $installer = new Installer($this->docroot, self::$bytes, null, $this->server([$this->docroot => '/'], [$inside]));
+        $installer->handle('GET', [], []);
 
         [, $page] = $installer->handle('POST', ['key' => $this->key(), 'step' => 'check', 'home' => $inside], []);
         $this->install($installer, $inside);
@@ -254,6 +254,149 @@ final class InstallerTest extends TestCase
         self::assertSame([], \ThreadCare\Release\Manifest::of($zip)->problems($zip));
     }
 
+    public function testAHomeThatTheWebServerHandsOutIsRefused(): void
+    {
+        $inside = $this->docroot . '/threadcare-home';
+        $installer = new Installer($this->docroot, self::$bytes, null, $this->server([$this->docroot => '/']));
+        [$status, $page] = $this->install($installer, $inside);
+
+        self::assertSame(500, $status);
+        self::assertStringContainsString('hands out the files', $page);
+        self::assertNull(Home::active($inside));
+        self::assertFileDoesNotExist($this->docroot . '/index.php');
+        self::assertSame([], glob($inside . '/data/*'), 'the test file is gone again');
+    }
+
+    public function testBeingToldThatItIsClosedDoesNotOverruleWhatTheInstallerSees(): void
+    {
+        $inside = $this->docroot . '/threadcare-home';
+        $installer = new Installer($this->docroot, self::$bytes, null, $this->server([$this->docroot => '/']));
+        $installer->handle('GET', [], []);
+        [$status, $page] = $installer->handle('POST', ['key' => $this->key(), 'step' => 'install', 'home' => $inside, 'closed' => '1'], []);
+
+        self::assertSame(500, $status);
+        self::assertStringContainsString('hands out the files', $page);
+    }
+
+    public function testAClosedHomeInsideTheDocumentRootIsUsed(): void
+    {
+        $inside = $this->docroot . '/threadcare-home';
+        $installer = new Installer($this->docroot, self::$bytes, null, $this->server([$this->docroot => '/'], [$inside]));
+        [$status, $page] = $this->install($installer, $inside);
+
+        self::assertSame(200, $status);
+        self::assertStringContainsString('is installed', $page);
+        self::assertSame([], glob($inside . '/data/probe-*'));
+        self::assertSame([], glob($this->docroot . '/threadcare-probe-*'));
+    }
+
+    public function testAHostThatDoesNotReachItselfAsksThePersonFirst(): void
+    {
+        $inside = $this->docroot . '/threadcare-home';
+        $installer = new Installer($this->docroot, self::$bytes, null, static fn (string $url): ?string => null);
+        [$status, $page] = $this->install($installer, $inside);
+
+        self::assertSame(200, $status);
+        self::assertStringContainsString('One thing to look at first', $page);
+        self::assertStringContainsString('http://localhost/threadcare-home/data/probe-', $page);
+        self::assertDirectoryDoesNotExist($inside . '/releases');
+        self::assertCount(1, glob($inside . '/data/probe-*.json') ?: [], 'the file the person is asked to open is there');
+
+        [$status, $page] = $installer->handle('POST', ['key' => $this->key(), 'step' => 'install', 'home' => $inside, 'closed' => '1'], []);
+        for ($i = 0; str_contains($page, 'value="continue"') && $i < 1000; $i++) {
+            [$status, $page] = $installer->handle('POST', ['key' => $this->key(), 'step' => 'continue', 'home' => $inside], []);
+        }
+        self::assertSame(200, $status);
+        self::assertSame('1.2.3', Home::active($inside));
+        self::assertSame([], glob($inside . '/data/probe-*'));
+    }
+
+    public function testNoAnswerForTheTestFileIsNotTakenForClosed(): void
+    {
+        $inside = $this->docroot . '/threadcare-home';
+        $server = $this->server([$this->docroot => '/']);
+        $installer = new Installer($this->docroot, self::$bytes, null, static fn (string $url): ?string => str_contains($url, '/data/') ? null : $server($url));
+        [, $page] = $this->install($installer, $inside);
+
+        self::assertStringContainsString('One thing to look at first', $page);
+    }
+
+    public function testAHomeInTheServersDocumentRootAboveTheInstallerIsProvedToo(): void
+    {
+        mkdir($this->docroot . '/tools');
+        $home = $this->docroot . '/threadcare-home';
+        $installer = new Installer($this->docroot . '/tools', self::$bytes, null, $this->server([$this->docroot => '/']));
+        $installer->handle('GET', [], []);
+        preg_match('/key: (\S+)/', (string) file_get_contents($this->docroot . '/tools/' . Installer::KEY_FILE), $m);
+        [$status, $page] = $installer->handle('POST', ['key' => $m[1] ?? '', 'step' => 'install', 'home' => $home], ['DOCUMENT_ROOT' => $this->docroot, 'SCRIPT_NAME' => '/tools/threadcare-install.php']);
+
+        self::assertSame(500, $status);
+        self::assertStringContainsString('http://localhost/threadcare-home/data/probe-', $page);
+    }
+
+    public function testTheProposedHomeIsOutsideOfTheServersDocumentRoot(): void
+    {
+        mkdir($this->docroot . '/tools');
+        $installer = new Installer($this->docroot . '/tools', self::$bytes, null, $this->probe(''));
+        $installer->handle('GET', [], []);
+        preg_match('/key: (\S+)/', (string) file_get_contents($this->docroot . '/tools/' . Installer::KEY_FILE), $m);
+        [, $page] = $installer->handle('POST', ['key' => $m[1] ?? ''], ['DOCUMENT_ROOT' => $this->docroot, 'SCRIPT_NAME' => '/tools/threadcare-install.php']);
+
+        self::assertStringContainsString('value="' . str_replace('\\', '/', (string) realpath($this->dir)) . '/threadcare-home"', $page);
+    }
+
+    public function testAHomeThatIsNotAFullPathIsRefused(): void
+    {
+        foreach (['threadcare-home', $this->docroot . '/../docroot/threadcare-home'] as $given) {
+            [$status, $page] = $this->install($this->installer(), $given);
+
+            self::assertSame(500, $status, $given);
+            self::assertStringContainsString('full path', $page, $given);
+        }
+    }
+
+    public function testTheReleaseDoesNotOpenItsOwnPublicDirectory(): void
+    {
+        $this->install($this->installer(), $this->home);
+        $release = Home::releasePath($this->home, '1.2.3');
+
+        self::assertFileDoesNotExist($release . '/public/.htaccess');
+        self::assertFileExists($release . '/stub/htaccess');
+        self::assertStringContainsString('Require all denied', (string) file_get_contents($release . '/.htaccess'));
+        self::assertStringContainsString('RewriteRule', (string) file_get_contents($this->docroot . '/.htaccess'));
+    }
+
+    /**
+     * A web server as the probe sees it: files under the given directories by their address, except below the closed ones.
+     *
+     * @param array<string, string> $roots directory => path of its address
+     * @param list<string> $closed
+     * @return callable(string): ?string
+     */
+    private function server(array $roots, array $closed = []): callable
+    {
+        return static function (string $url) use ($roots, $closed): ?string {
+            $path = (string) parse_url($url, PHP_URL_PATH);
+            foreach ($roots as $directory => $base) {
+                if ($path === $base) {
+                    return '<h1>Set up ThreadCare</h1>';
+                }
+                if (str_starts_with($path, $base)) {
+                    $file = $directory . '/' . substr($path, strlen($base));
+                    foreach ($closed as $not) {
+                        if (str_starts_with($file, $not . '/')) {
+                            return 'Forbidden';
+                        }
+                    }
+
+                    return is_file($file) ? (string) file_get_contents($file) : 'Not Found';
+                }
+            }
+
+            return null;
+        };
+    }
+
     private function installer(): Installer
     {
         return new Installer($this->docroot, self::$bytes, null, $this->probe('<h1>Set up ThreadCare</h1>'));
@@ -287,6 +430,7 @@ final class InstallerTest extends TestCase
      */
     private function install(Installer $installer, string $home, array $server = []): array
     {
+        $installer->handle('GET', [], []);
         $key = $this->keyIn($this->docroot) ?? '';
         [$status, $page] = $installer->handle('POST', ['key' => $key, 'step' => 'install', 'home' => $home], $server);
         $requests = 1;

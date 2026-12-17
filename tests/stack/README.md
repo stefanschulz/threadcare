@@ -47,4 +47,6 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 
 `tests/stack/together-test.sh` starts a run on each of two WordPress sites together, as the page of all updates does, and has the cron address alone finish them (stage 3c; needs ThreadSafe as below).
 
+`tests/stack/joomla-superuser-test.sh` logs into the backends of the three Joomla sites as a member of the group *Administrator* and as a Super User, and checks that only the Super User sees the pairing string of the connector and changes its settings.
+
 `tests/stack/web-run-test.sh` is the proof of stage 2: it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 site behind a backup by ThreadSafe, one on Joomla 5 without, Joomla 6 on *report only*, and a failed update with its mail. It needs the ThreadSafe repository next to this one (or `THREADSAFE_DIR`), with its `vendor/` (`composer install` there); the service `threadsafe` runs it from that source, read only.

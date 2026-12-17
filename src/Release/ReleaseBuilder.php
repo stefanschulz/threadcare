@@ -44,6 +44,10 @@ final class ReleaseBuilder
                 $files[$name] = $this->read($path);
             }
         }
+        // the file that opens public/ of a checkout would open a release that lies under a web root: in a package it is only the
+        // template for the .htaccess of the document root
+        $files['stub/htaccess'] = $files['public/.htaccess'] ?? throw new PackageException('public/.htaccess is missing.');
+        unset($files['public/.htaccess']);
         foreach (self::FILES as $name) {
             $files[$name] = $this->read("$this->root/$name");
         }

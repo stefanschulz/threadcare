@@ -80,12 +80,13 @@ final class Installer
             return [403, $this->keyPage($server, 'That is not the key.')];
         }
         $step = is_string($post['step'] ?? null) ? $post['step'] : 'check';
-        $home = is_string($post['home'] ?? null) && $post['home'] !== '' ? rtrim(str_replace('\\', '/', $post['home']), '/') : $this->proposedHome();
+        $home = is_string($post['home'] ?? null) && $post['home'] !== '' ? rtrim(str_replace('\\', '/', $post['home']), '/') : $this->proposedHome($server);
+        $looked = ($post['closed'] ?? null) === '1';
 
         try {
             return match ($step) {
-                'install', 'continue' => $this->install($key, $home, $server, $step === 'install'),
-                default => [200, $this->checkPage($key, $home)],
+                'install', 'continue' => $this->install($key, $home, $server, $step === 'install', $looked),
+                default => [200, $this->checkPage($key, $home, $server)],
             };
         } catch (Throwable $e) {
             $this->discard($home);
@@ -98,11 +99,14 @@ final class Installer
      * @param array<mixed> $server
      * @return array{int, string}
      */
-    private function install(string $key, string $home, array $server, bool $fresh): array
+    private function install(string $key, string $home, array $server, bool $fresh, bool $looked): array
     {
         $state = $this->state($home);
         if ($fresh || $state === null) {
-            $this->begin($home);
+            $question = $this->begin($key, $home, $server, $looked);
+            if ($question !== null) {
+                return $question;
+            }
             $state = ['version' => $this->manifest->version, 'next' => 0];
             $this->saveState($home, $state);
         } elseif ($state['version'] !== $this->manifest->version) {
@@ -135,9 +139,17 @@ final class Installer
         return $this->finish($home, $server);
     }
 
-    /** The checks before the first file is written; throws what stops the installation. */
-    private function begin(string $home): void
+    /**
+     * The checks before the first file is written; throws what stops the installation.
+     *
+     * @param array<mixed> $server
+     * @return array{int, string}|null a page with a question that has to be answered first, or null
+     */
+    private function begin(string $key, string $home, array $server, bool $looked): ?array
     {
+        if (preg_match('#^(/|[A-Za-z]:/)#', $home) !== 1 || preg_match('#(^|/)\.\.?(/|$)#', $home) === 1) {
+            throw new PackageException("Give the home as a full path, without . or .. in it: $home");
+        }
         $data = $home . '/data';
         $checks = Preflight::run(Preflight::facts($home, $data), $home, $data);
         if (!Preflight::ready($checks)) {
@@ -158,14 +170,68 @@ final class Installer
         if (!is_dir($home) && !@mkdir($home, 0755, true)) {
             throw new PackageException("Cannot make $home");
         }
-        if ($this->inside($home)) {
+        $address = $this->addressOf($home, $server);
+        if ($address !== null) {
             $this->closeHome($home);
+            $question = $this->proveClosed($key, $home, $address, $server, $looked);
+            if ($question !== null) {
+                return $question;
+            }
         }
         @mkdir($home . '/releases', 0755);
         if (!is_dir($home . '/releases') || !is_writable($home . '/releases')) {
             throw new PackageException("Cannot write in $home/releases");
         }
         $this->removeTree($home . '/releases/' . $this->manifest->version . '.partial');
+
+        return null;
+    }
+
+    /**
+     * A home that has an address is only used when the web server does not hand out what lies in its `data/`: the .htaccess file
+     * that closes it is obeyed by Apache, not by nginx and not by an Apache without AllowOverride. Asks for a test file. That the
+     * answer is not the file proves something only if the host reaches itself, so a second file that must come back is asked
+     * for too; where it does not, the person at the installer is asked to look.
+     *
+     * @param array<mixed> $server
+     * @return array{int, string}|null the page with the question, or null when the home is closed
+     */
+    private function proveClosed(string $key, string $home, string $address, array $server, bool $looked): ?array
+    {
+        $name = 'probe-' . substr(hash_hmac('sha256', "name $home", $key), 0, 16) . '.json';
+        $content = 'threadcare-probe-' . substr(hash_hmac('sha256', "content $home", $key), 0, 16);
+        $data = $home . '/data';
+        is_dir($data) || @mkdir($data, 0700);
+        $file = "$data/$name";
+        if (@file_put_contents($file, $content) === false) {
+            throw new PackageException("Cannot write in $data");
+        }
+        $url = $address . 'data/' . $name;
+        $answer = ($this->probe)($url);
+        if ($answer !== null && str_contains($answer, $content)) {
+            @unlink($file);
+            throw new PackageException("Your web server hands out the files in $home: a test file from its data directory could be read at $url. ThreadCare keeps the keys to your sites there, so it will not install into this directory. Choose a home outside the document root.");
+        }
+
+        $control = 'threadcare-probe-' . bin2hex(random_bytes(8)) . '.txt';
+        $word = bin2hex(random_bytes(8));
+        $reaches = @file_put_contents($this->docroot . '/' . $control, $word) !== false
+            && ($this->probe)($this->address($server) . $control) === $word;
+        @unlink($this->docroot . '/' . $control);
+        if (($reaches && $answer !== null) || $looked) {
+            @unlink($file);
+
+            return null;
+        }
+
+        $hidden = '<input type="hidden" name="key" value="' . self::e($key) . '"><input type="hidden" name="home" value="' . self::e($home) . '">';
+
+        return [200, $this->page('One thing to look at first', '<p>This home lies inside the document root, and the installer could not find out whether your web server hands out files from it (many hosts do not reach themselves). ThreadCare will keep the keys to your sites there.</p>'
+            . '<p>Open this address in another tab: <a href="' . self::e($url) . '" target="_blank" rel="noopener">' . self::e($url) . '</a></p>'
+            . '<ul><li>You see an error such as 403 or 404: the home is closed, continue.</li>'
+            . '<li>You see <code>' . self::e($content) . '</code>: the home is open to everybody. Do not continue; choose a home outside the document root.</li></ul>'
+            . '<form method="post">' . $hidden . '<input type="hidden" name="step" value="install"><input type="hidden" name="closed" value="1"><p><button>I see an error: install</button></p></form>'
+            . '<form method="post">' . $hidden . '<input type="hidden" name="step" value="check"><p><button>Choose another home</button></p></form>')];
     }
 
     /**
@@ -188,7 +254,7 @@ final class Installer
         }
         $launcher = (string) @file_get_contents($release . '/stub/threadcare');
         $stub = Home::stub((string) @file_get_contents($release . '/stub/index.php'), $home);
-        $htaccess = (string) @file_get_contents($release . '/public/.htaccess');
+        $htaccess = (string) @file_get_contents($release . '/stub/htaccess');
         $base = rtrim(str_replace('\\', '/', dirname(is_string($server['SCRIPT_NAME'] ?? null) ? $server['SCRIPT_NAME'] : '/')), '/');
         if ($base !== '') {
             $htaccess = (string) preg_replace('/^(\s*)RewriteEngine On\s*$/m', "$1RewriteEngine On\n$1RewriteBase $base/", $htaccess, 1);
@@ -227,7 +293,8 @@ final class Installer
             . '<li>Later versions are put in from the page <em>System</em>.</li></ol>')];
     }
 
-    private function checkPage(string $key, string $home): string
+    /** @param array<mixed> $server */
+    private function checkPage(string $key, string $home, array $server): string
     {
         $checks = Preflight::run(Preflight::facts($home, $home . '/data'), $home, $home . '/data');
         $rows = '';
@@ -236,8 +303,8 @@ final class Installer
             $rows .= '<tr class="' . $class . '"><td>' . self::e($check->name) . '</td><td>' . self::e($check->found) . ($check->advice === '' ? '' : '<br><small>' . self::e($check->advice) . '</small>') . '</td></tr>';
         }
         $ready = Preflight::ready($checks);
-        $notice = $this->inside($home)
-            ? '<p class="warn">This home lies inside the document root. The installer closes it with an <code>.htaccess</code> file, which only Apache obeys. If you can, choose a directory <em>next to</em> this one.</p>'
+        $notice = $this->addressOf($home, $server) !== null
+            ? '<p class="warn">This home lies inside the document root. The installer closes it with an <code>.htaccess</code> file, which only Apache obeys, and installs only if the files in it cannot be fetched. If you can, choose a directory outside the document root.</p>'
             : '';
         $form = '<form method="post"><input type="hidden" name="key" value="' . self::e($key) . '"><input type="hidden" name="step" value="check">'
             . '<p><label>Home of ThreadCare (releases, data and the command line go here)<br><input name="home" size="60" value="' . self::e($home) . '"></label> <button>Check this</button></p></form>';
@@ -293,18 +360,58 @@ final class Installer
         return preg_match('/^ThreadCare installer key: (\S+)\s*$/m', $text, $m) === 1 ? $m[1] : null;
     }
 
-    private function proposedHome(): string
+    /** @param array<mixed> $server */
+    private function proposedHome(array $server): string
     {
-        $parent = dirname($this->docroot);
+        // outside of the server's document root too, if the installer lies in a subdirectory of that
+        $outer = $this->docroot;
+        $root = is_string($server['DOCUMENT_ROOT'] ?? null) ? $server['DOCUMENT_ROOT'] : '';
+        if ($root !== '' && str_starts_with(self::real($outer) . '/', self::real($root) . '/')) {
+            $outer = self::real($root);
+        }
+        $parent = dirname($outer);
 
         return (is_writable($parent) ? $parent : $this->docroot) . '/threadcare-home';
     }
 
-    private function inside(string $home): bool
+    /**
+     * The address under which the web server knows $home, with a slash at the end, or null if it lies neither in the directory of
+     * the installer nor in the document root of the server. Both as written and with links resolved: either way can be served.
+     *
+     * @param array<mixed> $server
+     */
+    private function addressOf(string $home, array $server): ?string
     {
-        $docroot = rtrim(str_replace('\\', '/', $this->docroot), '/');
+        $roots = [[$this->docroot, $this->address($server)]];
+        $root = is_string($server['DOCUMENT_ROOT'] ?? null) ? $server['DOCUMENT_ROOT'] : '';
+        if ($root !== '') {
+            $roots[] = [$root, $this->origin($server) . '/'];
+        }
+        foreach ($roots as [$directory, $address]) {
+            $written = [$home, rtrim(str_replace('\\', '/', $directory), '/')];
+            foreach ([$written, [self::real($home), self::real($directory)]] as [$path, $within]) {
+                if ($path === $within) {
+                    return $address;
+                }
+                if (str_starts_with($path, $within . '/')) {
+                    return $address . implode('/', array_map('rawurlencode', explode('/', substr($path, strlen($within) + 1)))) . '/';
+                }
+            }
+        }
 
-        return $home === $docroot || str_starts_with($home, $docroot . '/');
+        return null;
+    }
+
+    /** A path with its links resolved as far as it exists. */
+    private static function real(string $path): string
+    {
+        $rest = '';
+        while (($real = realpath($path)) === false && dirname($path) !== $path) {
+            $rest = '/' . basename($path) . $rest;
+            $path = dirname($path);
+        }
+
+        return rtrim(str_replace('\\', '/', $real === false ? $path : $real), '/') . $rest;
     }
 
     private function closeHome(string $home): void
@@ -316,11 +423,18 @@ final class Installer
     /** @param array<mixed> $server */
     private function address(array $server): string
     {
-        $https = !empty($server['HTTPS']) && $server['HTTPS'] !== 'off';
         $base = rtrim(str_replace('\\', '/', dirname(is_string($server['SCRIPT_NAME'] ?? null) ? $server['SCRIPT_NAME'] : '/')), '/');
+
+        return $this->origin($server) . $base . '/';
+    }
+
+    /** @param array<mixed> $server */
+    private function origin(array $server): string
+    {
+        $https = !empty($server['HTTPS']) && $server['HTTPS'] !== 'off';
         $host = is_string($server['HTTP_HOST'] ?? null) ? $server['HTTP_HOST'] : 'localhost';
 
-        return ($https ? 'https://' : 'http://') . $host . $base . '/';
+        return ($https ? 'https://' : 'http://') . $host;
     }
 
     /** @return array{version: string, next: int}|null */

@@ -16,6 +16,13 @@ if (PHP_VERSION_ID < 80400) {
     exit;
 }
 
+// a release in a home is started by the stub and by nothing else: asked for by its own address it would be a second ThreadCare
+if (!defined('THREADCARE_HOME') && basename(dirname(__DIR__, 2)) === 'releases' && is_file(dirname(__DIR__, 3) . '/current.php')) {
+    http_response_code(404);
+    echo "Not found.\n";
+    exit;
+}
+
 $autoload = dirname(__DIR__) . '/vendor/autoload.php';
 if (!is_file($autoload)) {
     http_response_code(500);
