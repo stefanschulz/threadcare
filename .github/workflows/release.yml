@@ -1,0 +1,106 @@
+name: Release
+
+# A pushed tag vX.Y.Z (or vX.Y.Z-rc.N) builds the release (docs/PHASE4.md 2.7): the checks, the files, the test of a release
+# including that it installs and updates exactly the files built here, and only then the GitHub release. Nothing is published
+# if one step fails.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Check, build and test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The tag, the version and the notes
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if ! [[ "$TAG" =~ ^v(([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::The tag $TAG is not of the form vX.Y.Z (or vX.Y.Z-suffix)."
+            exit 1
+          fi
+          VERSION="${BASH_REMATCH[1]}"
+          BASE="${BASH_REMATCH[2]}"
+          # the sources say which version is being worked on (X.Y.Z-dev); the build stamps the full one into the release
+          SOURCE="$(sed -n "s/.*CURRENT = '\([^']*\)'.*/\1/p" src/Core/Version.php)"
+          if [[ "${SOURCE%-dev}" != "$BASE" ]]; then
+            echo "::error::The tag $TAG does not belong to Version::CURRENT ($SOURCE)."
+            exit 1
+          fi
+          # the notes of the release are the section "## [X.Y.Z]" of CHANGELOG.md; without them there is no release
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
+            echo "::error::CHANGELOG.md has no section '## [$VERSION]' with notes."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: The checks
+        run: composer check
+
+      - name: Build the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: php tools/build-release.php --version="$VERSION" --out="$RUNNER_TEMP/release"
+
+      - name: Test the release, against the files that will be attached
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: php tools/test-release.php --version="$VERSION" --against="$RUNNER_TEMP/release"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            ${{ runner.temp }}/release/threadcare-${{ steps.version.outputs.version }}.zip
+            ${{ runner.temp }}/release/threadcare-install.php
+            ${{ runner.temp }}/release/SHA256SUMS
+            ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: artifact
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # a version below 1.0.0, or with a suffix, is a pre-release
+          PRE=""
+          if [[ "$VERSION" == 0.* || "$VERSION" == *-* ]]; then PRE="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" \
+            artifact/release/threadcare-"$VERSION".zip \
+            artifact/release/threadcare-install.php \
+            artifact/release/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "ThreadCare $VERSION" --notes-file artifact/release-notes.md --verify-tag $PRE

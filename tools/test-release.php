@@ -1,6 +1,7 @@
 <?php
 
-// Tries a release as a person would get it: php tools/test-release.php [--version=X.Y.Z]
+// Tries a release as a person would get it: php tools/test-release.php [--version=X.Y.Z] [--against=directory]
+// With --against, the files in that directory (the ones that will be published) must be, byte for byte, the ones tested here.
 // Builds the release twice (the bytes must be the same), reads the package and checks it against its manifest, unpacks it into a
 // clean directory, and starts the program from there: the command line, and the web interface on PHP's built-in server.
 // The whole program must run from the unpacked files alone; it never looks into this checkout.
@@ -13,9 +14,15 @@ use ThreadCare\Release\ZipReader;
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 $version = '9.9.9-test';
+$against = null;
 foreach (array_slice($argv, 1) as $argument) {
     if (str_starts_with($argument, '--version=')) {
         $version = substr($argument, 10);
+    } elseif (str_starts_with($argument, '--against=')) {
+        $against = substr($argument, 10);
+    } else {
+        fwrite(STDERR, "usage: php tools/test-release.php [--version=X.Y.Z] [--against=directory]\n");
+        exit(2);
     }
 }
 
@@ -53,6 +60,11 @@ try {
     check('two builds give the same bytes', is_file($zips[1]) && is_file($zips[2]) && hash_file('sha256', $zips[1]) === hash_file('sha256', $zips[2]));
     $sums = (string) @file_get_contents("$work/build1/SHA256SUMS");
     check('SHA256SUMS names the package with its sum', str_contains($sums, hash_file('sha256', $zips[1]) . '  threadcare-' . $version . '.zip'));
+    if ($against !== null) {
+        foreach (["threadcare-$version.zip", 'threadcare-install.php', 'SHA256SUMS'] as $name) {
+            check("$name to publish is the one tested here", is_file("$against/$name") && is_file("$work/build1/$name") && hash_file('sha256', "$against/$name") === hash_file('sha256', "$work/build1/$name"));
+        }
+    }
 
     $zip = ZipReader::open($zips[1]);
     $manifest = Manifest::of($zip);

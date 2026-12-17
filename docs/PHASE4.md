@@ -61,7 +61,7 @@ The command line has the same steps: `php bin/threadcare self-update <package> -
 
 ### 2.7 The release process
 
-`.github/workflows/release.yml` on a tag `vX.Y.Z`: builds with PHP 8.4, runs `composer check`, installs the result on a clean PHP 8.4 (`tools/test-release.php`), and attaches `threadcare-X.Y.Z.zip`, `threadcare-install.php` and `SHA256SUMS`. The push of the tag is the owner's, as every push.
+`.github/workflows/release.yml` on a tag `vX.Y.Z`: builds with PHP 8.4, runs `composer check`, installs the result on a clean PHP 8.4 (`tools/test-release.php`), and attaches `threadcare-X.Y.Z.zip`, `threadcare-install.php` and `SHA256SUMS`. The push of the tag is the owner's, as every push. The sources carry `X.Y.Z-dev`; a tag `vX.Y.Z` or `vX.Y.Z-rc.N` belongs to them if `X.Y.Z` is the same. The notes of the release are the section `## [<version>]` of CHANGELOG.md, and without it nothing is published. Since builds are reproducible, the test is given the files to attach (`--against`) and compares them with the ones it installs.
 
 ### 2.8 What this stage does not do
 
@@ -187,3 +187,9 @@ Proof: `InstallerTest` (25 tests: the key and its file, wrong keys, the check pa
 **As planned in 2.5, with these points settled while building.** (a) Beginning an update and going back ask for the password and a code of the second factor again (throttled like a login): a release is code that will run on the host, so a session that was taken over must not be enough. The command line asks nothing; who can run it can replace the files anyway. (b) The package is copied first, and the copy is what is verified and unpacked. (c) The requirements of the new release are read from the `composer.json` in the package, so nothing of it runs for the preflight. (d) Migrations run in `DataVersion::guard`, that is at the first start of the new release, as 2.6 says and not inside the switch as step 4 of 2.5 reads: only the new release has their code. The health check is that first start. (e) Before the switch `data/` is copied to `data/update-backup/`, without sessions, the history of runs and logs. (f) The health check asks `?health=<token>` at the address of the web interface; the token is valid for two minutes and deleted after the answer, and without it the address says 404. On the command line it starts `self-check` through the launcher of the home. (g) The switch holds the lock of the cron address, so a cron call during it answers *busy*.
 
 Proof: `SelfUpdateTest` (18 tests) and `php tools/test-release.php`, which updates the installation its installer made: through the web pages with login, second factor and upload (wrong password, wrong sum, the switch with its own check, data kept), a release that answers 500 and is rolled back by itself, going back from the page, and update and rollback on the command line. Not tried: Apache with opcache, and a host that does not reach itself (the field test, work package 10).
+
+### Work package 7: the release workflow
+
+- `.github/workflows/release.yml`: one job checks the tag and the notes, runs `composer check`, builds, and runs `tools/test-release.php --against=<the built files>`; a second job, the only one with write permission, publishes.
+- Tried locally as `0.1.0-rc.1`: the tag and notes step with a matching tag, a tag without notes, a tag of another version and a malformed one; the release test against the built files, and against an altered one, which fails.
+- The workflow itself first runs when the owner pushes the tag `v0.1.0-rc.1`; that push is what makes the first release candidate.

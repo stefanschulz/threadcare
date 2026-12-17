@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## [0.1.0-rc.1]
+
+The first release candidate, for trying ThreadCare on a real host. Needs PHP 8.4.
+
+- One overview of the updates of remote Joomla and WordPress sites, read by cron, with mails about what is due.
+- Updates by hand or by rule, with a backup through ThreadSafe before them and a check of the site after them.
+- A schedule of the update windows of all sites, and all pending updates on one page.
+- Installation with `threadcare-install.php`: upload one file and open it.
+- Updates of ThreadCare itself under *System > Update* or with `threadcare self-update`, with the way back to the previous release.
+- The connectors for the sites are in the package: Joomla 0.2.1, WordPress 0.2.0.
+
+Check a download against `SHA256SUMS`. Keep a copy of `data/` while this is a release candidate.
+
+## Development before the first release
+
 - Joomla connector 0.2.1: only a Super User sees the pairing string and changes the connector's settings. Install it anew on Joomla sites.
 - WordPress connector 0.2.0: also sees the updates of plugins that look for them only in the backend. Install it anew on WordPress sites.
 - *Read all* in the overview reads every site at once.
