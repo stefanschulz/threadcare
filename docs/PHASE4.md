@@ -82,7 +82,7 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 5. **The web installer** and the single file (built, section 9).
 6. **The update (built, section 9):** the section on *System*, `self-update`, the steps of 2.5, the migrations, the rollback.
 7. **The release workflow,** `CHANGELOG.md`, the first release candidate.
-8. **The `fresh` stack and the integration tests** of section 3.
+8. **The `fresh` stack and the integration tests** of section 3 (built, section 9).
 9. **Documentation:** INSTALL.md (installation from the release, update, rollback), WEB.md, the stack README.
 10. **The field test** by the owner on a real host.
 
@@ -193,3 +193,10 @@ Proof: `SelfUpdateTest` (18 tests) and `php tools/test-release.php`, which updat
 - `.github/workflows/release.yml`: one job checks the tag and the notes, runs `composer check`, builds, and runs `tools/test-release.php --against=<the built files>`; a second job, the only one with write permission, publishes.
 - Tried locally as `0.1.0-rc.1`: the tag and notes step with a matching tag, a tag without notes, a tag of another version and a malformed one; the release test against the built files, and against an altered one, which fails.
 - The workflow itself first runs when the owner pushes the tag `v0.1.0-rc.1`; that push is what makes the first release candidate.
+
+### Work package 8: the fresh host
+
+- The service `fresh` (profile `fresh`): `php:8.4-apache` with the limits of `web-small`, its `/var/www` in a volume of its own, which the `tools` container sees as `/fresh`.
+- `tests/stack/fresh-test.sh` runs `tests/stack/fresh-test.php`: everything of section 3, and of the acceptance criteria 2 to 6. It is a script like the other stack tests and not part of `composer test:integration`, because it starts from an empty volume.
+- "A cron call during the switch leaves" is proved from both sides of the lock that the switch holds: the switch is refused while the lock is taken, and the address answers `busy` while it is taken.
+- Passed at the first run; nothing in the program had to change for it.

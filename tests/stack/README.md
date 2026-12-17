@@ -33,6 +33,8 @@ The scripts run in Git Bash (Windows), Linux or macOS and can be run again at an
 
 Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/` and so on, but they were installed as `localhost:<port>`. Signed `POST` requests to the connectors work under both names; WordPress redirects a front page asked for under the other name, which the check after an update (stage 2) has to deal with.
 
+`tests/stack/fresh-test.sh` is the proof of stage 4 (docs/PHASE4.md, section 3). It starts `fresh` (Apache, 5 s and 64 MB, an empty volume), installs a release there with the web installer, updates it, rolls a broken release back, goes back to the first one and calls the cron address in between. It needs no other service, takes under a minute and removes its container and volume.
+
 ## Updates
 
 `tests/stack/update-test-joomla.sh`, after `pair-joomla.sh`, updates extensions and a template on the three Joomla sites under each setting of *ThreadCare may*. It makes its extensions and their update server (`tc-test/` in the site) anew on every run and leaves the sites on *Report only*.

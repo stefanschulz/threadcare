@@ -58,6 +58,16 @@ services:
     environment:
       THREADCARE_DATA: /var/threadcare
 
+  # a host with nothing on it, for tests/stack/fresh-test.sh: Apache, 5 seconds and 64 MB; ThreadCare gets there as a person
+  # would bring it, by the web installer
+  fresh:
+    image: php:8.4-apache
+    profiles: ["fresh"]
+    command: ["bash", "-c", "mkdir -p /var/www/html && chown www-data:www-data /var/www /var/www/html && a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
+    volumes:
+      - fresh_www:/var/www
+      - ./web-small.ini:/usr/local/etc/php/conf.d/threadcare.ini:ro
+
   # the ThreadSafe next door (THREADSAFE_DIR), backing up the files and the database of the WordPress 7 test site
   # (tests/stack/web-run-test.sh)
   threadsafe:
@@ -223,6 +233,7 @@ services:
       - ..:/app
       - composer_cache:/composer
       - cron_data:/cron-data
+      - fresh_www:/fresh
       - web_data:/web-data
       # the WordPress sites, for WP-CLI
       - wordpress7_data:/wordpress7
@@ -248,3 +259,4 @@ volumes:
   wordpressfloor_data:
   wordpresscore_data:
   composer_cache:
+  fresh_www:
