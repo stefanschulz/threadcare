@@ -45,6 +45,8 @@ The page *System*, part *Cron*, shows the address `…/cron/<secret>`. Let a cro
 
 If the server does not rewrite addresses, use `…/index.php?cron=<secret>`. Keep the address secret. If the host has a crontab, `php <home>/bin/threadcare cron run` does the same without the address (run it as the user of the web server, with PHP 8.4); the page shows the line. It names `<home>/bin/threadcare`, which stays the same when ThreadCare is updated.
 
+A server that cannot resolve its own name (`curl` says it could not resolve the host) needs an entry for it in `/etc/hosts`, or the command instead of the address. The same holds for the check of a new version (section 7): without the entry, tick *Do not start the new version to check it*.
+
 ## 3. Connectors on the sites
 
 The connectors are not updated with ThreadCare: they are installed, and replaced, by hand on each site. Both archives are in the release: inside `threadcare-X.Y.Z.zip` in the directory `connectors/` (unpack it on your computer), and on the host in `<home>/releases/X.Y.Z/connectors/`. A clone builds them with `php tools/build-connector.php joomla` and `… wordpress` into `dist/`. The release notes say when a connector has a new version.

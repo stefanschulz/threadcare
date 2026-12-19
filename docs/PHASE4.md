@@ -215,3 +215,5 @@ Proof: `SelfUpdateTest` (18 tests) and `php tools/test-release.php`, which updat
 - The last page of the installer no longer explains the setup key and the cron job: the pages of ThreadCare say both, and its cron command only showed the address and ran nothing.
 - The crontab line of *System > Cron* ran `threadcare cron`, which only prints the address: nothing was ever read that way. `threadcare cron run` does the work of a call, through `Schedule/Tick`, which the address uses too.
 - `0.1.0-rc.1` can still be installed on such a host: type the home in `private` by hand.
+- `0.1.0-rc.2` was released with these changes, and on that host the update from rc.1 to rc.2 through *System > Update* worked, with the check of the new version by the host itself.
+- On that host a cron job that fetched the address did not find the host's own name; an entry in `/etc/hosts` helped. Fetching the address then worked. INSTALL.md names this and the command, which needs no name.
