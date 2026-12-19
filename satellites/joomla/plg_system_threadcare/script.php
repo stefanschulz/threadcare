@@ -54,7 +54,7 @@ return new class () implements InstallerScriptInterface {
             ->where($db->quoteName('element') . ' = ' . $db->quote('threadcare'));
         $id = (int) $db->setQuery($query)->loadResult();
         if ($id > 0) {
-            echo '<p>' . Text::_('PLG_SYSTEM_THREADCARE_INSTALLED') . '</p><p><a class="btn btn-primary" href="index.php?option=com_plugins&amp;task=plugin.edit&amp;extension_id='
+            echo '<p>' . Text::_('PLG_SYSTEM_THREADCARE_INSTALLED') . '</p><p><a class="btn btn-primary" style="color:#fff;text-decoration:none" href="index.php?option=com_plugins&amp;task=plugin.edit&amp;extension_id='
                 . $id . '">' . Text::_('PLG_SYSTEM_THREADCARE_SETUP') . '</a></p>';
         }
 

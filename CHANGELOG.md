@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Joomla connector 0.2.3: the button *Set up ThreadCare* after installing is readable in the light scheme. Paired sites need no update for this.
+
 ## [0.1.0-rc.8]
 
 - The overview and *Updates* order sites by name without regard to capitals.
