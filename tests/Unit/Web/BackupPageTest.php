@@ -41,8 +41,8 @@ final class BackupPageTest extends TestCase
         $html = $page();
 
         self::assertStringNotContainsString('tile new', $html);
-        self::assertStringContainsString('<summary>2 profiles, 1 in use</summary>', $html);
-        self::assertStringContainsString('Two – used by Shop', $html);
+        self::assertStringContainsString('<details open><summary>2 profiles, 1 in use</summary>', $html);
+        self::assertStringContainsString('<th scope="row">Two</th><td>/web/two.example.org</td><td>Shop</td>', $html);
         self::assertStringContainsString('popovertarget="edit-remove-safe"', $html);
     }
 }

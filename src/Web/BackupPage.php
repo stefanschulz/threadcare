@@ -75,12 +75,12 @@ final class BackupPage
             . 'the profiles of your sites, and add it here with its pairing string.</p>';
         $tiles = '';
         foreach ($connections as $c) {
-            $tiles .= $this->tile($c);
+            $tiles .= $this->tile($c, count($connections) === 1);
         }
         if ($connections === []) {
             $tiles = '<button type="button" class="tile new" popovertarget="edit-connect">Add a connection</button>';
         }
-        $body .= '<div class="tiles">' . $tiles . '</div>'
+        $body .= '<div class="tiles one">' . $tiles . '</div>'
             . '<div popover id="edit-connect" class="editor"><h2>Add a connection to ThreadSafe</h2>' . $this->form()
             . '<label>Name<input name="name" maxlength="50" value="threadsafe"></label>'
             . '<label>Pairing string<textarea name="pairing" rows="4" required autocomplete="off" spellcheck="false"></textarea></label>'
@@ -90,7 +90,7 @@ final class BackupPage
         return Html::page('System', $body, $this->csrf, $status, true, 'system', $add);
     }
 
-    private function tile(Connection $c): string
+    private function tile(Connection $c, bool $open): string
     {
         $users = [];
         foreach ($this->sites->all() as $site) {
@@ -101,16 +101,17 @@ final class BackupPage
         foreach ($c->profiles as $p) {
             $by = $users[ThreadSafeBackups::setting($c->id, $p['id'])] ?? [];
             $used += $by === [] ? 0 : 1;
-            $profiles .= '<li>' . Html::e($p['name']) . ($by === [] ? '' : ' – used by ' . Html::e(implode(', ', $by)))
-                . ' <small>' . Html::e($p['site']) . '</small></li>';
+            $profiles .= '<tr><th scope="row">' . Html::e($p['name']) . '</th><td>' . Html::e($p['site']) . '</td>'
+                . '<td>' . ($by === [] ? '<small>free</small>' : Html::e(implode(', ', $by))) . '</td></tr>';
         }
         $count = count($c->profiles);
         $list = $count === 0 ? '<p>No profiles</p>'
-            : "<details><summary>$count " . ($count === 1 ? 'profile' : 'profiles') . ", $used in use</summary><ul>$profiles</ul></details>";
+            : '<details' . ($open ? ' open' : '') . "><summary>$count " . ($count === 1 ? 'profile' : 'profiles') . ", $used in use</summary>"
+                . "<table><thead><tr><th>Profile</th><th>Path</th><th>Used by</th></tr></thead><tbody>$profiles</tbody></table></details>";
         $remove = 'remove-' . Html::e($c->id);
 
         return '<section class="tile connection"><header><h2>' . Html::e($c->id) . '</h2><small>ThreadSafe</small></header>'
-            . '<p>' . Html::e($c->url) . '</p><p><small>client ' . Html::e($c->client) . ', fingerprint <code>' . Html::e($c->fingerprint) . '</code></small></p>'
+            . '<p>' . Html::e($c->url) . ' <small>client ' . Html::e($c->client) . ', fingerprint <code>' . Html::e($c->fingerprint) . '</code></small></p>'
             . $list
             . '<div class="row">' . $this->form() . '<input type="hidden" name="read" value="' . Html::e($c->id) . '"><button>Read profiles again</button></form>'
             . '<button type="button" class="link" popovertarget="edit-' . $remove . '">Remove</button></div>'

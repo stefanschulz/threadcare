@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- *System > Backup*: a connection takes the whole row, its profiles are a table.
+
 ## [0.1.0-rc.5]
 
 - *System > Mail* shows the SMTP fields only when SMTP is chosen.
