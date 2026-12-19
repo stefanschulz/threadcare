@@ -292,9 +292,7 @@ final class Installer
 
         return [200, $this->page('ThreadCare ' . self::e($version) . ' is installed', $checked
             . ($left === [] ? '<p class="ok">The installer removed itself and its key file.</p>' : '<p class="bad">Remove these files from this directory yourself: <code>' . self::e(implode('</code>, <code>', $left)) . '</code></p>')
-            . '<ol><li><a href="' . self::e($url) . '">Open ThreadCare</a>. The first visit asks for the key in <code>' . self::e($home) . '/data/setup-key.php</code> (read it by FTP or with the file manager) and for a password.</li>'
-            . '<li>Let a cron job call the address on the page <em>System</em>, part <em>Cron</em>, or run <code>php ' . self::e($home) . '/bin/threadcare cron</code> every ten minutes.</li>'
-            . '<li>Later versions are put in from the page <em>System</em>.</li></ol>')];
+            . '<p><a href="' . self::e($url) . '">Open ThreadCare</a>. Later versions are put in from the page <em>System</em>.</p>')];
     }
 
     /** @param array<mixed> $server */
