@@ -71,12 +71,12 @@ The command line writes "(old)" after the pending updates of a list that is not 
 
 ## Automatic updates
 
-On a site's page, the tile *Updates* has *By itself* (the rules: off until turned on, minor updates or patches only, the days a version waits) and *Window*. Its update page says for each pending update what the rules will do and when, and takes an exception per component: by its kind, automatic, by hand, never. *System > Automatic* holds the time zone and the window of the sites without their own. When the cron address is called further apart than a window lasts, that page and *System > Cron* say so.
+On a site's page, the tile *Updates* has *Automatic updates* (called the rules in the documentation and the code: off until turned on, minor updates or patches only, the days a version waits) and *Window*. Its update page says for each pending update what the rules will do and when, and takes an exception per component: by its kind, automatic, by hand, never. *System > Automatic* holds the time zone and the window of the sites without their own. When the cron address is called further apart than a window lasts, that page and *System > Cron* say so.
 
 - **The schedule of all sites** is the page *Schedule* in the menu: rules, window and next start of every site in one table, and the rules or the window set for several sites at once.
 - **What the rules do:** the cron address starts a run for a site with the rules on, inside its window, after a backup, and at most one in 20 hours. Patches and translations by themselves; minor updates unless the site is set to patches only; a major or unclassifiable update waits for a person unless its component is set to *automatic*. A version is taken only after it has been offered for the waiting time. A component set to *never* stays, and stays listed.
 - **What holds them back:** a blocked site, a run going, a reading that is old or failed, no backup source (*Update without a backup* holds for updates by hand only), and the limit the connector sets on the site (*report only* or *small updates*).
-- **A failing update** blocks the site like any other run and mails at once. The history says *by the rules* for runs they started. The summary mail lists what was installed since the previous one, by hand or by the rules.
+- **A failing update** blocks the site like any other run and mails at once. The history says *automatically* for runs they started. The summary mail lists what was installed since the previous one, by hand or automatically.
 - **Set the time zone first** (*System > Automatic*; it is UTC until you do): the window is read in it.
 
 ## All pending updates

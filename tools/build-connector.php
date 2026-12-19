@@ -12,7 +12,7 @@ $root = dirname(__DIR__);
 if ($system === 'joomla') {
     $source = "$root/satellites/joomla/plg_system_threadcare";
     preg_match('#<version>([^<]+)</version>#', (string) file_get_contents("$source/threadcare.xml"), $match);
-    [$name, $folder] = ["plg_system_threadcare-{$match[1]}", ''];
+    [$name, $folder] = ["threadcare-connector-joomla-{$match[1]}", ''];
 } else {
     // WordPress wants the plugin in a directory of its own inside the archive
     $source = "$root/satellites/wordpress/threadcare-connector";

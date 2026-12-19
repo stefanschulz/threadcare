@@ -280,7 +280,7 @@ final class Application
 
     private function printRun(Run $run): void
     {
-        $this->line("$run->id $run->state" . ($run->ticked === null ? '' : ' (ticked off)') . ($run->byRules ? ' by the rules' : ($run->together ? ' started together' : '')));
+        $this->line("$run->id $run->state" . ($run->ticked === null ? '' : ' (ticked off)') . ($run->byRules ? ' automatically' : ($run->together ? ' started together' : '')));
         if ($run->backupName !== '') {
             $this->line("  backup $run->backupName");
         }

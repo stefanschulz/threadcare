@@ -60,7 +60,7 @@ try {
     check('two builds give the same bytes', is_file($zips[1]) && is_file($zips[2]) && hash_file('sha256', $zips[1]) === hash_file('sha256', $zips[2]));
     $sums = (string) @file_get_contents("$work/build1/SHA256SUMS");
     check('SHA256SUMS names the package with its sum', str_contains($sums, hash_file('sha256', $zips[1]) . '  threadcare-' . $version . '.zip'));
-    $connectors = array_map('basename', array_merge(glob("$work/build1/plg_system_threadcare-*.zip") ?: [], glob("$work/build1/threadcare-connector-wordpress-*.zip") ?: []));
+    $connectors = array_map('basename', glob("$work/build1/threadcare-connector-*.zip") ?: []);
     check('the two connectors lie beside the package, with their sums', count($connectors) === 2 && array_filter($connectors, static fn (string $n): bool => !str_contains($sums, hash_file('sha256', "$work/build1/$n") . "  $n")) === []);
     if ($against !== null) {
         foreach (["threadcare-$version.zip", 'threadcare-install.php', 'SHA256SUMS', ...$connectors] as $name) {
@@ -75,7 +75,7 @@ try {
     check('every file is what the manifest says', $problems === [], implode(', ', array_slice($problems, 0, 3)));
     $names = array_keys($zip->files());
     check('no test, no development package in it', array_filter($names, static fn (string $n): bool => preg_match('#^(tests/|docs/PHASE|vendor/(phpunit|phpstan|sebastian|nikic|myclabs|phar-io|theseer|staabm|php-parallel-lint)|\.docker/|\.git)#', $n) === 1) === []);
-    check('the connectors are in it', array_filter($names, static fn (string $n): bool => str_starts_with($n, 'connectors/plg_system_threadcare-')) !== []);
+    check('the connectors are in it', array_filter($names, static fn (string $n): bool => str_starts_with($n, 'connectors/threadcare-connector-joomla-')) !== []);
     check('the stub and the launcher are in it', in_array('stub/index.php', $names, true) && in_array('stub/threadcare', $names, true));
 
     // the layout of docs/PHASE4.md 2.2, made by hand here (the installer makes it later): home with releases, pointer and

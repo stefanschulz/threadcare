@@ -83,7 +83,7 @@ final class ReleaseBuilder
         $wordpress = "$this->root/satellites/wordpress/threadcare-connector";
         $php = $this->read("$wordpress/threadcare-connector.php");
         $systems = [
-            ['plg_system_threadcare-%s', '', $joomla, preg_match('#<version>([^<]+)</version>#', $xml, $m1) === 1 ? $m1[1] : ''],
+            ['threadcare-connector-joomla-%s', '', $joomla, preg_match('#<version>([^<]+)</version>#', $xml, $m1) === 1 ? $m1[1] : ''],
             ['threadcare-connector-wordpress-%s', 'threadcare-connector/', $wordpress, preg_match('#^ \* Version: (\S+)#m', $php, $m2) === 1 ? $m2[1] : ''],
         ];
         foreach ($systems as [$pattern, $folder, $source, $version]) {

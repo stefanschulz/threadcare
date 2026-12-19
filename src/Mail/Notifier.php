@@ -151,7 +151,7 @@ final class Notifier
             if ($run->finished === null || $run->finished <= $since) {
                 continue;
             }
-            $by = $run->byRules ? 'by the rules' : 'by hand';
+            $by = $run->byRules ? 'automatically' : 'by hand';
             $when = gmdate('Y-m-d H:i', $run->finished) . ' UTC';
             foreach ($run->items as $item) {
                 if ($item->state === Item::DONE) {
@@ -161,7 +161,7 @@ final class Notifier
                 }
             }
             if ($run->state === Run::FAILED) {
-                $text .= "    a run $by failed and blocks the site, $when\n";
+                $text .= "    " . ($run->byRules ? 'an automatic run' : 'a run by hand') . " failed and blocks the site, $when\n";
             }
         }
 

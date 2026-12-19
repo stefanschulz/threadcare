@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The interface says *Automatic updates* where it said *Rules* or *By itself*; the tile of the exceptions is *Per component*, and the schedule links each site's choice to its page.
+- The archive of the Joomla connector is named like the WordPress one, `threadcare-connector-joomla-X.Y.Z.zip`; the plugin in it is the same.
 - Choosing the backup of a site: the matching profile of ThreadSafe stands first and is preselected, the entries are shorter, profiles of other sites stand last.
 - A running update asks for its next step after a pause again, not at once (since 0.1.0-rc.1).
 - Adding a site is a button on the overview, no longer an entry of the menu; the tile for it shows only while there is no site.

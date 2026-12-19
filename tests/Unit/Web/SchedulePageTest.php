@@ -53,7 +53,7 @@ final class SchedulePageTest extends TestCase
 
         $html = $this->page()->render(2000, '');
         self::assertStringContainsString('Times in UTC', $html);
-        self::assertStringContainsString('<td>1970-01-01 02:00<small>patches and minor, wait 0 d</small></td>', $html);
+        self::assertStringContainsString('<td>1970-01-01 02:00<small><a href="?page=site&amp;id=a" title="Change what A takes by itself">patches and minor, wait 0 d</a></small></td>', $html);
         self::assertStringContainsString('No backup source is set.', $html);
         self::assertStringContainsString('1 by itself', $html);
         self::assertStringContainsString('popovertarget="edit-window-all">Set one window</button>', $html);
@@ -71,11 +71,11 @@ final class SchedulePageTest extends TestCase
     public function testTheSwitchOfASiteTurnsItsRulesOnAndOff(): void
     {
         self::assertStringContainsString('aria-pressed="false"', $this->page()->render(2000, ''));
-        self::assertSame('The rules of A are on.', $this->page([], 'POST', ['toggle' => 'a'])->apply());
+        self::assertSame('Automatic updates of A are on.', $this->page([], 'POST', ['toggle' => 'a'])->apply());
         self::assertTrue($this->store->rules('a')->on);
         self::assertStringContainsString('aria-pressed="true"', $this->page()->render(2000, ''));
         self::assertStringContainsString('Nothing is updated by itself until a backup source', $this->page([], 'POST', ['toggle' => 'b'])->apply());
-        self::assertSame('The rules of A are off.', $this->page([], 'POST', ['toggle' => 'a'])->apply());
+        self::assertSame('Automatic updates of A are off.', $this->page([], 'POST', ['toggle' => 'a'])->apply());
         self::assertFalse($this->store->rules('a')->on);
         self::assertSame('Nothing was done.', $this->page([], 'POST', ['toggle' => 'zz'])->apply());
         // the pen stands right behind the times

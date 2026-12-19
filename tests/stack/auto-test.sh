@@ -68,7 +68,7 @@ answer="$(cron)"
 expect 'the cron address starts a run' 'updates started 1' "$answer"
 history="$(tc runs wp)"
 expect 'and finishes it' ' done ' "$history"
-expect 'the history says the rules started it' 'by the rules' "$history"
+expect 'the history says the run was automatic' 'automatically' "$history"
 expect 'after a backup' 'backup ' "$history"
 expect 'the patch is installed' '1.0.1' "$(version tcpatch)"
 expect 'the minor update is installed' '1.1.0' "$(version tcminor)"
@@ -83,7 +83,7 @@ rules open only tcfatal/tcfatal.php
 answer="$(cron)"
 expect 'a run with an update that takes the site down' 'updates started 1' "$answer"
 expect 'fails' ' failed ' "$(tc runs wp)"
-expect 'and the history says the rules did it' 'failed by the rules' "$(tc runs wp)"
+expect 'and the history says it was automatic' 'failed automatically' "$(tc runs wp)"
 expect 'and sends the mail' 'ThreadCare: an update failed' "$(curl -s http://localhost:8701/api/v1/messages)"
 
 wp plugin deactivate tcfatal --skip-plugins=tcfatal >/dev/null 2>&1

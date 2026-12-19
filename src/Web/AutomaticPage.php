@@ -65,7 +65,7 @@ final class AutomaticPage
             $zones .= '<option' . ($zone === $timing->zone ? ' selected' : '') . '>' . Html::e($zone) . '</option>';
         }
         $body = Html::systemTabs('automatic') . Html::notice($error) . Html::notice($ok, 'ok') . self::cronHint($this->sites, $this->timing, $this->cron)
-            . '<p>ThreadCare updates a site by itself only where its rules are turned on, on the site’s page. What holds for all of them is set here.</p>'
+            . '<p>ThreadCare updates a site by itself only where automatic updates are turned on, on the site’s page. What holds for all of them is set here.</p>'
             . '<form method="post" action="?page=system&amp;part=automatic">' . Html::token($this->csrf)
             . '<label>Time zone <select name="zone">' . $zones . '</select></label>'
             . '<h2>Window of sites without their own</h2>' . WindowForm::fields($timing->window)

@@ -56,7 +56,7 @@ final class ReleaseTest extends TestCase
         $names = array_keys(ZipReader::fromBytes($package->bytes)->files());
 
         foreach (['bin/threadcare', 'public/index.php', 'stub/index.php', 'stub/threadcare', 'stub/htaccess', 'src/Other.php', 'satellites/shared/Shared.php', 'vendor/autoload.php', 'vendor/composer/x.php',
-            'INSTALL.md', 'docs/WEB.md', 'release.json', 'connectors/plg_system_threadcare-1.2.3.zip', 'connectors/threadcare-connector-wordpress-4.5.6.zip'] as $expected) {
+            'INSTALL.md', 'docs/WEB.md', 'release.json', 'connectors/threadcare-connector-joomla-1.2.3.zip', 'connectors/threadcare-connector-wordpress-4.5.6.zip'] as $expected) {
             self::assertContains($expected, $names);
         }
         self::assertNotContains('public/.htaccess', $names, 'a release does not open its own public directory');
@@ -89,7 +89,7 @@ final class ReleaseTest extends TestCase
     public function testTheConnectorArchivesAreInstallableAndHoldTheSharedFiles(): void
     {
         $zip = ZipReader::fromBytes($this->builder()->build('1.0.0')->bytes);
-        $joomla = $zip->find('connectors/plg_system_threadcare-1.2.3.zip');
+        $joomla = $zip->find('connectors/threadcare-connector-joomla-1.2.3.zip');
         $wordpress = $zip->find('connectors/threadcare-connector-wordpress-4.5.6.zip');
         self::assertNotNull($joomla);
         self::assertNotNull($wordpress);

@@ -22,7 +22,7 @@ final class Planner
         $allows = $reading->inventory?->allows;
 
         return match (true) {
-            !$rules->on => 'The rules are off.',
+            !$rules->on => 'Automatic updates are off.',
             $blocked => 'An update is running, or a failed one has not been ticked off.',
             $reading->state($now) !== SiteState::Fresh => 'The last reading is old or failed.',
             $site->backup === '' || $site->backup === 'none' => 'No backup source is set.',

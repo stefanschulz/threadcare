@@ -146,8 +146,8 @@ final class MailTest extends TestCase implements Mailer
         [$subject, $text] = $notifier->summary(self::NOW);
         self::assertStringContainsString('2 updates installed', $subject);
         self::assertStringContainsString('installed plugin seo 1.0 -> 1.1 (by hand', $text);
-        self::assertStringContainsString('installed core joomla 5.4.9 -> 5.4.10 (by the rules', $text);
-        self::assertStringContainsString('a run by the rules failed', $text);
+        self::assertStringContainsString('installed core joomla 5.4.9 -> 5.4.10 (automatically', $text);
+        self::assertStringContainsString('an automatic run failed', $text);
         self::assertStringNotContainsString('plugin old', $text);
         self::assertStringNotContainsString('skipped', $text);
 

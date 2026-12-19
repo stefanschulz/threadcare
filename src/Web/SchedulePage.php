@@ -23,7 +23,7 @@ use ThreadCare\Updating\RunStore;
  */
 final class SchedulePage
 {
-    private const SORTS = ['name' => 'Site', 'next' => 'Next start', 'rules' => 'Rules'];
+    private const SORTS = ['name' => 'Site', 'next' => 'Next start', 'rules' => 'Automatic'];
 
     public function __construct(
         private readonly SiteStore $store,
@@ -64,7 +64,7 @@ final class SchedulePage
             return '<th><a href="?page=schedule&amp;sort=' . $key . '&amp;dir=' . $next . '"' . ($key === $sort ? ' aria-current="true"' : '') . '>' . self::SORTS[$key]
                 . ($key === $sort ? ($desc ? ' ▾' : ' ▴') : '') . '</a></th>';
         };
-        $head = '<th></th>' . $link('rules') . $link('name') . $link('next') . '<th>Window</th><th>Pending</th><th>Last run by the rules</th>';
+        $head = '<th></th>' . $link('rules') . $link('name') . $link('next') . '<th>Window</th><th>Pending</th><th>Last automatic run</th>';
 
         $body = '';
         $editors = '';
@@ -75,7 +75,7 @@ final class SchedulePage
             $body .= '<tr><td><input type="checkbox" name="s_' . Html::e($site->id) . '" value="1" aria-label="Select ' . Html::e($site->name) . '"></td>'
                 . '<td>' . self::power($site, $rules) . '</td>'
                 . '<th scope="row"><a href="?page=site&amp;id=' . Html::e($site->id) . '">' . Html::e($site->name) . '</a></th>'
-                . '<td>' . $row['nextText'] . ($rules->on ? '<small>' . ($rules->minor ? 'patches and minor' : 'patches only') . ', wait ' . $rules->waitDays . ' d</small>' : '') . '</td>'
+                . '<td>' . $row['nextText'] . ($rules->on ? '<small><a href="?page=site&amp;id=' . Html::e($site->id) . '" title="Change what ' . Html::e($site->name) . ' takes by itself">' . ($rules->minor ? 'patches and minor' : 'patches only') . ', wait ' . $rules->waitDays . ' d</a></small>' : '') . '</td>'
                 . '<td>' . Html::e(WindowForm::describe($row['window'])) . ' ' . Html::pen('w-' . $site->id, 'Set the window of ' . $site->name)
                 . ($rules->window === null ? ' <small>(default)</small>' : ' <small>(own)</small>') . '</td>'
                 . '<td>' . $row['pending'] . ($row['taken'] > 0 ? ' <small>' . $row['taken'] . ' by itself</small>' : '') . '</td>'
@@ -85,7 +85,7 @@ final class SchedulePage
             ? '<p>No site is paired yet.</p>'
             : '<div class="scroll"><table class="schedule"><thead><tr>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table></div>'
                 . '<div class="bulk"><span>For the selected sites:</span>'
-                . '<button name="do" value="on">Rules on</button><button name="do" value="off">Rules off</button>'
+                . '<button name="do" value="on">Automatic on</button><button name="do" value="off">Automatic off</button>'
                 . '<button name="do" value="default">Use the default window</button>'
                 . '<button type="button" popovertarget="edit-window-all">Set one window</button></div>'
                 // inside the form, so that the ticks of the table go with it
@@ -95,6 +95,7 @@ final class SchedulePage
 
         return AutomaticPage::cronHint($this->store, $this->timing, $this->cron)
             . ($flash === '' ? '' : Html::notice($flash, 'ok'))
+            . '<p>ThreadCare updates the sites with automatic updates on by itself, each in its window.</p>'
             . '<p>Times in ' . Html::e($zone->zone) . ', as set under <a href="?page=system&amp;part=automatic">System &gt; Automatic</a>. A schedule is a promise: the cron address must be called while a window is open.</p>'
             . '<form method="post" action="?page=schedule">' . Html::token($this->csrf)
             // Enter in a field must not press the first switch of the table
@@ -151,7 +152,7 @@ final class SchedulePage
         $old = $this->store->rules($id);
         $this->store->saveRules($id, new Rules(!$old->on, $old->minor, $old->waitDays, $old->components, $old->window));
 
-        return 'The rules of ' . $site->name . ($old->on ? ' are off.' : ' are on.')
+        return 'Automatic updates of ' . $site->name . ($old->on ? ' are off.' : ' are on.')
             . (!$old->on && ($site->backup === '' || $site->backup === 'none') ? ' Nothing is updated by itself until a backup source is chosen.' : '');
     }
 
@@ -217,7 +218,7 @@ final class SchedulePage
     /** The switch of the rules of one site: a button that turns them on or off. */
     private static function power(Site $site, Rules $rules): string
     {
-        $label = ($rules->on ? 'The rules are on. Switch them off for ' : 'The rules are off. Switch them on for ') . $site->name;
+        $label = ($rules->on ? 'Automatic updates are on. Switch them off for ' : 'Automatic updates are off. Switch them on for ') . $site->name;
 
         return '<button class="power' . ($rules->on ? ' on' : '') . '" name="toggle" value="' . Html::e($site->id) . '" title="' . Html::e($label) . '" aria-label="' . Html::e($label) . '" aria-pressed="' . ($rules->on ? 'true' : 'false') . '">'
             . '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5v8M6.6 7a8 8 0 1 0 10.8 0"/></svg></button>';

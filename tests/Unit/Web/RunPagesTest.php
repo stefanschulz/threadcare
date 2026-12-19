@@ -70,7 +70,7 @@ final class RunPagesTest extends TestCase
         ], 1000, [], null, 'everything')));
         $pages = static fn (array $post): RunPages => new RunPages($store, new RunStore($directory), $directory, static fn (int $t): StreamTransport => new StreamTransport($t), Notifier::mailer(...), new Request('POST', [], $post), 'token');
 
-        self::assertStringContainsString('by hand: the rules are off', $pages([])->rulesTile($site, 2000));
+        self::assertStringContainsString('by hand: automatic updates are off', $pages([])->rulesTile($site, 2000));
         self::assertStringContainsString('Saved', $pages(['on' => '1', 'minor' => '1', 'wait' => '3'])->saveRules($site, 'rules'));
         self::assertStringContainsString('Not saved', $pages(['wait' => 'x'])->saveRules($site, 'rules'));
         self::assertStringContainsString('Not saved', $pages(['own' => '1', 'from' => '01:00', 'to' => '02:00'])->saveRules($site, 'window'));

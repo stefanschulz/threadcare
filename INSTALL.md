@@ -49,7 +49,7 @@ A server that cannot resolve its own name (`curl` says it could not resolve the 
 
 ## 3. Connectors on the sites
 
-The connectors are not updated with ThreadCare: they are installed, and replaced, by hand on each site. Download the two archives from the page of the release: `plg_system_threadcare-*.zip` for Joomla and `threadcare-connector-wordpress-*.zip` for WordPress. They are also inside `threadcare-X.Y.Z.zip` and on the host in `<home>/releases/X.Y.Z/connectors/`. A clone builds them with `php tools/build-connector.php joomla` and `… wordpress` into `dist/`. The release notes say when a connector has a new version.
+The connectors are not updated with ThreadCare: they are installed, and replaced, by hand on each site. Download the two archives from the page of the release: `threadcare-connector-joomla-*.zip` for Joomla and `threadcare-connector-wordpress-*.zip` for WordPress. They are also inside `threadcare-X.Y.Z.zip` and on the host in `<home>/releases/X.Y.Z/connectors/`. A clone builds them with `php tools/build-connector.php joomla` and `… wordpress` into `dist/`. The release notes say when a connector has a new version.
 
 - **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site. Switch Joomla's automatic core updates off.
 - **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site.
@@ -83,7 +83,7 @@ Optional, and off until you turn it on for a site. Before you do:
 - Call the cron address (section 2) at least as often as a window lasts (hourly is plenty for the default window of three hours), and set the time zone on *System > Automatic*; it is UTC until you do.
 - Set up mail (section 6): a failed update blocks the site and is mailed at once, and the summary tells what was installed.
 
-Then, on the page of the site, the tile *Updates*: turn on *By itself*, choose minor updates or patches only and the waiting time (3 days by default, counted from the first time ThreadCare saw the version offered), and look at the window. The page of the updates says for each pending update what will happen and when. Major updates always wait, unless you set that one component to *automatic*. Details: [docs/WEB.md](docs/WEB.md).
+Then, on the page of the site, the tile *Updates*: turn on *Automatic updates*, choose minor updates or patches only and the waiting time (3 days by default, counted from the first time ThreadCare saw the version offered), and look at the window. The page of the updates says for each pending update what will happen and when. Major updates always wait, unless you set that one component to *automatic*. Details: [docs/WEB.md](docs/WEB.md).
 
 ## 6. Mail
 

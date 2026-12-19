@@ -79,7 +79,7 @@ try {
         }
     }
     $sums = '';
-    $names = array_merge(glob("$out/threadcare-*.zip") ?: [], glob("$out/plg_system_threadcare-*.zip") ?: [], is_file("$out/threadcare-install.php") ? ["$out/threadcare-install.php"] : []);
+    $names = array_merge(glob("$out/threadcare-*.zip") ?: [], is_file("$out/threadcare-install.php") ? ["$out/threadcare-install.php"] : []);
     sort($names);
     foreach ($names as $name) {
         $sums .= hash_file('sha256', $name) . '  ' . basename($name) . "\n";

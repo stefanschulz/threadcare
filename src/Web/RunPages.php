@@ -101,7 +101,7 @@ final class RunPages
         $rows = '';
         foreach (array_slice($this->runs->of($site->id), 0, 20) as $run) {
             $done = count(array_filter($run->items, static fn (Item $i): bool => $i->state === Item::DONE));
-            $rows .= '<li><a href="' . self::link($site, $run) . '">' . Html::time($run->created) . '</a>' . ($run->byRules ? ' by the rules' : ($run->together ? ' started together' : '')) . ': ' . Html::e($run->state)
+            $rows .= '<li><a href="' . self::link($site, $run) . '">' . Html::time($run->created) . '</a>' . ($run->byRules ? ' automatically' : ($run->together ? ' started together' : '')) . ': ' . Html::e($run->state)
                 . ($run->state === Run::FAILED && $run->ticked !== null ? ', ticked off' : '') . ", $done of " . count($run->items) . ' updated</li>';
         }
 
@@ -294,7 +294,7 @@ final class RunPages
         return '<section class="tile"><header><h2>Updates</h2></header><dl class="rows facts-rows">'
             . $row('Backup before', $backup, Html::pen('backup', 'Choose the backup'))
             . $row('Check after', $site->checkText === '' ? 'front page and login page' : "both pages, and \"$site->checkText\"", Html::pen('check', 'Set the check'))
-            . $row('By itself', self::byItself($rules), Html::pen('rules', 'Set the rules'))
+            . $row('Automatic updates', self::byItself($rules), Html::pen('rules', 'Set the automatic updates'))
             . $row('Window', ($rules->window === null ? 'as set for all sites: ' : '') . WindowForm::describe($timing->windowFor($rules)) . " ($timing->zone)", Html::pen('window', 'Set the window'))
             . '</dl></section>'
             . Html::editor('rules', 'Automatic updates', $action, '<label class="check"><input type="checkbox" name="on" value="1"' . ($rules->on ? ' checked' : '') . '> Update this site by itself</label>'
@@ -373,7 +373,7 @@ final class RunPages
             $says = match ($planned->verdict) {
                 Verdict::Take => $hold ?? 'taken from ' . $when($free),
                 Verdict::Young => $hold ?? 'waits, taken from ' . $when(max($free, $planned->from ?? $now)),
-                Verdict::Off => 'by hand: the rules are off',
+                Verdict::Off => 'by hand: automatic updates are off',
                 Verdict::Never => 'never',
                 Verdict::ByHand => 'by hand',
                 Verdict::Major => 'by hand: major',
@@ -392,7 +392,7 @@ final class RunPages
             $rows .= '<li>' . Html::e($key) . ' <small>nothing pending</small>' . self::exception($n++, $key, $rules) . '</li>';
         }
 
-        return $rows === '' ? '' : self::tile('Rules', '<p>Times in ' . Html::e($timing->zone) . '.</p><form method="post" action="?page=rules&amp;id=' . Html::e($site->id) . '">'
+        return $rows === '' ? '' : self::tile('Per component', '<p>What the automatic updates do with each pending update, and the exceptions. Times in ' . Html::e($timing->zone) . '.</p><form method="post" action="?page=rules&amp;id=' . Html::e($site->id) . '">'
             . Html::token($this->csrf) . '<ul class="choose rules">' . $rows . '</ul><button>Save the exceptions</button></form>');
     }
 

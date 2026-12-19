@@ -107,7 +107,7 @@ $schedule = $call('?page=schedule')[1];
 file_put_contents("$data/schedule.html", $schedule);
 $expect('the schedule shows the site with its rules and window', str_contains($schedule, 'Times in Europe/Berlin') && str_contains($schedule, 'aria-pressed="true"') && str_contains($schedule, 'patches and minor') && str_contains($schedule, 'Mon 02:00 to 05:00'), $schedule);
 $call('?page=schedule', ['csrf' => $token, 'do' => 'off', 's_wp' => '1']);
-$expect('it turns the rules of ticked sites off', str_contains($call('?page=schedule')[1], 'Saved for 1 site.') && str_contains($call('?page=site&id=wp')[1], 'By itself'), $call('?page=schedule')[1]);
+$expect('it turns the rules of ticked sites off', str_contains($call('?page=schedule')[1], 'Saved for 1 site.') && str_contains($call('?page=site&id=wp')[1], 'Automatic updates'), $call('?page=schedule')[1]);
 $pending = $call('?page=pending')[1];
 file_put_contents("$data/pending.html", $pending);
 $expect('the updates of all sites are on one page', str_contains($pending, 'formaction="?page=review"') && str_contains($pending, 'name="pick" value="minor"'), $pending);
