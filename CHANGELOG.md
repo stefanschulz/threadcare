@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.0-rc.8]
+
 - The overview and *Updates* order sites by name without regard to capitals.
 
 ## [0.1.0-rc.7]
