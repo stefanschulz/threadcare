@@ -143,7 +143,8 @@ final class UpdatesPage
             }
         }
         usort($found, static function (array $a, array $b): int {
-            return [(int) ($b[1]->blocking !== null), count($b[1]->options), $a[0]->name] <=> [(int) ($a[1]->blocking !== null), count($a[1]->options), $b[0]->name];
+            return [(int) ($b[1]->blocking !== null), count($b[1]->options)] <=> [(int) ($a[1]->blocking !== null), count($a[1]->options)]
+                ?: strnatcasecmp($a[0]->name, $b[0]->name);
         });
 
         return $found;

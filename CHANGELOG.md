@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The overview and *Updates* order sites by name without regard to capitals.
+
 ## [0.1.0-rc.7]
 
 - WordPress connector 0.3.1: a *Settings* link in the list of plugins, and after the activation a notice that leads there. Paired sites need no update for this.

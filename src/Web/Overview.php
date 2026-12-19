@@ -59,7 +59,7 @@ final class Overview
             $major += $tile['major'];
         }
         // what needs a look first, then the most to do
-        usort($tiles, static fn (array $a, array $b): int => [$a['rank'], -$a['pending'], $a['name']] <=> [$b['rank'], -$b['pending'], $b['name']]);
+        usort($tiles, static fn (array $a, array $b): int => [$a['rank'], -$a['pending']] <=> [$b['rank'], -$b['pending']] ?: strnatcasecmp($a['name'], $b['name']));
 
         $body = Html::notice($flash, 'ok') . ($lastCall === null
             ? '<p class="notice warning">The sites are not read by themselves yet: set up the <a href="?page=system&amp;part=cron">cron address</a>.</p>'
