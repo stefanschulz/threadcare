@@ -12,6 +12,40 @@ defined('ABSPATH') || exit;
 /** Settings > ThreadCare: pairing on and off. */
 final class Settings
 {
+    /** Set by the activation, until the notice has been shown once. */
+    private const WELCOME = 'threadcare_welcome';
+
+    public static function activated(): void
+    {
+        add_option(self::WELCOME, '1', '', 'no');
+    }
+
+    /** @param array<int|string, string> $links of this plugin in the list of plugins */
+    public static function links(array $links): array
+    {
+        return current_user_can('manage_options') ? array_merge(['settings' => self::link('Settings')], $links) : $links;
+    }
+
+    /** Once after the activation: what is left to do, with the way there. */
+    public static function welcome(): void
+    {
+        if (!current_user_can('manage_options') || get_option(self::WELCOME) === false) {
+            return;
+        }
+        delete_option(self::WELCOME);
+        $secret = get_option(Door::OPTION);
+        if (is_string($secret) && $secret !== '') {
+            return;
+        }
+        echo '<div class="notice notice-info is-dismissible"><p>To finish: switch pairing on and copy the pairing string into ThreadCare. '
+            . self::link('Set up ThreadCare') . '</p></div>';
+    }
+
+    private static function link(string $text): string
+    {
+        return '<a href="' . esc_url(admin_url('options-general.php?page=threadcare')) . '">' . esc_html($text) . '</a>';
+    }
+
     public static function register(): void
     {
         add_options_page('ThreadCare', 'ThreadCare', 'manage_options', 'threadcare', [self::class, 'page']);

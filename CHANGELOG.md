@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- WordPress connector 0.3.1: a *Settings* link in the list of plugins, and after the activation a notice that leads there. Paired sites need no update for this.
+- Joomla connector 0.2.2: after its first installation it says what is left to do, with a button to its settings. Paired sites need no update for this.
+
 - A title with a button beside it (the overview, *System > Backup*) stands as far from the top as every other title.
 
 ## [0.1.0-rc.6]

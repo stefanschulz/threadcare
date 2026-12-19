@@ -112,6 +112,7 @@ A change that an older side would misread raises the number. ThreadCare shows a 
 
 `satellites/joomla/plg_system_threadcare/`, a system plugin for Joomla 5 and 6 on PHP 8.1 and newer. `php tools/build-connector.php joomla` builds the archive in `dist/`. Install it, open the plugin, set *Pairing* to Yes, enable it and save; then copy the pairing string. Setting *Pairing* to No and saving deletes the secret.
 
+- After its first installation the plugin says what is left to do, with a button to its settings (from 0.2.2, `script.php`).
 - Only a Super User sees the pairing string and changes *Pairing* and *ThreadCare may*, from 0.2.1 on. Joomla lets the group *Administrator* edit plugins; for them the settings keep their stored values (also while the plugin is disabled, as the check sits in the form fields). Proof: `tests/stack/joomla-superuser-test.sh`.
 - Address: `<site>/index.php?threadcare=1`. It is meant to answer while the site is offline, too (not tested).
 - The secret and the seen nonces lie in the plugin's `data/` directory, the secret in a PHP file that shows nothing when fetched.
@@ -127,6 +128,7 @@ A system plugin that fails to load takes the whole site with it, and the command
 
 `satellites/wordpress/threadcare-connector/`, a plugin for WordPress 6.0 and newer on PHP 7.4 and newer. `php tools/build-connector.php wordpress` builds the archive in `dist/`. Install and activate it, open *Settings > ThreadCare*, switch pairing on and copy the pairing string. Switching pairing off deletes the secret; so does deleting the plugin.
 
+- The list of plugins has a *Settings* link, and the first backend page after the activation says what is left to do while the site is not paired (from 0.3.1).
 - Address: `<site>/?threadcare=1`. A refused request gets the theme's own "not found" page.
 - The secret is the option `threadcare_secret` (an update of the plugin replaces its directory); the seen nonces lie in `wp-content/uploads/threadcare/`.
 - The core has up to two entries: `wordpress` with the newest release of the installed branch (6.9.x), and `wordpress-major` with the newest release of all, if that is another one.

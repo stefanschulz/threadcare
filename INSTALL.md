@@ -51,8 +51,8 @@ A server that cannot resolve its own name (`curl` says it could not resolve the 
 
 The connectors are not updated with ThreadCare: they are installed, and replaced, by hand on each site. Download the two archives from the page of the release: `threadcare-connector-joomla-*.zip` for Joomla and `threadcare-connector-wordpress-*.zip` for WordPress. They are also inside `threadcare-X.Y.Z.zip` and on the host in `<home>/releases/X.Y.Z/connectors/`. A clone builds them with `php tools/build-connector.php joomla` and `… wordpress` into `dist/`. The release notes say when a connector has a new version.
 
-- **Joomla:** install the archive, enable the plugin *System - ThreadCare*, open it and set *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site. Switch Joomla's automatic core updates off.
-- **WordPress:** upload and activate the plugin, open *Settings > ThreadCare*, switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site.
+- **Joomla:** install the archive; after the first installation, *Set up ThreadCare* leads to the plugin. Set *Status* to *Enabled* and *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site. Switch Joomla's automatic core updates off.
+- **WordPress:** upload and activate the plugin, follow *Set up ThreadCare* (or *Settings > ThreadCare*), switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site.
 
 On Joomla these settings are a Super User's: log in as one. On WordPress they need the right to manage options.
 

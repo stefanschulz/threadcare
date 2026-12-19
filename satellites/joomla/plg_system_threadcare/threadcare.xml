@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="plugin" group="system" method="upgrade">
     <name>plg_system_threadcare</name>
-    <version>0.2.1</version>
+    <version>0.2.2</version>
     <author>Stefan Schulz</author>
     <license>GPL-3.0-or-later</license>
     <description>PLG_SYSTEM_THREADCARE_DESCRIPTION</description>
     <namespace path="src">ThreadCare\Joomla</namespace>
+    <scriptfile>script.php</scriptfile>
     <files>
         <folder plugin="threadcare">services</folder>
         <folder>src</folder>
