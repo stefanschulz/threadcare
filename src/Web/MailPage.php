@@ -88,12 +88,14 @@ final class MailPage
             . $input('from', 'Sender', $s->from ?? '', 'email')
             . $select('summary', 'Summary', ['daily' => 'Daily', 'weekly' => 'Weekly'], $s->summary ?? 'weekly')
             . $select('transport', 'Send with', ['mail' => 'mail() of the host', 'smtp' => 'SMTP'], $s->transport ?? 'mail')
+            // shown only for SMTP (app.css); hidden, the values stay and are kept
+            . '<div class="smtp">'
             . $input('host', 'SMTP host', $s->host ?? '')
             . $input('port', 'SMTP port', (string) ($s->port ?? 587), 'number')
             . $select('security', 'Encryption', ['starttls' => 'STARTTLS (port 587)', 'tls' => 'TLS (port 465)', 'none' => 'None, without a login'], $s->security ?? 'starttls')
             . $input('user', 'SMTP user', $s->user ?? '')
             . '<label>SMTP password' . (($s->password ?? '') === '' ? '' : ' (stored; leave empty to keep it)')
-            . '<input type="password" name="password" autocomplete="new-password"></label>'
+            . '<input type="password" name="password" autocomplete="new-password"></label></div>'
             . '<button name="save" value="1">Save</button> <button name="test" value="1">Save and send a test mail</button></form>', $this->csrf, $status, true, 'system');
     }
 }
