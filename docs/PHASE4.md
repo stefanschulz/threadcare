@@ -65,7 +65,7 @@ The command line has the same steps: `php bin/threadcare self-update <package> -
 
 ### 2.8 What this stage does not do
 
-No fetching from GitHub, no hint that a new version exists, no automatic update. No signed packages. The connectors on managed sites are not touched: they are installed and replaced by hand there, and the Update page only tells which version of them this release carries. No Windows host, no host without write access to its own files (the update says why it cannot run).
+No fetching from GitHub, no hint that a new version exists, no automatic update. No signed packages. The connectors on managed sites are not touched: they are installed and replaced by hand there, from `connectors/` of the package (INSTALL.md says so, and the release notes when one changes). The Update page does not show their versions yet. No Windows host, no host without write access to its own files (the update says why it cannot run).
 
 ## 3. Test strategy
 
@@ -83,7 +83,7 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 6. **The update (built, section 9):** the section on *System*, `self-update`, the steps of 2.5, the migrations, the rollback.
 7. **The release workflow,** `CHANGELOG.md`, the first release candidate.
 8. **The `fresh` stack and the integration tests** of section 3 (built, section 9).
-9. **Documentation:** INSTALL.md (installation from the release, update, rollback), WEB.md, the stack README.
+9. **Documentation (built, section 9):** INSTALL.md (installation from the release, update, rollback), WEB.md, the stack README.
 10. **The field test** by the owner on a real host.
 
 ## 5. Acceptance criteria
@@ -200,3 +200,10 @@ Proof: `SelfUpdateTest` (18 tests) and `php tools/test-release.php`, which updat
 - `tests/stack/fresh-test.sh` runs `tests/stack/fresh-test.php`: everything of section 3, and of the acceptance criteria 2 to 6. It is a script like the other stack tests and not part of `composer test:integration`, because it starts from an empty volume.
 - "A cron call during the switch leaves" is proved from both sides of the lock that the switch holds: the switch is refused while the lock is taken, and the address answers `busy` while it is taken.
 - Passed at the first run; nothing in the program had to change for it.
+
+### Work package 9: the documentation
+
+- INSTALL.md: installing from a release (the installer, the home, the keys), from a clone, the connectors from the package, the new version and going back, what is not yet known. README.md has the state of the project and the link.
+- WEB.md and the stack README already had their parts (*System > Update*, `fresh-test.sh`) from packages 6 and 8.
+- The plan said the Update page tells the connector versions of a release. It does not, and nothing needs it yet: the text of 2.8 is corrected and INSTALL.md names the place of the archives.
+- What INSTALL.md describes was tried by the tests of packages 5, 6 and 8 and on no real host: that is work package 10.

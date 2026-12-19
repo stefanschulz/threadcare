@@ -2,11 +2,11 @@
 
 Update management for remote websites (Joomla and WordPress): one overview over all sites, and updates by rule with a backup before them. The update companion of ThreadSafe. Written in plain PHP 8.4.
 
-> **Early, stage 1 of 4.** It shows the pending updates of your sites, in the browser and on the command line; it mails a summary; there is no update yet. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
+> **Pre-release (0.1.0-rc.1).** It shows the pending updates of your sites, updates them by hand or by rule behind a backup of ThreadSafe, installs from one file and updates itself. See [docs/CONCEPT.md](docs/CONCEPT.md) for what it is meant to be.
 
 ## Documentation
 
-- [INSTALL.md](INSTALL.md): setting it up on a host and on the sites
+- [INSTALL.md](INSTALL.md): installing from a release, setting up the sites, updating and going back
 - [docs/WEB.md](docs/WEB.md): the web interface, its states and its protection
 - [AGENTS.md](AGENTS.md): rules, how to run the checks, where the project stands
 - [docs/CONCEPT.md](docs/CONCEPT.md): what it is for and why it is built this way
