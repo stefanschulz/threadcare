@@ -31,7 +31,9 @@ final readonly class Choice
         if ($inventory !== null) {
             foreach (array_filter($inventory->components, static fn (Component $c): bool => $c->offered !== null) as $c) {
                 $kind = Classifier::classify($inventory->system, $c)->value;
-                $options[] = new Option($c, $kind, $inventory->allows !== null && Allows::permits($inventory->allows, $kind));
+                $options[] = $site->exposesPassword($inventory->system, $c->kind)
+                    ? new Option($c, $kind, false, Site::CORE_NOT_OVER_HTTP)
+                    : new Option($c, $kind, $inventory->allows !== null && Allows::permits($inventory->allows, $kind));
             }
         }
         $hindrance = match (true) {

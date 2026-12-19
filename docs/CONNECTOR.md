@@ -102,7 +102,7 @@ The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on ans
 
 ## 4. What is not protected
 
-The answer is not signed: it relies on HTTPS. ThreadCare checks its content and treats every text in it as untrusted. Over plain HTTP the list of a site's versions can be read and forged on the way; HTTP is meant for local test sites only.
+The answer is not signed: it relies on HTTPS. ThreadCare checks its content and treats every text in it as untrusted. Over plain HTTP the list of a site's versions can be read and forged on the way; HTTP is meant for local test sites only. A core update of Joomla would send the password of `extract.php` in clear, in the answer and in every call of that file, which nothing else protects: ThreadCare refuses it for a site paired with `http://`.
 
 ## 5. Changes of the protocol
 

@@ -86,7 +86,7 @@ final class RunPages
         $rows = '';
         foreach ($choice->options as $n => $option) {
             $rows .= '<li><label class="check"><input type="checkbox" name="c' . $n . '" value="' . Html::e($option->key()) . '"' . ($option->allowed ? '' : ' disabled') . '> '
-                . ($inventory === null ? '' : self::component($inventory, $option->component)) . '</label>' . ($option->allowed ? '' : '<small>The site does not allow this update.</small>') . '</li>';
+                . ($inventory === null ? '' : self::component($inventory, $option->component)) . '</label>' . ($option->allowed ? '' : '<small>' . Html::e($option->why) . '</small>') . '</li>';
         }
 
         return self::tile('Update', '<form method="post" action="?page=confirm&amp;id=' . $id . '">' . Html::token($this->csrf)
@@ -338,7 +338,7 @@ final class RunPages
         $rows = '';
         $shown = [];
         $n = 0;
-        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now) as $planned) {
+        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site) as $planned) {
             $c = $planned->component;
             $key = "$c->kind $c->id";
             $says = match ($planned->verdict) {
@@ -352,6 +352,7 @@ final class RunPages
                 Verdict::Unknown => 'by hand: the version cannot be told apart',
                 Verdict::Site => 'by hand: the site does not allow it',
                 Verdict::Refused => 'by hand: its package could not be downloaded',
+                Verdict::Exposed => 'not over http: pair the site with its https address',
             };
             // two offers of one component have one exception
             $rows .= '<li>' . self::component($inventory, $c) . ' <small>' . Html::e($says) . '</small>'

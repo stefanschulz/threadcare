@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Joomla's core is not updated on a site paired over `http`: the password for its extraction would be readable on the way. Other updates are not affected.
+
 ## [0.1.0-rc.2]
 
 Corrections from the first installation on a real host. An installation of 0.1.0-rc.1 is updated under *System > Update*; a crontab line with the command needs the new one from *System > Cron*.

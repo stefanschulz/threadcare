@@ -19,6 +19,18 @@ final readonly class Site
     ) {
     }
 
+    /** Why Joomla's core is not updated on a site paired without https. */
+    public const string CORE_NOT_OVER_HTTP = 'Joomla itself is not updated over http: the password for its extraction could be read on the way. Pair the site with its https address.';
+
+    /**
+     * Whether an update of this component would send a secret in clear: the update of Joomla's core hands ThreadCare the password
+     * of Joomla's extractor, which only that password protects.
+     */
+    public function exposesPassword(string $system, string $kind): bool
+    {
+        return $system === 'joomla' && $kind === 'core' && stripos($this->url, 'http://') === 0;
+    }
+
     public function withBackup(string $backup): self
     {
         return new self($this->id, $this->name, $this->url, $this->secret, $backup, $this->checkText);

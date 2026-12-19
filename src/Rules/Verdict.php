@@ -17,4 +17,6 @@ enum Verdict: string
     case Site = 'site';
     case Refused = 'refused';
     case Young = 'young';
+    /** It would send a secret in clear ({@see \ThreadCare\Site\Site::exposesPassword()}). */
+    case Exposed = 'exposed';
 }

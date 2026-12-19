@@ -35,9 +35,10 @@ final class Planner
     /**
      * @param array<string, int> $seen when a version was first offered, by {@see version()}
      * @param list<string> $refused versions the site refused, by {@see version()}
+     * @param Site|null $site the site of the inventory, for what its address forbids
      * @return list<Planned> one for every pending update, in the order of the inventory
      */
-    public static function plan(Inventory $inventory, Rules $rules, array $seen, array $refused, int $now): array
+    public static function plan(Inventory $inventory, Rules $rules, array $seen, array $refused, int $now, ?Site $site = null): array
     {
         $plan = [];
         foreach ($inventory->components as $c) {
@@ -46,6 +47,9 @@ final class Planner
             }
             $version = self::version($c->kind, $c->id, $c->offered);
             $verdict = self::verdict($inventory, $rules, $c, in_array($version, $refused, true));
+            if ($verdict === Verdict::Take && $site?->exposesPassword($inventory->system, $c->kind) === true) {
+                $verdict = Verdict::Exposed;
+            }
             $from = null;
             // a version not seen before starts to wait now
             if ($verdict === Verdict::Take && $rules->waitDays > 0) {

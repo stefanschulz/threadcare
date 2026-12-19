@@ -44,7 +44,7 @@ final class Autopilot
                 continue;
             }
             $take = [];
-            foreach (Planner::plan($reading->inventory, $rules, $this->sites->seen($site->id), $this->sites->refused($site->id), $now) as $planned) {
+            foreach (Planner::plan($reading->inventory, $rules, $this->sites->seen($site->id), $this->sites->refused($site->id), $now, $site) as $planned) {
                 $c = $planned->component;
                 if ($planned->verdict === Verdict::Take && $c->offered !== null) {
                     $take[] = Planner::version($c->kind, $c->id, $c->offered);

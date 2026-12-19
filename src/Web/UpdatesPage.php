@@ -190,7 +190,7 @@ final class UpdatesPage
                 ? '<input type="checkbox" name="u' . $this->field++ . '" value="' . Html::e($site->id . '|' . $option->key()) . '"' . ($on ? ' checked' : '') . '> '
                 : '<input type="checkbox" disabled> ';
             $rows .= '<li><label class="check">' . $box . ($inventory === null ? '' : RunPages::component($inventory, $option->component)) . '</label>'
-                . ($choice->hindrance === null && !$option->allowed ? '<small>The site does not allow this update.</small>' : '') . '</li>';
+                . ($choice->hindrance === null && !$option->allowed ? '<small>' . Html::e($option->why) . '</small>' : '') . '</li>';
         }
 
         return '<section class="tile wide">' . $head . $why . '<ul class="choose">' . $rows . '</ul></section>';

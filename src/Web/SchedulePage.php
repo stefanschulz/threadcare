@@ -179,7 +179,7 @@ final class SchedulePage
             $ready = 0;
             $taken = 0;
             $from = PHP_INT_MAX;
-            foreach ($reading->inventory === null ? [] : Planner::plan($reading->inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now) as $planned) {
+            foreach ($reading->inventory === null ? [] : Planner::plan($reading->inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site) as $planned) {
                 $pending++;
                 if ($planned->verdict === Verdict::Take) {
                     $ready++;

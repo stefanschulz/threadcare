@@ -81,7 +81,7 @@ On a site's page, the tile *Updates* has *By itself* (the rules: off until turne
 
 ## All pending updates
 
-The menu entry *Updates* lists every site with a pending update, held-up sites first, then those with most. A site that cannot be updated says why (a run is going or failed, the connector is too old, no backup choice); the others have a box for every update the site allows. *patches*, *patches and minor* and *none* tick by kind; a major update is never ticked for you. *Review the selection* shows the components and the backup of each site before anything starts.
+The menu entry *Updates* lists every site with a pending update, held-up sites first, then those with most. A site that cannot be updated says why (a run is going or failed, the connector is too old, no backup choice); the others have a box for every update the site allows. *patches*, *patches and minor* and *none* tick by kind; a major update is never ticked for you. The core of a Joomla site paired over `http` cannot be chosen, nor do the rules take it (docs/CONNECTOR.md). *Review the selection* shows the components and the backup of each site before anything starts.
 
 *Update now* on the page of confirmation starts one run for each site with something chosen and leads back to *Updates*, which follows the runs (it renews itself every few seconds while one goes). A site that changed meanwhile is named and skipped. The runs are carried on by the cron address, as the runs of the rules are: closing the tab does not stop them, and a cron address that is not called does. The history says *started together*.
 
