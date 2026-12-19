@@ -1,9 +1,3 @@
-
-  // a step of a longer work, which the page carries on by itself; without scripts its button does
-  var next = document.querySelector('form[data-auto]');
-  if (next) {
-    next.submit();
-  }
 // The only script of ThreadCare, and no page needs it: <button data-copy="#id"> copies the text of that element (such buttons
 // are hidden until this file runs, class "js-only"), and the switch of the colour scheme and the folding of the
 // menu work without loading the page again (without this file they are forms). A button that reads sites shows that it
@@ -88,6 +82,13 @@
   if (auto && auto.requestSubmit) {
     window.setTimeout(function () { auto.requestSubmit(); }, Number(auto.getAttribute('data-auto')) || 1500);
   }
+  // below a choice stands what the chosen entry is about (the path of a backup profile)
+  document.querySelectorAll('select[data-about]').forEach(function (select) {
+    var about = document.querySelector(select.getAttribute('data-about'));
+    select.addEventListener('change', function () {
+      about.textContent = select.options[select.selectedIndex].getAttribute('data-about') || '';
+    });
+  });
   // "Back" may show the page as it was left
   window.addEventListener('pageshow', function () {
     document.querySelectorAll('button[aria-busy]').forEach(function (button) {

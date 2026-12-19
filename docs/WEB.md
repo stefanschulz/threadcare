@@ -85,6 +85,8 @@ The menu entry *Updates* lists every site with a pending update, held-up sites f
 
 *Update now* on the page of confirmation starts one run for each site with something chosen and leads back to *Updates*, which follows the runs (it renews itself every few seconds while one goes). A site that changed meanwhile is named and skipped. The runs are carried on by the cron address, as the runs of the rules are: closing the tab does not stop them, and a cron address that is not called does. The history says *started together*.
 
+In the box *Backup before an update* the profiles of ThreadSafe stand by name: first the one that looks like the site (its domain in the address or path of the profile, or the same name), which is preselected when there is just one and taken only by *Save*; profiles another site has stand last. What the chosen one backs up is shown below.
+
 ## System > Update
 
 Replaces ThreadCare by another release, in an installation from a release (a clone is updated with `git pull`). ThreadCare does not look for versions: the person uploads `threadcare-X.Y.Z.zip` or puts it into `<home>/updates/`, and types the SHA-256 from the page of the release. Beginning asks for the password and a code of the second factor again. The package is verified and unpacked, and only *Switch to X.Y.Z* replaces the running version; if the new one does not answer, the old one and the data are put back. The previous release stays on the host, and the same page goes back to it.

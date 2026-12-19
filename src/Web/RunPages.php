@@ -36,6 +36,7 @@ use ThreadCare\Updating\Runner;
 use ThreadCare\Updating\RunStore;
 use ThreadCare\Updating\SiteCheck;
 use ThreadCare\Updating\ThreadSafe\ConnectionStore;
+use ThreadCare\Updating\ThreadSafe\ProfileChoice;
 use ThreadCare\Updating\ThreadSafe\ThreadSafeBackups;
 
 /** Updates by hand: choose, confirm, follow the run, tick off a failed one (docs/PHASE2.md 3.5). */
@@ -237,6 +238,43 @@ final class RunPages
         );
     }
 
+    /**
+     * The choice of the backup source: the field, and below it what the chosen profile backs up. A site without a choice
+     * has the one profile preselected that looks like it; it is taken only when the person saves.
+     *
+     * @return array{string, string}
+     */
+    private function sourceField(Site $site): array
+    {
+        $choices = ProfileChoice::for($site, (new ConnectionStore($this->data))->all(), $this->store->all());
+        $suggested = array_values(array_filter($choices, static fn (ProfileChoice $c): bool => $c->suggested));
+        $preset = $site->backup === '' && count($suggested) === 1;
+        $selected = $preset ? $suggested[0]->setting : $site->backup;
+        $option = static fn (string $value, string $text, string $about = ''): string => '<option value="' . Html::e($value) . '"'
+            . ($about === '' ? '' : ' data-about="' . Html::e($about) . '"') . ($value === $selected ? ' selected' : '') . '>' . Html::e($text) . '</option>';
+
+        $options = $option('', 'Not chosen: ThreadCare does not update this site') . $option(NoBackup::NAME, 'Update without a backup');
+        $groups = [];
+        $shown = '';
+        foreach ($choices as $c) {
+            $group = $c->suggested ? 'Suggested for this site' : ($c->usedBy === [] ? 'Profiles of ThreadSafe' : 'Used by another site');
+            $groups[$group] = ($groups[$group] ?? '') . $option($c->setting, $c->label . ($c->usedBy === [] ? '' : ' – used by ' . implode(', ', $c->usedBy)), $c->about);
+            $shown = $c->setting === $selected ? $c->about : $shown;
+        }
+        foreach ($groups as $group => $inside) {
+            $options .= '<optgroup label="' . $group . '">' . $inside . '</optgroup>';
+        }
+        if ($selected !== '' && $selected !== NoBackup::NAME && $shown === '') {
+            $options .= $option($selected, 'Gone: choose anew');
+        }
+
+        return [
+            '<label>Source<select name="backup" data-about="#backup-about">' . $options . '</select></label>',
+            '<p class="hint" id="backup-about">' . Html::e($shown) . '</p>'
+                . ($preset ? '<p><small>Suggested by the address or name of the site; <em>Save</em> takes it.</small></p>' : ''),
+        ];
+    }
+
     /** The tile of what happens around an update: the backup before it and the check after it, each with its overlay. */
     public function settings(Site $site): string
     {
@@ -248,16 +286,7 @@ final class RunPages
             $found !== null => "ThreadSafe: {$found[1]['name']}",
             default => 'gone, choose anew',
         };
-        $choices = ['' => 'Not chosen: ThreadCare does not update this site', NoBackup::NAME => 'Update without a backup'];
-        foreach ((new ConnectionStore($this->data))->all() as $connection) {
-            foreach ($connection->profiles as $p) {
-                $choices[ThreadSafeBackups::setting($connection->id, $p['id'])] = "ThreadSafe $connection->id: {$p['name']} ({$p['site']})";
-            }
-        }
-        $options = '';
-        foreach ($choices + [$site->backup => 'Gone: choose anew'] as $value => $text) {
-            $options .= '<option value="' . Html::e($value) . '"' . ($value === $site->backup ? ' selected' : '') . '>' . Html::e($text) . '</option>';
-        }
+        [$source, $about] = $this->sourceField($site);
         $rules = $this->store->rules($site->id);
         $timing = $this->timing->load();
         $row = static fn (string $label, string $value, string $pen): string => '<div><dt>' . $label . '</dt><dd>' . Html::e($value) . ' ' . $pen . '</dd></div>';
@@ -275,7 +304,7 @@ final class RunPages
             . Html::editor('window', 'Window of this site', $action, '<label class="check"><input type="checkbox" name="own" value="1"' . ($rules->window !== null ? ' checked' : '') . '> A window of its own</label>'
                 . WindowForm::fields($timing->windowFor($rules))
                 . '<p><small>Otherwise the one under <a href="?page=system&amp;part=automatic">System &gt; Automatic</a> holds.</small></p>', $this->csrf)
-            . Html::editor('backup', 'Backup before an update', $action, '<label>Source<select name="backup">' . $options . '</select></label>'
+            . Html::editor('backup', 'Backup before an update', $action, $source . $about
                 . '<p><small>Without a backup you restore a broken site from your own. For ThreadSafe, pair it first under '
                 . '<a href="?page=system&amp;part=backup">System &gt; Backup</a>.</small></p>', $this->csrf)
             . Html::editor('check', 'Check after an update', $action, '<p>The front page and the login page must answer as before the update, without a PHP error.</p>'
