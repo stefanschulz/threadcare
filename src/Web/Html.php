@@ -81,7 +81,8 @@ final class Html
         $mark = '<a class="brand" href="./" title="ThreadCare">' . self::LOGO . '<span class="label">ThreadCare</span></a>';
         $heading = '<h1>' . self::e($title) . '</h1>';
         // what the whole page can do stands level with its title
-        $main = '<main>' . ($action === '' ? $heading : '<div class="title">' . $heading . $action . '</div>') . $body . '</main>';
+        // without the menu (setup, log in, second factor) the page is one narrow column, so that its box stands in the middle
+        $main = ($csrf === null ? '<main class="alone">' : '<main>') . ($action === '' ? $heading : '<div class="title">' . $heading . $action . '</div>') . $body . '</main>';
         if ($csrf === null) {
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {

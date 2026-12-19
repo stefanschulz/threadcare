@@ -61,6 +61,7 @@ nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent); }
     :root[data-nav="collapsed"] .side :is(nav a, .side-foot button.link, .fold button, .brand) { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; }
 }
 main { width: 100%; max-width: 80rem; margin: 0 auto; padding: 1.25rem 2rem; overflow-wrap: anywhere; }
+main.alone { max-width: 34rem; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; margin-top: 2rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; max-width: 30rem; }
