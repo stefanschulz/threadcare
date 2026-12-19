@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.0-rc.3]
+
 - The connectors are files of their own on the page of a release.
 - Joomla's core is not updated on a site paired over `http`: the password for its extraction would be readable on the way. Other updates are not affected.
 
