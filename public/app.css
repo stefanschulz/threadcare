@@ -149,6 +149,13 @@ input.f { position: absolute; width: 1px; opacity: 0; }
 .tile header { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
 .tile h2 { margin: 0; font-size: 1.15rem; }
 .tile.new { align-items: center; justify-content: center; min-height: 8rem; color: var(--muted); font: 600 .78rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+button.tile.new { width: 100%; background: transparent; border: 1px solid var(--line); border-left: 5px solid var(--line-strong); cursor: pointer; }
+.connection p, .connection li { overflow-wrap: anywhere; }
+.connection p { margin: .5rem 0 0; }
+.connection details { margin-top: .8rem; }
+.connection li small { display: block; color: var(--faint); }
+.connection .row, .editor .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.connection .row { margin-top: auto; padding-top: .8rem; }
 .tile.new:hover { color: var(--text); background: var(--card); border-left-color: var(--accent); }
 .badge { padding: 0 .4rem; font: 600 .65rem/1.7 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-align: center; white-space: nowrap; color: var(--muted); background: color-mix(in srgb, currentColor 12%, transparent); border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 4px; }
 .badge.ok { color: var(--good); }

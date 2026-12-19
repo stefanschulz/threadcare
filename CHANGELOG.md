@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- *System > Backup* is laid out like the overview: a tile per connection with its profiles folded and the sites that use them, *Add a connection* at the top.
+
 ## [0.1.0-rc.4]
 
 - The interface says *Automatic updates* where it said *Rules* or *By itself*; the tile of the exceptions is *Per component*, and the schedule links each site's choice to its page.

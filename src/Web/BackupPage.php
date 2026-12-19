@@ -10,10 +10,12 @@ use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Site\SiteStore;
 use ThreadCare\Updating\BackupRefused;
 use ThreadCare\Updating\ThreadSafe\Client;
 use ThreadCare\Updating\ThreadSafe\Connection;
 use ThreadCare\Updating\ThreadSafe\ConnectionStore;
+use ThreadCare\Updating\ThreadSafe\ThreadSafeBackups;
 
 /** The part "Backup" of the page System: the pairings with ThreadSafe. For a logged-in administrator only. */
 final class BackupPage
@@ -21,6 +23,7 @@ final class BackupPage
     /** @param Closure(int): Transport $transport */
     public function __construct(
         private readonly ConnectionStore $connections,
+        private readonly SiteStore $sites,
         private readonly Closure $transport,
         private readonly Request $request,
         private readonly string $csrf,
@@ -66,26 +69,64 @@ final class BackupPage
 
     private function page(string $error, string $ok, int $status): Response
     {
-        $form = '<form method="post" action="?page=system&amp;part=backup">' . Html::token($this->csrf);
+        $connections = $this->connections->all();
         $body = Html::systemTabs('backup') . Html::notice($error) . Html::notice($ok, 'ok')
             . '<p>ThreadSafe can back up a site before ThreadCare updates it. There, under <em>System &gt; API</em>, make a client for ThreadCare with '
-            . 'the profiles of your sites, and paste its pairing string here.</p>';
-        foreach ($this->connections->all() as $c) {
-            $profiles = '';
-            foreach ($c->profiles as $p) {
-                $profiles .= '<li>' . Html::e($p['name']) . ' <small>' . Html::e($p['site']) . '</small></li>';
-            }
-            $body .= '<section class="tile wide"><header><h2>' . Html::e($c->id) . '</h2></header><p>' . Html::e($c->url) . ', client ' . Html::e($c->client)
-                . ', fingerprint <code>' . Html::e($c->fingerprint) . '</code></p><ul>' . ($profiles === '' ? '<li>No profiles</li>' : $profiles) . '</ul>'
-                . $form . '<input type="hidden" name="read" value="' . Html::e($c->id) . '"><button>Read profiles again</button></form>'
-                . $form . '<input type="hidden" name="remove" value="' . Html::e($c->id) . '"><label class="check"><input type="checkbox" name="sure" value="1"> '
-                . 'Remove this connection</label><button class="danger">Remove</button></form></section>';
+            . 'the profiles of your sites, and add it here with its pairing string.</p>';
+        $tiles = '';
+        foreach ($connections as $c) {
+            $tiles .= $this->tile($c);
         }
-        $body .= '<form method="post" action="?page=system&amp;part=backup" class="card">' . Html::token($this->csrf)
+        if ($connections === []) {
+            $tiles = '<button type="button" class="tile new" popovertarget="edit-connect">Add a connection</button>';
+        }
+        $body .= '<div class="tiles">' . $tiles . '</div>'
+            . '<div popover id="edit-connect" class="editor"><h2>Add a connection to ThreadSafe</h2>' . $this->form()
             . '<label>Name<input name="name" maxlength="50" value="threadsafe"></label>'
             . '<label>Pairing string<textarea name="pairing" rows="4" required autocomplete="off" spellcheck="false"></textarea></label>'
-            . '<button>Pair</button></form>';
+            . '<div class="row"><button>Pair</button>' . self::cancel('connect') . '</div></form></div>';
+        $add = '<div class="actions"><button type="button" popovertarget="edit-connect">Add a connection</button></div>';
 
-        return Html::page('System', $body, $this->csrf, $status, true, 'system');
+        return Html::page('System', $body, $this->csrf, $status, true, 'system', $add);
+    }
+
+    private function tile(Connection $c): string
+    {
+        $users = [];
+        foreach ($this->sites->all() as $site) {
+            $users[$site->backup][] = $site->name;
+        }
+        $profiles = '';
+        $used = 0;
+        foreach ($c->profiles as $p) {
+            $by = $users[ThreadSafeBackups::setting($c->id, $p['id'])] ?? [];
+            $used += $by === [] ? 0 : 1;
+            $profiles .= '<li>' . Html::e($p['name']) . ($by === [] ? '' : ' – used by ' . Html::e(implode(', ', $by)))
+                . ' <small>' . Html::e($p['site']) . '</small></li>';
+        }
+        $count = count($c->profiles);
+        $list = $count === 0 ? '<p>No profiles</p>'
+            : "<details><summary>$count " . ($count === 1 ? 'profile' : 'profiles') . ", $used in use</summary><ul>$profiles</ul></details>";
+        $remove = 'remove-' . Html::e($c->id);
+
+        return '<section class="tile connection"><header><h2>' . Html::e($c->id) . '</h2><small>ThreadSafe</small></header>'
+            . '<p>' . Html::e($c->url) . '</p><p><small>client ' . Html::e($c->client) . ', fingerprint <code>' . Html::e($c->fingerprint) . '</code></small></p>'
+            . $list
+            . '<div class="row">' . $this->form() . '<input type="hidden" name="read" value="' . Html::e($c->id) . '"><button>Read profiles again</button></form>'
+            . '<button type="button" class="link" popovertarget="edit-' . $remove . '">Remove</button></div>'
+            . '<div popover id="edit-' . $remove . '" class="editor"><h2>Remove ' . Html::e($c->id) . '</h2>'
+            . '<p>Sites that use it have no backup source afterwards.</p>' . $this->form()
+            . '<input type="hidden" name="remove" value="' . Html::e($c->id) . '"><input type="hidden" name="sure" value="1">'
+            . '<div class="row"><button class="danger">Remove this connection</button>' . self::cancel($remove) . '</div></form></div></section>';
+    }
+
+    private function form(): string
+    {
+        return '<form method="post" action="?page=system&amp;part=backup">' . Html::token($this->csrf);
+    }
+
+    private static function cancel(string $id): string
+    {
+        return '<button type="button" class="link" popovertarget="edit-' . $id . '" popovertargetaction="hide">Cancel</button>';
     }
 }

@@ -125,7 +125,7 @@ final class App
         $response = match (true) {
             $page !== 'system' || $request->query('part') === 'cron' => $sites->handle($page, $session),
             $request->query('part') === 'automatic' => (new AutomaticPage($store, new TimingStore($this->data), new Cron($this->data), $request, $csrf))->handle(),
-            $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), $this->transport, $request, $csrf))->handle(),
+            $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), new SiteStore($this->data), $this->transport, $request, $csrf))->handle(),
             $request->query('part') === 'update' => (new UpdatePage($this->data, Home::isInstalled() ? Home::base('') : null, $request, $csrf))->handle(),
             default => (new MailPage($this->data, $this->mailer, $request, $csrf))->handle(),
         };
