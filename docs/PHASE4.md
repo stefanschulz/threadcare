@@ -1,6 +1,6 @@
 # Stage 4: installing and updating ThreadCare itself
 
-Status: **planned (2026-12-15), decisions of section 7.1 settled; work packages 1 to 5 of 10 built.**
+Status: **built (planned 2026-12-15); all 10 work packages done, the field test on a real host included (section 9).**
 
 ThreadCare updates other programs and cannot yet update itself. Today it is a folder with `composer install --no-dev` that is uploaded and, for a new version, replaced by hand ([INSTALL.md](../INSTALL.md), "Keeping it"). A half-replaced folder, a forgotten `composer install` or a lost `data/` break an installation that is supposed to look after other people's sites. This stage gives ThreadCare what ThreadSafe has had since its phase 7 ([`../threadsafe/docs/PHASE7.md`](../../threadsafe/docs/PHASE7.md)): a release package, a layout that makes a switch of versions one atomic step, a web installer, and an update from the web interface that checks, switches and rolls back. The design is copied from there and adapted (CONCEPT 12.2, point 1: copy first, make a library when both have settled). Further backup sources, which stood here before, move to "later" in [CONCEPT.md](CONCEPT.md) section 10.
 
@@ -84,7 +84,7 @@ No fetching from GitHub, no hint that a new version exists, no automatic update.
 7. **The release workflow,** `CHANGELOG.md`, the first release candidate.
 8. **The `fresh` stack and the integration tests** of section 3 (built, section 9).
 9. **Documentation (built, section 9):** INSTALL.md (installation from the release, update, rollback), WEB.md, the stack README.
-10. **The field test** by the owner on a real host.
+10. **The field test** by the owner on a real host (done, section 9).
 
 ## 5. Acceptance criteria
 
@@ -208,7 +208,7 @@ Proof: `SelfUpdateTest` (18 tests) and `php tools/test-release.php`, which updat
 - The plan said the Update page tells the connector versions of a release. It does not, and nothing needs it yet: the text of 2.8 is corrected and INSTALL.md names the place of the archives.
 - What INSTALL.md describes was tried by the tests of packages 5, 6 and 8 and on no real host: that is work package 10.
 
-### Work package 10: the field test (going on)
+### Work package 10: the field test
 
 - First start of the installer on a real host with a hosting panel: `open_basedir` allows the document root, `private` beside it and the temporary directories, not their parent. Asking about the parent printed warnings before the headers, and the proposed home was one PHP may not use.
 - Changed: the preflight asks only about paths that `open_basedir` allows, the installer proposes `private/threadcare-home` there, and drops stray output before it sends its headers. The host of `fresh-test.sh` now has `open_basedir`, so installation, update and rollback run under it; the two checks of the proposal failed before the change.
@@ -217,3 +217,4 @@ Proof: `SelfUpdateTest` (18 tests) and `php tools/test-release.php`, which updat
 - `0.1.0-rc.1` can still be installed on such a host: type the home in `private` by hand.
 - `0.1.0-rc.2` was released with these changes, and on that host the update from rc.1 to rc.2 through *System > Update* worked, with the check of the new version by the host itself.
 - On that host a cron job that fetched the address did not find the host's own name; an entry in `/etc/hosts` helped. Fetching the address then worked. INSTALL.md names this and the command, which needs no name.
+- The crontab command of rc.2 worked there too. With this the field test is done. Not tried on a real host: rolling a release back, and a home inside the document root.

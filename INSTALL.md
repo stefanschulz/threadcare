@@ -115,7 +115,7 @@ php <home>/bin/threadcare self-update threadcare-X.Y.Z.zip --sha256=<sum>
 
 ### What is not yet known
 
-ThreadCare is tried on Apache with PHP's own limits of 5 seconds and 64 MB, and on the built-in server. Not yet on every host: if the installer or an update does not work on yours, `doctor` and the page of the installer say what stopped; please tell what the host is.
+ThreadCare is tried on Apache with PHP's own limits of 5 seconds and 64 MB, on the built-in server, and on one shared host with `open_basedir` (installation, update, cron). Not yet on every host: if the installer or an update does not work on yours, `doctor` and the page of the installer say what stopped; please tell what the host is.
 
 ## Keeping it
 
