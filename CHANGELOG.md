@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adding a site is a button on the overview, no longer an entry of the menu; the tile for it shows only while there is no site.
+
 ## [0.1.0-rc.3]
 
 - The connectors are files of their own on the page of a release.

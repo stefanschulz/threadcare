@@ -33,12 +33,14 @@ final class Overview
     {
     }
 
-    public function readAllButton(): string
+    /** What stands level with the title: adding a site, and reading all of them once there are any. */
+    public function actions(): string
     {
         $sites = count($this->store->all());
-
-        return $sites === 0 ? '' : '<form method="post" action="?page=readall">' . Html::token($this->csrf)
+        $read = $sites === 0 ? '' : '<form method="post" action="?page=readall">' . Html::token($this->csrf)
             . '<button data-busy="Reading ' . $sites . ($sites === 1 ? ' site' : ' sites') . '…">Read all</button></form>';
+
+        return '<div class="actions"><a class="button" href="?page=add">Add a site</a>' . $read . '</div>';
     }
 
     public function render(int $now, ?int $lastCall, string $flash): string
@@ -63,7 +65,8 @@ final class Overview
             ? '<p class="notice warning">The sites are not read by themselves yet: set up the <a href="?page=system&amp;part=cron">cron address</a>.</p>'
             : '<p class="hint">Last cron call ' . self::ago($now - $lastCall) . '</p>');
         if ($tiles === []) {
-            return $body . '<p>No site yet. <a href="?page=add">Add the first one.</a></p>';
+            // the tile is for the first site only: later the button at the top is in sight, however many sites there are
+            return $body . '<p>No site yet.</p><div class="tiles"><a class="tile new" href="?page=add">+ Add a site</a></div>';
         }
 
         $body .= '<dl class="stats">' . self::stat('Sites', $count['all']) . self::stat('Need attention', $count['attention'], 'problem')
@@ -76,8 +79,7 @@ final class Overview
             $filter .= '<label for="f-' . $key . '">' . $label . ' <b>' . $count[$key] . '</b></label>';
         }
 
-        return $body . $filter . '</div><div class="tiles">' . implode('', array_column($tiles, 'html'))
-            . '<a class="tile new" href="?page=add">+ Add a site</a></div>';
+        return $body . $filter . '</div><div class="tiles">' . implode('', array_column($tiles, 'html')) . '</div>';
     }
 
     /** The page of a site: its tile, how it is reached, its server, everything installed and the ways to change and remove it. */

@@ -11,7 +11,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 | overview | figures, a filter and one tile for each site, see below |
 | `?page=readall` | *Read all* beside the title of the overview: reads every site, one after the other, for as long as a request may take (at most 50 s); what is left is read on pressing it again (a site read in the last minute is skipped). Sends no mail. |
 | `?page=site&id=…` | the tile of the site, how it is reached, its server, everything installed with the newer versions, *Read now*; change the name or pair again (the id and what was read stay); remove |
-| `?page=add` | name and pairing string |
+| `?page=add` | name and pairing string; reached by *Add a site* beside the title of the overview, and by a tile there while there is no site |
 | `?page=system` (`&part=mail`) | mail settings, test mail, the error of the last attempt to send |
 | `?page=system&part=cron` | when it was last called; the cron address, a crontab line for it and the command, each with a *Copy* button |
 

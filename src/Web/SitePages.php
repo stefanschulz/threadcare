@@ -41,7 +41,7 @@ final class SitePages
         if ($page === '') {
             $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs);
 
-            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash), action: $overview->readAllButton());
+            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash), action: $overview->actions());
         }
         if ($page === 'readall' && $post) {
             $session['flash'] = $this->readAll();
@@ -246,7 +246,7 @@ final class SitePages
             . '<form method="post" action="?page=add" class="card">' . Html::token($this->csrf)
             . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($name) . '"></label>'
             . '<label>Pairing string<textarea name="pairing" rows="5" required autocomplete="off" spellcheck="false"></textarea></label>'
-            . '<button data-busy="Reading…">Add and read</button></form>', $status, 'add');
+            . '<button data-busy="Reading…">Add and read</button></form>', $status);
     }
 
     private function check(Site $site): string
