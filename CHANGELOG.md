@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [0.1.0-rc.2]
+
+Corrections from the first installation on a real host. An installation of 0.1.0-rc.1 is updated under *System > Update*; a crontab line with the command needs the new one from *System > Cron*.
+
 - Installer: on hosts with `open_basedir` it showed PHP warnings and proposed a home it may not use; it now proposes the `private` directory beside the document root there.
 - Installer: its last page only leads to ThreadCare; the setup key and the cron job are explained where they are needed.
 - The pages before the login (setup, log in, second factor, recovery codes) stand in the middle of the window, not left of it.
