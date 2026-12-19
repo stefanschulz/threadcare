@@ -1,7 +1,8 @@
 <?php
 
 // Builds a release: php tools/build-release.php --version=X.Y.Z [--out=dist/release]
-// Makes threadcare-X.Y.Z.zip, threadcare-install.php (the web installer: the same release behind a PHP program) and SHA256SUMS. Needs Composer on the path: the autoloader of the
+// Makes threadcare-X.Y.Z.zip, threadcare-install.php (the web installer: the same release behind a PHP program), the two connectors
+// of the package as files of their own, and SHA256SUMS. Needs Composer on the path: the autoloader of the
 // release comes from a `composer install --no-dev` in a clean temporary directory (so it has no development package and no
 // trace of this checkout), and it needs the development install of this checkout for the classes that build the package.
 declare(strict_types=1);
@@ -9,6 +10,7 @@ declare(strict_types=1);
 use ThreadCare\Core\Version;
 use ThreadCare\Release\InstallerBuilder;
 use ThreadCare\Release\ReleaseBuilder;
+use ThreadCare\Release\ZipReader;
 
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
@@ -69,8 +71,15 @@ try {
     is_dir($out) || mkdir($out, 0755, true);
     file_put_contents("$out/" . $package->fileName(), $package->bytes);
     file_put_contents("$out/threadcare-install.php", $installer);
+    // the connectors once more beside the package, the same bytes: what goes on a site is not looked for inside ThreadCare
+    $zip = ZipReader::open("$out/" . $package->fileName());
+    foreach ($zip->files() as $name => $entry) {
+        if (str_starts_with($name, 'connectors/')) {
+            file_put_contents("$out/" . basename($name), $zip->contents($entry));
+        }
+    }
     $sums = '';
-    $names = array_merge(glob("$out/threadcare-*.zip") ?: [], is_file("$out/threadcare-install.php") ? ["$out/threadcare-install.php"] : []);
+    $names = array_merge(glob("$out/threadcare-*.zip") ?: [], glob("$out/plg_system_threadcare-*.zip") ?: [], is_file("$out/threadcare-install.php") ? ["$out/threadcare-install.php"] : []);
     sort($names);
     foreach ($names as $name) {
         $sums .= hash_file('sha256', $name) . '  ' . basename($name) . "\n";

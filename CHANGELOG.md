@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The connectors are files of their own on the page of a release.
 - Joomla's core is not updated on a site paired over `http`: the password for its extraction would be readable on the way. Other updates are not affected.
 
 ## [0.1.0-rc.2]
@@ -22,7 +23,7 @@ The first release candidate, for trying ThreadCare on a real host. Needs PHP 8.4
 - A schedule of the update windows of all sites, and all pending updates on one page.
 - Installation with `threadcare-install.php`: upload one file and open it.
 - Updates of ThreadCare itself under *System > Update* or with `threadcare self-update`, with the way back to the previous release.
-- The connectors for the sites are in the package: Joomla 0.2.1, WordPress 0.2.0.
+- The connectors for the sites are in the package: Joomla 0.2.1, WordPress 0.3.0.
 
 Check a download against `SHA256SUMS`. Keep a copy of `data/` while this is a release candidate.
 

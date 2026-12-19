@@ -75,6 +75,8 @@ jobs:
           path: |
             ${{ runner.temp }}/release/threadcare-${{ steps.version.outputs.version }}.zip
             ${{ runner.temp }}/release/threadcare-install.php
+            ${{ runner.temp }}/release/plg_system_threadcare-*.zip
+            ${{ runner.temp }}/release/threadcare-connector-wordpress-*.zip
             ${{ runner.temp }}/release/SHA256SUMS
             ${{ runner.temp }}/release-notes.md
           if-no-files-found: error
@@ -102,5 +104,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             artifact/release/threadcare-"$VERSION".zip \
             artifact/release/threadcare-install.php \
+            artifact/release/plg_system_threadcare-*.zip \
+            artifact/release/threadcare-connector-wordpress-*.zip \
             artifact/release/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --title "ThreadCare $VERSION" --notes-file artifact/release-notes.md --verify-tag $PRE

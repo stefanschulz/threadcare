@@ -14,7 +14,7 @@ A release package built by a tool is installed on a clean Docker host with PHP's
 
 - `Version::CURRENT` is stamped at the build; the tag `vX.Y.Z` must equal it. Releases below 1.0.0 are marked pre-release on GitHub.
 - `php tools/build-release.php --version=X.Y.Z` makes `threadcare-X.Y.Z.zip` (program files, the autoloader of `composer install --no-dev`, `public/`, the built connectors from `dist/`, `release.json`) and `threadcare-install.php` (2.3). `release.json` holds the version, the data format (2.5) and the SHA-256 of every file. Builds are reproducible: the same sources give the same bytes.
-- Next to them `SHA256SUMS`. Nothing is signed in this stage; the sum comes from the release page of the repository, which the person trusts as they trust the download.
+- Next to them the two connectors as files of their own (added after rc.2: inside the package nobody found them) and `SHA256SUMS`. Nothing is signed in this stage; the sum comes from the release page of the repository, which the person trusts as they trust the download.
 - A package stays small (under 0.5 MB with the connectors, section 8) so that it passes the usual upload limits (2 MB `upload_max_filesize`).
 
 ### 2.2 The layout on a host
