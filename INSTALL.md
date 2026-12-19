@@ -43,7 +43,7 @@ The page *System*, part *Cron*, shows the address `…/cron/<secret>`. Let a cro
 */10 * * * * curl -fsS https://care.example.org/cron/<secret> >/dev/null
 ```
 
-If the server does not rewrite addresses, use `…/index.php?cron=<secret>`. Keep the address secret. To call it from the host's own crontab by command line, the page shows the command; it names `<home>/bin/threadcare`, which stays the same when ThreadCare is updated.
+If the server does not rewrite addresses, use `…/index.php?cron=<secret>`. Keep the address secret. If the host has a crontab, `php <home>/bin/threadcare cron run` does the same without the address (run it as the user of the web server, with PHP 8.4); the page shows the line. It names `<home>/bin/threadcare`, which stays the same when ThreadCare is updated.
 
 ## 3. Connectors on the sites
 

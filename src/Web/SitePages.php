@@ -134,7 +134,7 @@ final class SitePages
         $base = str_ends_with($base, '/cron') ? '' : $base;
         $address = ($this->request->https ? 'https://' : 'http://') . $this->request->header('host') . $base . $this->cron->path();
         $last = $this->cron->lastCall();
-        $command = '*/10 * * * * php ' . Home::command(dirname(__DIR__, 2)) . ' cron';
+        $command = '*/10 * * * * php ' . Home::command(dirname(__DIR__, 2)) . ' cron run >/dev/null';
         $body = Html::systemTabs('cron')
             . ($last === null ? '<p class="notice warning">The cron address has not been called yet.</p>' : '<p>Last call: ' . Html::time($last) . '</p>')
             . AutomaticPage::cronHint($this->store, $this->updates->timing, $this->cron)
@@ -144,7 +144,7 @@ final class SitePages
             . self::copyable('cron-address-line', "*/10 * * * * curl -fsS '$address' >/dev/null")
             . '<p class="hint">Keep the address secret. It is in every access log of the web server that sees it.</p>'
             . '<h2>The command</h2>' . self::copyable('cron-command', $command)
-            . '<p class="hint">The line for a crontab, if the host has one. Run it as the user of the web server.</p>';
+            . '<p class="hint">The line for a crontab, if the host has one. Run it as the user of the web server, with PHP 8.4 or newer: give its full path if <code>php</code> is an older one there.</p>';
 
         return $this->page('System', $body, 200, 'system');
     }

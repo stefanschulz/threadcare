@@ -25,6 +25,7 @@ use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
+use ThreadCare\Schedule\Tick;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
@@ -53,6 +54,7 @@ final class Application
         threadcare site remove <id>
         threadcare check [<id>]                              read one site, or all of them, now
         threadcare cron                                      the address to call regularly, and when it was called
+        threadcare cron run                                  do what a call of the address does, for a crontab
         threadcare site set <id> backup <source>|-           none (update without a backup), threadsafe:<connection>/<profile>
         threadcare backup add <name> [--pairing-file=<file>] pair a ThreadSafe (the pairing string comes from the file or stdin)
         threadcare backup list                               the ThreadSafe connections and their profiles
@@ -114,6 +116,7 @@ final class Application
             ($args[0] ?? '') === 'runs' && count($args) === 2 && $this->data !== null => $this->runs($this->data, $args[1]),
             ($args[0] ?? '') === 'tick' && count($args) === 3 && $this->data !== null => $this->tick($this->data, $args[1], $args[2]),
             ($args[0] ?? '') === 'check' && count($args) <= 2 => $this->check($args[1] ?? null),
+            $args === ['cron', 'run'] && $this->cron !== null && $this->data !== null => $this->cronRun($this->cron, $this->data),
             $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
             $args === ['admin', 'two-factor', 'off'] && $this->data !== null => $this->factorOff($this->data),
@@ -373,6 +376,15 @@ final class Application
         $this->line('  ' . $cron->path());
         $last = $cron->lastCall();
         $this->line($last === null ? 'It has not been called yet.' : 'Last call: ' . gmdate('Y-m-d H:i', $last) . ' UTC');
+
+        return 0;
+    }
+
+    /** The same work as a call of the address; without a web server's limit, but no longer than such a call. */
+    private function cronRun(Cron $cron, string $data): int
+    {
+        $work = new Tick($data, static fn (int $timeout): StreamTransport => new StreamTransport($timeout));
+        $this->line(rtrim($cron->alone(static fn (): string => $work->run(50))));
 
         return 0;
     }

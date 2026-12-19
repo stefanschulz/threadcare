@@ -101,6 +101,9 @@ try {
     exec('php ' . escapeshellarg("$home/bin/threadcare") . ' site list 2>&1', $lines, $code);
     check('the command line runs through the launcher of the home', $code === 0, implode(' ', $lines));
     check('and its data is the data of the home', is_file("$home/data/version.json"));
+    $ran = [];
+    exec('php ' . escapeshellarg("$home/bin/threadcare") . ' cron run 2>&1', $ran, $code);
+    check('the crontab command does the work of a call', $code === 0 && str_starts_with((string) ($ran[0] ?? ''), 'read 0, left 0') && is_file("$home/data/cron.lock"), implode(' ', $ran));
     unlink("$home/data/version.json");
 
     // the web interface through the stub: PHP's own server, the document root holds index.php and nothing else
