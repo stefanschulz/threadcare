@@ -87,6 +87,8 @@ The menu entry *Updates* lists every site with a pending update, held-up sites f
 
 In the box *Backup before an update* the profiles of ThreadSafe stand by name: first the one that looks like the site (its domain in the address or path of the profile, or the same name), which is preselected when there is just one and taken only by *Save*; profiles another site has stand last. What the chosen one backs up is shown below.
 
+**A step of a run** may take minutes. The run page asks for it in the background and renews itself; under PHP-FPM and LiteSpeed the answer is sent before the step is worked on. `public/.htaccess` tells LiteSpeed not to stop PHP for that. A host that kills PHP itself after a fixed time still cuts a step off; the next call goes on where it was noted.
+
 ## System > Update
 
 Replaces ThreadCare by another release, in an installation from a release (a clone is updated with `git pull`). ThreadCare does not look for versions: the person uploads `threadcare-X.Y.Z.zip` or puts it into `<home>/updates/`, and types the SHA-256 from the page of the release. Beginning asks for the password and a code of the second factor again. The package is verified and unpacked, and only *Switch to X.Y.Z* replaces the running version; if the new one does not answer, the old one and the data are put back. The previous release stays on the host, and the same page goes back to it.

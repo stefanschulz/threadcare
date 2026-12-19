@@ -141,9 +141,7 @@ final class RunPages
             return Html::page('Not found', '<p>There is no such update.</p>', $this->csrf, 404, true);
         }
         if ($page === 'step' && $post) {
-            $this->step($site, $run->id);
-
-            return Response::redirect(self::url($site, $run->id));
+            return Response::redirect(self::url($site, $run->id))->then(fn () => $this->step($site, $run->id));
         }
         if ($page === 'tick' && $post) {
             if ($this->request->post('sure') === '1') {
@@ -208,7 +206,10 @@ final class RunPages
         $id = Html::e($site->id);
         $action = '?page=%s&amp;id=' . $id . '&amp;run=' . Html::e($run->id);
         $body = $messages . '<ul class="steps">' . $rows . '</ul>' . ($run->backup === '' ? '' : '<p>' . Html::e($run->backup) . '</p>');
-        if ($run->state === Run::RUNNING) {
+        $busy = $run->state === Run::RUNNING && $this->runs->busy($site->id);
+        if ($busy) {
+            $body .= '<p>A step is running. This page renews itself; you may also leave it.</p>';
+        } elseif ($run->state === Run::RUNNING) {
             $doing = ['check' => 'checks the site', 'read' => 'reads the site', 'backup' => 'sees to the backup', 'update' => 'updates', 'close' => 'reads the site again'];
             $body .= '<p>ThreadCare ' . ($doing[$run->step] ?? 'works') . ' next. Leave this page open, or come back: the cron address goes on with it.</p>'
                 . '<form method="post" data-auto="' . ($run->waitsForBackup() ? 5000 : 1500) . '" action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
@@ -221,7 +222,7 @@ final class RunPages
         $body .= '<p><a href="?page=site&amp;id=' . $id . '">Back to the site</a></p>';
         $state = [Run::RUNNING => 'running', Run::DONE => 'done', Run::FAILED => 'failed', Run::REFUSED => 'not started'][$run->state] ?? $run->state;
 
-        return Html::page("Update $state: $site->name", $body, $this->csrf, 200, true);
+        return Html::page("Update $state: $site->name", $body, $this->csrf, 200, true, refresh: $busy ? 5 : 0);
     }
 
     public function runner(): Runner

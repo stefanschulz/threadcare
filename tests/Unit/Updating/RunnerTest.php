@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Updating;
 
+use Error;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use ThreadCare\Protocol\Call;
@@ -138,6 +139,26 @@ final class RunnerTest extends TestCase
         $this->runner->create(new Site('a', 'A', $this->site->url, $this->site->secret), ['extension one'], 2000);
     }
 
+    public function testAStepThatIsKilledIsGoneOnWithAndNotDoneTwice(): void
+    {
+        $this->fake->dies = true;
+        $run = $this->runner->create($this->site, ['extension one'], 2000);
+        $killed = false;
+        for ($i = 0; $i < 20 && $run->state === Run::RUNNING; $i++) {
+            try {
+                $run = $this->runner->advance($this->site, $run->id, 2000 + $i) ?? $run;
+            } catch (Error) {
+                $killed = true;
+                $run = $this->runs->find('a', $run->id) ?? $run;
+            }
+        }
+
+        self::assertTrue($killed);
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame(Item::DONE, $run->items[0]->state);
+        self::assertSame(['one'], $this->fake->updated);
+    }
+
     /** @param list<string> $ids */
     private function finish(array $ids): Run
     {
@@ -163,6 +184,9 @@ final class FakeSite implements Transport, Browser
     /** @var array<string, string> */
     public array $fails = [];
     public bool $silent = false;
+    /** Once: the site does the update, but ThreadCare is killed before it reads the answer. */
+    public bool $dies = false;
+    private ?Job $last = null;
     /** @var list<string> */
     public array $updated = [];
 
@@ -186,6 +210,9 @@ final class FakeSite implements Transport, Browser
         if ($this->silent) {
             return [502, ''];
         }
+        if ($call->job === null && $this->last !== null) {
+            return [200, $this->last->toJson()];
+        }
         $job = $call->job ?? new Job((string) $call->jobId, 'extension', 'x', '', '');
         if (isset($this->fails[$job->component])) {
             $job->say($this->fails[$job->component]);
@@ -196,6 +223,11 @@ final class FakeSite implements Transport, Browser
                 $this->front = [200, '<b>Fatal error</b>: boom in x on line <b>1</b>'];
             }
             $job->end(Job::DONE, 1, $job->to);
+        }
+        $this->last = $job;
+        if ($this->dies) {
+            $this->dies = false;
+            throw new Error('killed');
         }
 
         return [200, $job->toJson()];

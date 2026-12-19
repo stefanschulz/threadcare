@@ -78,9 +78,28 @@
     button.textContent = button.getAttribute('data-busy');
   });
   // a running update takes its next step by itself; without this file the button does it
+  // The step is asked for in the background: a host that gives up on a long request then costs an answer, not the page
   var auto = document.querySelector('form[data-auto]');
-  if (auto && auto.requestSubmit) {
-    window.setTimeout(function () { auto.requestSubmit(); }, Number(auto.getAttribute('data-auto')) || 1500);
+  if (auto && window.fetch && window.URLSearchParams) {
+    var asked = false;
+    var renew = function () { window.location.reload(); };
+    var step = function () {
+      if (asked) {
+        return;
+      }
+      asked = true;
+      var button = auto.querySelector('button');
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = button.getAttribute('data-busy');
+      window.fetch(auto.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(auto)), redirect: 'manual' })
+        .then(renew, function () { window.setTimeout(renew, 5000); });
+    };
+    auto.addEventListener('submit', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      step();
+    });
+    window.setTimeout(step, Number(auto.getAttribute('data-auto')) || 1500);
   }
   // below a choice stands what the chosen entry is about (the path of a backup profile)
   document.querySelectorAll('select[data-about]').forEach(function (select) {

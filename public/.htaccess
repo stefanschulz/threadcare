@@ -4,6 +4,8 @@ Options -Indexes
 # Every address that is not a file is answered by index.php.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # LiteSpeed: let a step of an update go on after the answer is sent, or the caller has given up
+    RewriteRule .* - [E=noabort:1,E=noconntimeout:1]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [L]

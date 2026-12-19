@@ -63,6 +63,12 @@ final class RunStore
         return null;
     }
 
+    /** Whether somebody is at a step of this site right now. */
+    public function busy(string $site): bool
+    {
+        return $this->alone($site, static fn (): bool => true) === null;
+    }
+
     /**
      * Does the work unless somebody else is at this site.
      *
