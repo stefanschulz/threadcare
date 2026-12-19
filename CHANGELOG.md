@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.0-rc.6]
+
 - *System > Backup*: a connection takes the whole row, its profiles are a table.
 
 ## [0.1.0-rc.5]
