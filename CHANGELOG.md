@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A title with a button beside it (the overview, *System > Backup*) stands as far from the top as every other title.
+
 ## [0.1.0-rc.6]
 
 - *System > Backup*: a connection takes the whole row, its profiles are a table.

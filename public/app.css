@@ -89,7 +89,7 @@ summary { cursor: pointer; }
 .qr { display: block; width: 14rem; height: 14rem; }
 code { font-family: var(--mono); }
 .hint { color: var(--muted); }
-.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; }
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 1rem 0; }
 .title h1 { margin: 0; }
 .title button, .title a.button { padding: .4rem .7rem; color: var(--text); background: none; border: 1px solid var(--line-strong); border-radius: 6px; font: 600 .72rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
 .title .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
