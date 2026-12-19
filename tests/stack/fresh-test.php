@@ -23,8 +23,8 @@ $root = dirname(__DIR__, 2);
 require $root . '/vendor/autoload.php';
 
 const SITE = '/fresh/html';
-const HOME_HERE = '/fresh/threadcare-home';
-const HOME_THERE = '/var/www/threadcare-home';
+const HOME_HERE = '/fresh/private/threadcare-home';
+const HOME_THERE = '/var/www/private/threadcare-home';
 const DATA = HOME_HERE . '/data';
 
 $failures = 0;
@@ -151,7 +151,10 @@ try {
     check('the installer asks for its key', str_contains($page, 'type the key'));
     preg_match('/^ThreadCare installer key: (\S+)$/m', (string) file_get_contents(SITE . '/threadcare-install-key.php'), $m);
     $key = ['key' => $m[1] ?? '', 'home' => HOME_THERE];
-    [$page] = browse('threadcare-install.php', $key + ['step' => 'check']);
+    // no home given: the one the installer proposes, on a host where PHP may not look above the document root
+    [$page] = browse('threadcare-install.php', ['key' => $key['key'], 'step' => 'check']);
+    check('it proposes the private directory beside the document root', str_contains($page, 'value="' . HOME_THERE . '"'), substr(strip_tags($page), 0, 600));
+    check('and PHP warns about nothing', !str_contains($page, 'Warning'), substr(strip_tags($page), 0, 600));
     check('the host is good enough', str_contains($page, 'Install ThreadCare 0.1.0'), substr(strip_tags($page), 0, 600));
     [$page] = browse('threadcare-install.php', $key + ['step' => 'install']);
     for ($i = 0; $i < 40 && str_contains($page, 'value="continue"'); $i++) {

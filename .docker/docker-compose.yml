@@ -63,10 +63,11 @@ services:
   fresh:
     image: php:8.4-apache
     profiles: ["fresh"]
-    command: ["bash", "-c", "mkdir -p /var/www/html && chown www-data:www-data /var/www /var/www/html && a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
+    command: ["bash", "-c", "mkdir -p /var/www/html /var/www/private && chown www-data:www-data /var/www /var/www/html /var/www/private && a2enmod rewrite headers >/dev/null && exec apache2-foreground"]
     volumes:
       - fresh_www:/var/www
       - ./web-small.ini:/usr/local/etc/php/conf.d/threadcare.ini:ro
+      - ./fresh.ini:/usr/local/etc/php/conf.d/threadcare-fresh.ini:ro
 
   # the ThreadSafe next door (THREADSAFE_DIR), backing up the files and the database of the WordPress 7 test site
   # (tests/stack/web-run-test.sh)

@@ -134,6 +134,17 @@ final class PreflightTest extends TestCase
         self::assertTrue(Preflight::ready($checks));
     }
 
+    public function testUnderOpenBasedirOnlyWhatLiesInsideIsLookedAt(): void
+    {
+        $allowed = implode(PATH_SEPARATOR, ['/srv/site/public_html', '/srv/site/private/', '/tmp']);
+
+        self::assertTrue(Preflight::mayLook('/srv/site/private/threadcare-home', $allowed));
+        self::assertTrue(Preflight::mayLook('/srv/site/public_html', $allowed));
+        self::assertFalse(Preflight::mayLook('/srv/site', $allowed));
+        self::assertFalse(Preflight::mayLook('/srv/site/public_html_old', $allowed));
+        self::assertTrue(Preflight::mayLook('/anywhere', ''));
+    }
+
     /**
      * @param array<string, mixed> $override
      * @return array{php: string, extensions: list<string>, wrappers: list<string>, ini: array<string, string|false>, free: int|null, writable: array<string, bool>, existing: array<string, bool>}

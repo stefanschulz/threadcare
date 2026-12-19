@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Installer: on hosts with `open_basedir` it showed PHP warnings and proposed a home it may not use; it now proposes the `private` directory beside the document root there.
+
 ## [0.1.0-rc.1]
 
 The first release candidate, for trying ThreadCare on a real host. Needs PHP 8.4.

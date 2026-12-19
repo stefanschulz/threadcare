@@ -49,7 +49,11 @@ final class Installer
     public static function main(string $file): int
     {
         $installer = new self(dirname($file), (string) file_get_contents($file), $file);
+        // a warning of PHP printed on the way would be sent before the status and the headers: it is dropped, and what stops the
+        // installation is said by the page
+        ob_start();
         [$status, $html] = $installer->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $_POST, $_SERVER);
+        ob_end_clean();
         http_response_code($status);
         header('Content-Type: text/html; charset=utf-8');
         header('Cache-Control: no-store');
@@ -370,8 +374,15 @@ final class Installer
             $outer = self::real($root);
         }
         $parent = dirname($outer);
+        // beside the document root, or in the directory `private` there that hosting panels have for this; open_basedir often
+        // allows the second only
+        foreach ([$parent, $parent . '/private'] as $directory) {
+            if (Preflight::mayLook($directory) && is_dir($directory) && is_writable($directory)) {
+                return $directory . '/threadcare-home';
+            }
+        }
 
-        return (is_writable($parent) ? $parent : $this->docroot) . '/threadcare-home';
+        return $this->docroot . '/threadcare-home';
     }
 
     /**
@@ -406,7 +417,7 @@ final class Installer
     private static function real(string $path): string
     {
         $rest = '';
-        while (($real = realpath($path)) === false && dirname($path) !== $path) {
+        while (($real = @realpath($path)) === false && dirname($path) !== $path) {
             $rest = '/' . basename($path) . $rest;
             $path = dirname($path);
         }

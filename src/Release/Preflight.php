@@ -30,7 +30,10 @@ final class Preflight
         foreach (['allow_url_fopen', 'max_execution_time', 'memory_limit', 'open_basedir', 'upload_max_filesize', 'post_max_size'] as $name) {
             $ini[$name] = ini_get($name);
         }
-        $free = @disk_free_space(self::existing($home));
+        // under open_basedir even a question about a path outside of it is a warning on the page, so such a path is not asked about
+        $seen = static fn (string $path): bool => self::mayLook($path);
+        $writable = static fn (string $path): bool => $seen($at = self::existing($path)) && is_writable($at);
+        $free = $seen($at = self::existing($home)) ? @disk_free_space($at) : false;
 
         return [
             'php' => PHP_VERSION,
@@ -38,19 +41,27 @@ final class Preflight
             'wrappers' => stream_get_wrappers(),
             'ini' => $ini,
             'free' => $free === false ? null : (int) $free,
-            'writable' => [$home => is_writable(self::existing($home)), $data => is_writable(self::existing($data))],
-            'existing' => [$home => is_dir($home), $data => is_dir($data)],
+            'writable' => [$home => $writable($home), $data => $writable($data)],
+            'existing' => [$home => $seen($home) && is_dir($home), $data => $seen($data) && is_dir($data)],
         ];
     }
 
     /** The directory itself, or the nearest one above it that exists: where a missing one would be made. */
     private static function existing(string $path): string
     {
-        while (!is_dir($path) && dirname($path) !== $path) {
+        while (self::mayLook($path) && !is_dir($path) && dirname($path) !== $path) {
             $path = dirname($path);
         }
 
         return $path;
+    }
+
+    /** Whether PHP may look at $path at all: always without open_basedir. */
+    public static function mayLook(string $path, ?string $openBasedir = null): bool
+    {
+        $openBasedir ??= (string) ini_get('open_basedir');
+
+        return $openBasedir === '' || self::within([$path], $openBasedir);
     }
 
     /**
