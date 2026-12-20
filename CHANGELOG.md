@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- *Updates*: room between the buttons that tick and the first site.
+
 ## [0.1.0-rc.9]
 
 - A step of an update no longer keeps the page waiting: on hosts that give up on long requests, *Update* showed an empty error page.
