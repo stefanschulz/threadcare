@@ -41,7 +41,7 @@ About 1400 lines of security code then exist in both projects. **A security fix 
 
 Only over https (or on `localhost`), only with a host name, never with an IP address. The name is taken from the request; `X-Forwarded-*` is not read. The name is fixed when a passkey is added: after a move to another host name the passkeys are dead, and the password with the code is the way in. The address of the page (scheme, name and port) is written down with the passkeys, and a login from another one is refused. The page says why when passkeys cannot be used.
 
-Without `ext-openssl` the feature is not shown. It is not added to the requirements of an installation.
+A PHP with neither `ext-openssl` nor `ext-sodium` cannot check a passkey: the page says so and none can be added. Neither is added to the requirements of an installation.
 
 ### 3.2 Login
 

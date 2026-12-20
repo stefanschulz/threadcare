@@ -101,6 +101,77 @@
     });
     window.setTimeout(step, Number(auto.getAttribute('data-auto')) || 1500);
   }
+  // Passkeys (docs/PHASE5.md 3.3), copied from ThreadSafe. The binary values travel as base64url. Nothing is kept in the page.
+  var toBytes = function (text) {
+    var b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) { b64 += '='; }
+    var raw = atob(b64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) { out[i] = raw.charCodeAt(i); }
+    return out.buffer;
+  };
+  var toText = function (buffer) {
+    var bytes = new Uint8Array(buffer);
+    var raw = '';
+    for (var i = 0; i < bytes.length; i++) { raw += String.fromCharCode(bytes[i]); }
+    return btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  var passkeyError = function (error, what) {
+    return error && error.shown ? error.shown
+      : error && error.name === 'NotAllowedError' ? 'The request was cancelled or ran out of time.'
+      : error && error.name === 'InvalidStateError' ? 'This device has a passkey for this site already.'
+      : error && error.name === 'NotSupportedError' ? 'This device cannot do what is asked for.'
+      : 'The browser could not ' + what + (error && error.name ? ' (' + error.name + ')' : '') + '.';
+  };
+
+  // <form id="passkey-add"> asks for the options (the password again), lets the browser make the passkey and sends the answer
+  var passkeyForm = document.getElementById('passkey-add');
+  if (passkeyForm) {
+    var message = document.getElementById('passkey-message');
+    var say = function (text, kind) {
+      message.textContent = text;
+      message.className = 'notice ' + (kind || '');
+      message.hidden = !text;
+    };
+    passkeyForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create)) {
+        say('This browser cannot make passkeys.', 'error');
+        return;
+      }
+      var button = passkeyForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      say('Asking the server …', 'ok');
+      passkeyForm.elements.step.value = 'options';
+      window.fetch(passkeyForm.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(passkeyForm)) })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data.options) { throw { shown: data.error || 'The server refused.' }; }
+          var o = data.options;
+          o.challenge = toBytes(o.challenge);
+          o.user.id = toBytes(o.user.id);
+          (o.excludeCredentials || []).forEach(function (c) { c.id = toBytes(c.id); });
+          say('Confirm on your device …', 'ok');
+          return navigator.credentials.create({ publicKey: o });
+        })
+        .then(function (credential) {
+          var response = credential.response;
+          var fields = passkeyForm.elements;
+          fields.clientDataJSON.value = toText(response.clientDataJSON);
+          fields.attestationObject.value = toText(response.attestationObject);
+          fields.transports.value = (response.getTransports ? response.getTransports() : []).join(',');
+          fields.password.value = '';
+          fields.step.value = 'register';
+          passkeyForm.submit(); // not through this listener
+        })
+        .catch(function (error) {
+          say(passkeyError(error, 'make the passkey'), 'error');
+          button.disabled = false;
+          passkeyForm.elements.password.value = '';
+        });
+    });
+  }
+
   // below a choice stands what the chosen entry is about (the path of a backup profile)
   document.querySelectorAll('select[data-about]').forEach(function (select) {
     var about = document.querySelector(select.getAttribute('data-about'));
