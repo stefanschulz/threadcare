@@ -18,6 +18,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | stage 3b | the schedule of all sites ([docs/PHASE3B.md](docs/PHASE3B.md)) | built |
 | stage 3c | all pending updates on one page ([docs/PHASE3C.md](docs/PHASE3C.md)) | built (all 4 packages) |
 | stage 4 | installing and updating ThreadCare itself ([docs/PHASE4.md](docs/PHASE4.md)) | built (all 10 packages); installed and updated on a real host |
+| stage 5 | login with a passkey ([docs/PHASE5.md](docs/PHASE5.md)) | planned |
 
 Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), released with ThreadSafe 1.5.0; the stack runs ThreadSafe from its source.
 
