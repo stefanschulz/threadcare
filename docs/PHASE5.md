@@ -1,6 +1,6 @@
 # Stage 5: login with a passkey
 
-Status: planned (2026-12-20), nothing built. The decisions of section 6 are taken.
+Status: packages 1 to 6 built (2026-12-20); package 7, the owner's try on the real host, is open. The decisions of section 6 are taken.
 
 The password and the code from the app stay as they are. A passkey is a second way in: it is bound to the host name of the installation, so a copied login page cannot use it, and there is nothing to type.
 

@@ -4,7 +4,7 @@ Installation: [INSTALL.md](../INSTALL.md). Code: `public/index.php`, `src/Web/`,
 
 ## Pages
 
-Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script; the only one, `app.js`, adds the *Copy* buttons, switches the colour scheme and folds the menu without loading the page again, and shows on the reading buttons that they are at work. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
+Addresses are relative (`?page=...`), so no rewriting and no fixed directory is needed. No page needs a script except to add or use a passkey; the only one, `app.js`, adds the *Copy* buttons, switches the colour scheme and folds the menu without loading the page again, and shows on the reading buttons that they are at work. The content security policy allows scripts from files of ThreadCare alone, never inline. A menu stands on the left (on a narrow screen on top).
 
 | Page | Content |
 |---|---|
@@ -14,6 +14,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 | `?page=add` | name and pairing string; reached by *Add a site* beside the title of the overview, and by a tile there while there is no site |
 | `?page=system` (`&part=mail`) | mail settings, test mail, the error of the last attempt to send |
 | `?page=system&part=cron` | when it was last called; the cron address, a crontab line for it and the command, each with a *Copy* button |
+| `?page=system&part=security` | the passkeys: add, rename, remove (see *Passkeys*) |
 
 ## The overview
 
@@ -42,17 +43,30 @@ The command line writes "(old)" after the pending updates of a list that is not 
 ## Access
 
 - One administrator, `admin`. The password is stored as a hash (Argon2id, else bcrypt).
-- The second factor (TOTP, ten recovery codes) is mandatory: with the password alone, nothing else is open.
+- The second factor (TOTP, ten recovery codes) is mandatory: with the password alone, nothing else is open. A passkey counts as both factors by itself.
 - A session ends after 2 hours without a request, after 12 hours in any case. Its cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS.
 - Every change is a POST that needs the token of the session and must come from a page of ThreadCare.
 - Wrong setup keys, passwords and codes are slowed down (up to 5 minutes between attempts) and noted in `data/auth.log`. The limit is per installation, not per address: somebody who keeps guessing also delays you.
 - Behind a proxy that ends HTTPS, PHP does not see HTTPS: the cookie is then not marked `Secure`, and the pages warn.
+
+## Passkeys
+
+A passkey is a second way in beside the password and the code, not a replacement: the setup stays password and code, and both keep working. *Log in with a passkey* on the login page asks the device for one confirmation (PIN, finger or face) and logs in.
+
+- **Adding:** *System > Security*, *Add a passkey*, with a name and the password. Up to 10. The page shows when each was added and last used, and whether the device syncs it.
+- **Removing** asks for the password too. Adding and removing end all other sessions.
+- **Where they work:** over HTTPS (or on `localhost`), under a host name, never under an IP address. A passkey belongs to the address it was added at: after a move to another one it is of no use, and the password with the code is the way in. Behind a proxy that ends HTTPS, where the pages warn that the connection is not encrypted, passkeys do not work.
+- **The server** needs `ext-openssl` or `ext-sodium`.
+- **What they do not help against:** someone who holds the unlocked device or a session cookie. A synced passkey is as safe as the account that syncs it.
+- **Without the web interface:** `php bin/threadcare admin passkey` lists them, `remove <name>` and `remove-all` remove them and end all sessions. `admin password` and `admin two-factor off` leave them in place.
 
 ## Files in `data/`
 
 | Path | Content |
 |---|---|
 | `account.json`, `two-factor.json` | the login |
+| `passkeys.json` | the passkeys (public keys only) and the address they were added at |
+| `passkey-key.php`, `passkey-spent.json` | signs the challenge of a passkey login; challenges already used |
 | `sessions/` | logins |
 | `sites/`, `readings/` | the sites with their connector secrets, and what was read |
 | `cron-secret.php`, `cron.lock` | the cron address |

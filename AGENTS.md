@@ -18,7 +18,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | stage 3b | the schedule of all sites ([docs/PHASE3B.md](docs/PHASE3B.md)) | built |
 | stage 3c | all pending updates on one page ([docs/PHASE3C.md](docs/PHASE3C.md)) | built (all 4 packages) |
 | stage 4 | installing and updating ThreadCare itself ([docs/PHASE4.md](docs/PHASE4.md)) | built (all 10 packages); installed and updated on a real host |
-| stage 5 | login with a passkey ([docs/PHASE5.md](docs/PHASE5.md)) | planned |
+| stage 5 | login with a passkey ([docs/PHASE5.md](docs/PHASE5.md)) | built (packages 1-6); not yet tried on a real host |
 
 Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), released with ThreadSafe 1.5.0; the stack runs ThreadSafe from its source.
 
@@ -30,6 +30,7 @@ Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), released with 
 - **Commit only when asked, never push.** The owner pushes. Commit messages: `Phase N, work package M: <what>`, a body that says why, the tests that prove it.
 - **Do not widen scope.** The plan's work packages are the unit of work. When the plan turns out wrong, fix the plan text in the same commit as the code.
 - **Documentation is part of the work.**
+- **The passkey code exists twice.** It was copied from ThreadSafe (`src/Auth/`, `PasskeyHost`, `LoginChallenge`, the script): a security fix in one project must be looked at in the other ([docs/PHASE5.md](docs/PHASE5.md), section 2).
 - **ThreadSafe stays as it is.** Changes there belong to its own repository and its own plan.
 
 ## Running the checks
@@ -50,6 +51,7 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 |---|---|
 | `public/` | the only directory that is served; `index.php` is the front controller |
 | `src/` | the application, PSR-4 `ThreadCare\` |
+| `src/Auth/`, `src/Web/` | password, second factor, passkeys and sessions; the web pages |
 | `src/Rules/` | rules of automatic updates and what they take (stage 3) |
 | `src/Updating/` | update runs: steps, check of the site, history, failure mail, backup sources |
 | `satellites/` | what is installed on a managed site: the update connectors |
@@ -64,4 +66,4 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 
 ## Next steps
 
-Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; package 3 (WordPress connector) is built too; package 4 (site store, client, classification, `bin/threadcare`) too; package 5 (cron address, `src/Schedule/`, stack test `tests/stack/cron-test.sh`) as well; package 6 (web interface, `src/Web/` and `src/Auth/`, copied in part from ThreadSafe) too; package 7 (mail, `src/Mail/`) and package 8 (the proof in `tests/Integration/WebTest.php`, [INSTALL.md](INSTALL.md), [docs/WEB.md](docs/WEB.md)) complete stage 1. Stage 2 is planned in [docs/PHASE2.md](docs/PHASE2.md); it is built and tried on a real site; stage 3 (automatic updates by rule, [docs/PHASE3.md](docs/PHASE3.md)) is built; stage 4, installing and updating ThreadCare itself ([docs/PHASE4.md](docs/PHASE4.md)), is built and tried on a real host. Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh` (the same for `wordpress`), then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) left a decision on WordPress for the stage 2 plan.
+Stage 1 as planned in [docs/PHASE1.md](docs/PHASE1.md), work packages 1 (protocol) and 2 (Joomla connector, [docs/CONNECTOR.md](docs/CONNECTOR.md)) are built; package 3 (WordPress connector) is built too; package 4 (site store, client, classification, `bin/threadcare`) too; package 5 (cron address, `src/Schedule/`, stack test `tests/stack/cron-test.sh`) as well; package 6 (web interface, `src/Web/` and `src/Auth/`, copied in part from ThreadSafe) too; package 7 (mail, `src/Mail/`) and package 8 (the proof in `tests/Integration/WebTest.php`, [INSTALL.md](INSTALL.md), [docs/WEB.md](docs/WEB.md)) complete stage 1. Stage 2 is planned in [docs/PHASE2.md](docs/PHASE2.md); it is built and tried on a real site; stage 3 (automatic updates by rule, [docs/PHASE3.md](docs/PHASE3.md)) is built; stage 4, installing and updating ThreadCare itself ([docs/PHASE4.md](docs/PHASE4.md)), is built and tried on a real host. Stage 5, login with a passkey ([docs/PHASE5.md](docs/PHASE5.md)), is built; its package 7, the owner's try on the real host, is open. Integration tests: `tests/stack/seed-joomla.sh`, `pair-joomla.sh` (the same for `wordpress`), then `composer test:integration` in the tools container. Spike 4 (download keys, [docs/PHASE0.md](docs/PHASE0.md)) left a decision on WordPress for the stage 2 plan.

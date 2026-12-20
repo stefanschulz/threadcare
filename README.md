@@ -30,7 +30,7 @@ Sites and what was read from them lie in `data/` (or the directory named by `THR
 
 ## Web interface
 
-Point the document root of the web server at `public/` (PHP 8.4 with `openssl`), and use HTTPS. The first visit asks for the key in `data/setup-key.php`, which proves that the installation is yours, and for a password of at least 10 characters. After the first login a second factor is set up with an authenticator app; keep the recovery codes.
+Point the document root of the web server at `public/` (PHP 8.4 with `openssl`), and use HTTPS. The first visit asks for the key in `data/setup-key.php`, which proves that the installation is yours, and for a password of at least 10 characters. After the first login a second factor is set up with an authenticator app; keep the recovery codes. A passkey can then be added under *System > Security* as a second way to log in.
 
 Without the phone and the codes: `php bin/threadcare admin two-factor off`. A forgotten password: `php bin/threadcare admin password`.
 

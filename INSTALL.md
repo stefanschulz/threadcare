@@ -25,6 +25,12 @@ The document root holds only `index.php` and an `.htaccess` after this. The inst
 
 With a shell, the password can be set there instead, as the same user as the web server: `php <home>/bin/threadcare admin password`. `php <home>/bin/threadcare doctor` tells what the host allows.
 
+### A passkey (optional)
+
+Under *System > Security* a passkey can be added: a phone, a password manager or the computer's own. It logs in without password and code, which stay as they are. It needs HTTPS and a host name ([docs/WEB.md](docs/WEB.md), *Passkeys*).
+
+If a device with a passkey is lost, remove that passkey there. **If someone else may have been in,** a new password is not enough, since they may have added a passkey of their own: run `php <home>/bin/threadcare admin password` **and** `php <home>/bin/threadcare admin passkey remove-all`.
+
 ### From a clone
 
 For developers and for hosts with a shell and Composer:

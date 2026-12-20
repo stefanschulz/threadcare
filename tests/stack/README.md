@@ -52,3 +52,7 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 `tests/stack/joomla-superuser-test.sh` logs into the backends of the three Joomla sites as a member of the group *Administrator* and as a Super User, and checks that only the Super User sees the pairing string of the connector and changes its settings.
 
 `tests/stack/web-run-test.sh` is the proof of stage 2: it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 site behind a backup by ThreadSafe, one on Joomla 5 without, Joomla 6 on *report only*, and a failed update with its mail. It needs the ThreadSafe repository next to this one (or `THREADSAFE_DIR`), with its `vendor/` (`composer install` there); the service `threadsafe` runs it from that source, read only.
+
+## Passkeys
+
+`tests/stack/passkeys.sh` is the browser proof of stage 5: headless Chrome or Edge with a virtual authenticator adds passkeys, logs in with one and removes it, against a new instance in a `tools` container on 127.0.0.1:8788 (`PASSKEY_PORT`). It needs Node 22 or newer and a browser on the host, no other service, and removes its container.

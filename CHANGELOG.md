@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Log in with a passkey: added under the new *System > Security*, it logs in with one confirmation on the device. Password and code work as before. If someone else may have been in, also run `bin/threadcare admin passkey remove-all`.
 - *Updates*: *Tick:* is now *Select:*, with room between these buttons and the first site, and those buttons are outlined like the ones of the overview.
 
 ## [0.1.0-rc.9]
