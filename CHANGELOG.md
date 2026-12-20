@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- *Updates*: room between the buttons that tick and the first site, and those buttons are outlined like the ones of the overview.
+- *Updates*: *Tick:* is now *Select:*, with room between these buttons and the first site, and those buttons are outlined like the ones of the overview.
 
 ## [0.1.0-rc.9]
 
