@@ -1,6 +1,6 @@
 # Stage 5: login with a passkey
 
-Status: packages 1 to 6 built (2026-12-20); package 7, the owner's try on the real host, is open. The decisions of section 6 are taken.
+Status: built (2026-12-20). Package 7: with 0.1.0-rc.10 the owner updated the real host and logged in with the computer's own passkey; a phone and a password manager were not tried there. The decisions of section 6 are taken.
 
 The password and the code from the app stay as they are. A passkey is a second way in: it is bound to the host name of the installation, so a copied login page cannot use it, and there is nothing to type.
 
