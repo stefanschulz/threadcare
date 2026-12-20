@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- *Updates*: room between the buttons that tick and the first site.
+- *Updates*: room between the buttons that tick and the first site, and those buttons are outlined like the ones of the overview.
 
 ## [0.1.0-rc.9]
 

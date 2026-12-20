@@ -257,6 +257,9 @@ table.schedule thead th a:hover { color: var(--text); }
 table.schedule td small { display: block; color: var(--faint); }
 .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0 0; }
 .bulk:has(+ .tile) { margin-bottom: 1.25rem; }
+/* quick choices stay quiet, like the buttons of the overview */
+.quick button { padding: .4rem .7rem; color: var(--text); background: none; border: 1px solid var(--line-strong); font: 600 .72rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.quick button:hover { border-color: var(--accent); }
 button.power { display: inline-flex; padding: .3rem; border: 1px solid var(--line-strong); background: none; color: var(--faint); border-radius: 50%; }
 button.power.on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
 /* only what is small and always the same keeps its width, so that the table keeps its shape when a switch changes */

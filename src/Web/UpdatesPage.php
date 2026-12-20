@@ -52,7 +52,7 @@ final class UpdatesPage
             . '<form method="post" action="?page=pending">' . Html::token($this->csrf)
             // Enter in the page must not do a quick choice or start anything
             . '<button hidden name="pick" value="keep" tabindex="-1" aria-hidden="true"></button>'
-            . '<div class="bulk"><span>Tick:</span><button name="pick" value="patch">patches</button><button name="pick" value="minor">patches and minor</button>'
+            . '<div class="bulk quick"><span>Tick:</span><button name="pick" value="patch">patches</button><button name="pick" value="minor">patches and minor</button>'
             . '<button name="pick" value="none">none</button></div>'
             . $blocks
             . '<div class="bulk"><button formaction="?page=review">Review the selection</button></div></form>';
