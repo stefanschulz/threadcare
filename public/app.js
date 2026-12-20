@@ -172,6 +172,50 @@
     });
   }
 
+  // <form id="passkey-login"> on the login page: asks for a challenge, lets the device sign it, sends the answer
+  var passkeyLogin = document.getElementById('passkey-login');
+  if (passkeyLogin) {
+    passkeyLogin.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var message = document.getElementById('passkey-login-message');
+      var say = function (text, kind) {
+        message.textContent = text;
+        message.className = 'notice ' + kind;
+        message.hidden = !text;
+      };
+      if (!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get)) {
+        say('This browser cannot log in with a passkey.', 'error');
+        return;
+      }
+      var button = passkeyLogin.querySelector('button');
+      button.disabled = true;
+      say('Confirm on your device …', 'ok');
+      passkeyLogin.elements.step.value = 'options';
+      window.fetch(passkeyLogin.getAttribute('action'), { method: 'POST', body: new URLSearchParams(new FormData(passkeyLogin)) })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data.options) { throw { shown: data.error || 'The server refused.' }; }
+          data.options.challenge = toBytes(data.options.challenge);
+          return navigator.credentials.get({ publicKey: data.options });
+        })
+        .then(function (credential) {
+          var response = credential.response;
+          var fields = passkeyLogin.elements;
+          fields.namedItem('id').value = toText(credential.rawId);
+          fields.clientDataJSON.value = toText(response.clientDataJSON);
+          fields.authenticatorData.value = toText(response.authenticatorData);
+          fields.signature.value = toText(response.signature);
+          fields.userHandle.value = response.userHandle ? toText(response.userHandle) : '';
+          fields.step.value = 'login';
+          passkeyLogin.submit(); // not through this listener
+        })
+        .catch(function (error) {
+          say(passkeyError(error, 'use the passkey'), 'error');
+          button.disabled = false;
+        });
+    });
+  }
+
   // below a choice stands what the chosen entry is about (the path of a backup profile)
   document.querySelectorAll('select[data-about]').forEach(function (select) {
     var about = document.querySelector(select.getAttribute('data-about'));

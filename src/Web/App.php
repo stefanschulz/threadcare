@@ -77,6 +77,9 @@ final class App
         $token = $request->cookie(self::COOKIE);
         $session = $this->sessions->load($token);
         if ($token === null || $session === null || ($session['user'] ?? null) !== AccountStore::DEFAULT_USER) {
+            if ($page === 'passkey' && $request->isPost()) {
+                return $this->passkey($request, $pages);
+            }
             if ($page !== '' && $page !== 'login') {
                 return Response::redirect('?page=login');
             }
@@ -144,6 +147,24 @@ final class App
         return $response->withHeader($this->cookie($request, $token));
     }
 
+    /** The two requests of a login with a passkey; the second one makes a session with both factors. */
+    private function passkey(Request $request, LoginPages $pages): Response
+    {
+        $login = new PasskeyLogin($this->data, $request);
+        if ($request->post('step') === 'options') {
+            [$answer, $challenge] = $login->options();
+
+            return $challenge === '' ? $answer
+                : $answer->withHeader($this->cookie($request, $challenge, 'Max-Age=' . LoginChallenge::SECONDS . '; ', LoginChallenge::COOKIE));
+        }
+        $over = $this->cookie($request, '', 'Max-Age=0; ', LoginChallenge::COOKIE);
+        if (!$login->accepted()) {
+            return $pages->passkeyRefused()->withHeader($over);
+        }
+
+        return $this->begin($request, ['user' => AccountStore::DEFAULT_USER, 'factor' => true], Response::redirect('./')->withHeader($over));
+    }
+
     private function chooseTheme(Request $request): Response
     {
         $theme = $request->post('theme');
@@ -168,7 +189,7 @@ final class App
         $path = preg_match('#^/[A-Za-z0-9/._~-]*$#D', $path) === 1 ? $path : '/';
 
         // the script of the pages writes the looks itself; they are no secret
-        $hidden = $name === self::COOKIE ? 'HttpOnly; ' : '';
+        $hidden = $name === self::COOKIE || $name === LoginChallenge::COOKIE ? 'HttpOnly; ' : '';
 
         return "Set-Cookie: $name=$value; Path=$path; {$extra}{$hidden}SameSite=Strict" . ($request->https ? '; Secure' : '');
     }

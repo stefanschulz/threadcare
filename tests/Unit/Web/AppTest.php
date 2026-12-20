@@ -6,12 +6,16 @@ namespace ThreadCare\Tests\Unit\Web;
 
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Auth\AccountStore;
+use ThreadCare\Auth\CoseKey;
+use ThreadCare\Auth\Passkeys;
+use ThreadCare\Auth\PasskeyStore;
 use ThreadCare\Auth\Totp;
 use ThreadCare\Mail\MailSettings;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Tests\Support\SoftwareAuthenticator;
 use ThreadCare\Tests\Support\TempDirectory;
 use ThreadCare\Web\App;
 use ThreadCare\Web\Request;
@@ -69,6 +73,73 @@ final class AppTest extends TestCase implements Transport
 
         self::assertFileExists($this->data . '/account.json');
         self::assertFileDoesNotExist($this->data . '/passkeys.json');
+    }
+
+    public function testAPasskeyLogsInWithBothFactorsAndItsChallengeOnce(): void
+    {
+        (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
+        self::assertStringNotContainsString('passkey-login', $this->call('GET', '')->body, 'no button without a passkey');
+        $device = $this->passkey();
+        self::assertStringContainsString('passkey-login', $this->call('GET', '')->body);
+
+        [$answer, $challenge] = $this->ask($device);
+        $login = $this->call('POST', 'passkey', ['step' => 'login'] + $answer, cookies: ['tc_passkey' => $challenge]);
+        self::assertSame(303, $login->status, $login->body);
+        self::assertStringContainsString('Add a site', $this->call('GET', '')->body, 'no code is asked for');
+        self::assertNotNull((new PasskeyStore($this->data . '/passkeys.json'))->all()[0]->lastUsed);
+
+        $this->cookie = '';
+        $again = $this->call('POST', 'passkey', ['step' => 'login'] + $answer, cookies: ['tc_passkey' => $challenge]);
+        self::assertSame(403, $again->status);
+        self::assertSame('', $this->cookie);
+    }
+
+    public function testAPasskeyLoginNeedsItsChallengeAndARightAnswer(): void
+    {
+        (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);
+        $device = $this->passkey();
+        [$answer, $challenge] = $this->ask($device);
+
+        self::assertSame(403, $this->call('POST', 'passkey', ['step' => 'login'] + $answer)->status, 'without the cookie');
+        self::assertSame(403, $this->call('POST', 'passkey', ['step' => 'login'] + $answer, cookies: ['tc_passkey' => $challenge . '0'])->status);
+        [$unchecked, $other] = $this->ask($device, ['flags' => 1]);
+        self::assertSame(403, $this->call('POST', 'passkey', ['step' => 'login'] + $unchecked, cookies: ['tc_passkey' => $other])->status, 'the person was not checked');
+        self::assertSame('', $this->cookie);
+        self::assertStringContainsString('passkey refused', (string) file_get_contents($this->data . '/auth.log'));
+    }
+
+    private function passkey(): SoftwareAuthenticator
+    {
+        $rp = new Passkeys('care.example', 'https://care.example');
+        $store = new PasskeyStore($this->data . '/passkeys.json');
+        $handle = $store->userHandle();
+        $challenge = Passkeys::newChallenge();
+        $device = new SoftwareAuthenticator(CoseKey::ES256, 'https://care.example', 'care.example');
+        $made = $rp->verifyRegistration($challenge, $device->register($rp->registrationOptions($challenge, $handle, 'admin', [])), []);
+        $store->add('admin', 'care.example', $handle, $made, 'phone', 'https://care.example');
+
+        return $device;
+    }
+
+    /**
+     * @param array<string, mixed> $spoil
+     *
+     * @return array{array<string, mixed>, string} the answer of the device, and the cookie of the challenge
+     */
+    private function ask(SoftwareAuthenticator $device, array $spoil = []): array
+    {
+        $response = $this->call('POST', 'passkey', ['step' => 'options']);
+        $cookie = '';
+        foreach ($response->headers as $line) {
+            if (preg_match('/^Set-Cookie: tc_passkey=([^;]*);.*HttpOnly/', $line, $match) === 1) {
+                $cookie = $match[1];
+            }
+        }
+        $decoded = json_decode($response->body, true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        self::assertIsArray($decoded['options']);
+
+        return [$device->login($decoded['options'], $spoil), $cookie];
     }
 
     public function testNothingIsOpenWithoutPasswordAndSecondFactor(): void
@@ -209,17 +280,18 @@ final class AppTest extends TestCase implements Transport
     }
 
     /**
-     * @param array<string, string> $post
+     * @param array<string, mixed>  $post
      * @param array<string, string> $headers
      * @param array<string, string> $query
+     * @param array<string, string> $cookies
      */
-    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = [], ?string $theme = null, ?string $nav = null): Response
+    private function call(string $method, string $page, array $post = [], array $headers = [], array $query = [], ?string $theme = null, ?string $nav = null, array $cookies = []): Response
     {
         $request = new Request(
             $method,
             ($page === '' ? [] : ['page' => $page]) + $query,
             $post,
-            ($this->cookie === '' ? [] : ['tc_session' => $this->cookie]) + ($theme === null ? [] : ['tc_theme' => $theme]) + ($nav === null ? [] : ['tc_nav' => $nav]),
+            ($this->cookie === '' ? [] : ['tc_session' => $this->cookie]) + ($theme === null ? [] : ['tc_theme' => $theme]) + ($nav === null ? [] : ['tc_nav' => $nav]) + $cookies,
             $headers + ['host' => 'care.example'],
             true,
             '192.0.2.1',

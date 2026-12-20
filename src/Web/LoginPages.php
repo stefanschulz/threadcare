@@ -180,12 +180,30 @@ final class LoginPages
         return $this->response ?? throw new RuntimeException('No page was made.');
     }
 
+    public function passkeyRefused(): Response
+    {
+        return $this->form('The passkey was not accepted.', 403);
+    }
+
     private function form(string $error, int $status): Response
     {
         return Html::page('Log in', $this->plainHttp() . Html::notice($error)
             . '<form method="post" action="?page=login" class="card">'
             . '<label>Password<input type="password" name="password" required autofocus autocomplete="current-password"></label>'
-            . '<button>Log in</button></form>', null, $status);
+            . '<button>Log in</button></form>' . $this->passkeyButton(), null, $status);
+    }
+
+    private function passkeyButton(): string
+    {
+        if (!(new PasskeyLogin($this->data, $this->request))->available()) {
+            return '';
+        }
+
+        return '<form id="passkey-login" method="post" action="?page=passkey" class="card js-only">'
+            . '<input type="hidden" name="step" value="options"><input type="hidden" name="id"><input type="hidden" name="clientDataJSON">'
+            . '<input type="hidden" name="authenticatorData"><input type="hidden" name="signature"><input type="hidden" name="userHandle">'
+            . '<p id="passkey-login-message" class="notice" role="alert" hidden></p>'
+            . '<button>Log in with a passkey</button></form>';
     }
 
     private function plainHttp(): string

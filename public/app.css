@@ -65,6 +65,7 @@ main.alone { max-width: 34rem; }
 #backup-about { margin-top: -.6rem; overflow-wrap: anywhere; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; margin-top: 2rem; }
+#passkey-login { margin-top: 1rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; max-width: 30rem; }
 label { display: block; margin-bottom: 1rem; }
 form:has(select[name="transport"] option[value="mail"]:checked) .smtp { display: none; }
