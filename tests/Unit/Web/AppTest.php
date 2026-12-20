@@ -58,6 +58,19 @@ final class AppTest extends TestCase implements Transport
         self::assertStringContainsString('name="password"', $this->call('GET', '')->body);
     }
 
+    public function testSettingUpAnewRemovesThePasskeysThatAreThere(): void
+    {
+        is_dir($this->data) || mkdir($this->data, 0700, true);
+        file_put_contents($this->data . '/passkeys.json', 'left over');
+        $this->call('GET', '');
+        preg_match('/[0-9a-f]{64}/', (string) file_get_contents($this->data . '/setup-key.php'), $key);
+
+        $this->call('POST', '', ['key' => $key[0] ?? '', 'password' => 'a long enough password', 'repeat' => 'a long enough password']);
+
+        self::assertFileExists($this->data . '/account.json');
+        self::assertFileDoesNotExist($this->data . '/passkeys.json');
+    }
+
     public function testNothingIsOpenWithoutPasswordAndSecondFactor(): void
     {
         (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);

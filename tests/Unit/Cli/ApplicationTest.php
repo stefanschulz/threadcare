@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Cli;
 
+use ThreadCare\Auth\CoseKey;
+use ThreadCare\Auth\PasskeyStore;
+use ThreadCare\Auth\Passkeys;
+use ThreadCare\Tests\Support\SoftwareAuthenticator;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Cli\Application;
 use ThreadCare\Protocol\Component;
@@ -102,11 +106,53 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertStringContainsString('Extension zlib: loaded', $out);
         self::assertStringContainsString('This host can run ThreadCare.', $out);
     }
+    public function testPasskeysAreListedAndRemovedFromTheCommandLine(): void
+    {
+        $data = $this->directory . '/data';
+        self::assertStringContainsString('No passkeys.', $this->command(['admin', 'passkey'], data: $data)[1]);
+
+        $store = new PasskeyStore($data . '/passkeys.json');
+        $handle = $store->userHandle();
+        foreach (['phone', 'laptop', 'key'] as $name) {
+            $rp = new Passkeys('care.example.org', 'https://care.example.org');
+            $challenge = Passkeys::newChallenge();
+            $device = new SoftwareAuthenticator(CoseKey::ES256, 'https://care.example.org', 'care.example.org');
+            $made = $rp->verifyRegistration($challenge, $device->register($rp->registrationOptions($challenge, $handle, 'admin', [])), []);
+            $store->add('admin', 'care.example.org', $handle, $made, $name, 'https://care.example.org');
+        }
+
+        [$code, $out] = $this->command(['admin', 'passkey', 'list'], data: $data);
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('Passkeys of care.example.org:', $out);
+        self::assertStringContainsString('laptop', $out);
+
+        self::assertStringContainsString('Removed the passkey "laptop".', $this->command(['admin', 'passkey', 'remove', 'laptop'], data: $data)[1]);
+        self::assertSame(2, $this->command(['admin', 'passkey', 'remove', 'laptop'], data: $data)[0]);
+        self::assertSame(2, $store->count());
+
+        self::assertStringContainsString('Removed 2 passkey(s).', $this->command(['admin', 'passkey', 'remove-all'], data: $data)[1]);
+        self::assertFileDoesNotExist($data . '/passkeys.json');
+        self::assertStringContainsString('There were no passkeys.', $this->command(['admin', 'passkey', 'remove-all'], data: $data)[1]);
+    }
+
+    public function testADamagedPasskeyFileIsSaidAndCanBeRemoved(): void
+    {
+        $data = $this->directory . '/data';
+        mkdir($data, 0700, true);
+        file_put_contents($data . '/passkeys.json', 'not json');
+
+        [$code, $out] = $this->command(['admin', 'passkey'], data: $data);
+        self::assertSame(2, $code, $out);
+        self::assertStringContainsString('The password login is not affected.', $out);
+
+        self::assertStringContainsString('could not be read and is removed', $this->command(['admin', 'passkey', 'remove-all'], data: $data)[1]);
+    }
+
     /**
      * @param list<string> $args
      * @return array{int, string}
      */
-    private function command(array $args, string $input = ''): array
+    private function command(array $args, string $input = '', ?string $data = null): array
     {
         $in = fopen('php://memory', 'w+');
         $out = fopen('php://memory', 'w+');
@@ -114,7 +160,7 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertNotFalse($out);
         fwrite($in, $input);
         rewind($in);
-        $code = (new Application(new SiteStore($this->directory), $this, $in, $out))->run($args);
+        $code = (new Application(new SiteStore($this->directory), $this, $in, $out, null, $data))->run($args);
 
         return [$code, (string) stream_get_contents($out, -1, 0)];
     }

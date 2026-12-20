@@ -39,7 +39,7 @@ About 1400 lines of security code then exist in both projects. **A security fix 
 
 ### 3.1 Where passkeys work
 
-Only over https (or on `localhost`), only with a host name, never with an IP address. The name is taken from the request; `X-Forwarded-*` is not read. The name is fixed when a passkey is added: after a move to another host name the passkeys are dead, and the password with the code is the way in. The page says why when passkeys cannot be used.
+Only over https (or on `localhost`), only with a host name, never with an IP address. The name is taken from the request; `X-Forwarded-*` is not read. The name is fixed when a passkey is added: after a move to another host name the passkeys are dead, and the password with the code is the way in. The address of the page (scheme, name and port) is written down with the passkeys, and a login from another one is refused. The page says why when passkeys cannot be used.
 
 Without `ext-openssl` the feature is not shown. It is not added to the requirements of an installation.
 
@@ -57,7 +57,7 @@ A new tab *System > Security*: the passkeys with name, date added, last use and 
 
 `data/passkeys.json` (with its lock file, mode 0600), and the key and the used challenges of `LoginChallenge`. No migration and no new data format: an older release ignores the files, so going back a release opens nothing and locks nobody out.
 
-- `admin passkey list | remove NAME | remove-all`
+- `admin passkey list | remove NAME | remove-all`; a removal ends all sessions
 - `admin password` and `admin two-factor off` leave the passkeys; INSTALL.md says to run `remove-all` as well when someone else may have been in.
 - The setup of a new account removes a `passkeys.json` that is there. Deleting `account.json` to start over must not leave the old passkeys as a way in.
 

@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use RuntimeException;
 use ThreadCare\Auth\AccountException;
 use ThreadCare\Auth\AccountStore;
+use ThreadCare\Auth\PasskeyStore;
+use ThreadCare\Auth\PasskeyStoreException;
 use ThreadCare\Auth\QrCode;
 use ThreadCare\Auth\RecoveryCodes;
 use ThreadCare\Auth\Totp;
@@ -49,12 +51,14 @@ final class LoginPages
                 [$error, $status] = ['That is not the key in the file.', 403];
             } else {
                 try {
+                    // passkeys of an account that is set up anew must not stay a way in (docs/PHASE5.md 3.4)
+                    (new PasskeyStore($this->data . '/passkeys.json'))->removeAll();
                     $this->account->setPassword(AccountStore::DEFAULT_USER, $password);
                     $throttle->reset();
                     $key->delete();
 
                     return Response::redirect('?page=login');
-                } catch (AccountException $e) {
+                } catch (AccountException|PasskeyStoreException $e) {
                     [$error, $status] = [$e->getMessage(), 500];
                 }
             }

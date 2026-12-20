@@ -13,6 +13,10 @@ use InvalidArgumentException;
 use RuntimeException;
 use ThreadCare\Auth\AccountException;
 use ThreadCare\Auth\AccountStore;
+use ThreadCare\Auth\Base64Url;
+use ThreadCare\Auth\PasskeyStore;
+use ThreadCare\Auth\PasskeyStoreException;
+use ThreadCare\Auth\StoredPasskey;
 use ThreadCare\Auth\TwoFactorStore;
 use ThreadCare\Mail\MailFailed;
 use ThreadCare\Mail\MailSettings;
@@ -65,6 +69,8 @@ final class Application
         threadcare tick <id> <run>                           a failed update has been seen to
         threadcare admin password                            set the password of the web interface (asked for, or from stdin)
         threadcare admin two-factor off                      the way back when the phone is lost
+        threadcare admin passkey [list | remove <name> | remove-all]
+                                                             the passkeys that can log in
         threadcare mail summary                              send the summary now (set up in the web interface)
         threadcare doctor                                    what this host allows: PHP, extensions, rights, limits
         threadcare self-update <package> --sha256=<sum> [--downgrade] [--no-check]
@@ -120,6 +126,7 @@ final class Application
             $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
             $args === ['admin', 'two-factor', 'off'] && $this->data !== null => $this->factorOff($this->data),
+            array_slice($args, 0, 2) === ['admin', 'passkey'] && $this->data !== null => $this->passkeys($this->data, array_slice($args, 2)),
             $args === ['mail', 'summary'] && $this->data !== null => $this->mailSummary($this->data),
             $args === ['self-check'] => $this->selfCheck(),
             ($args[0] ?? '') === 'self-update' && $this->data !== null => $this->selfUpdate(array_slice($args, 1), $this->data),
@@ -424,6 +431,61 @@ final class Application
         $this->line($was ? 'The second factor is off. It is set up again at the next login.' : 'The second factor was not on.');
 
         return 0;
+    }
+
+    /**
+     * Lists and removes passkeys, for when the web interface cannot be reached (docs/PHASE5.md 3.4). A passkey is made in the browser only.
+     *
+     * @param list<string> $args
+     */
+    private function passkeys(string $data, array $args): int
+    {
+        $store = new PasskeyStore("$data/passkeys.json");
+        try {
+            if ($args === [] || $args === ['list']) {
+                $all = $store->all();
+                if ($all === []) {
+                    $this->line('No passkeys. The login asks for the password.');
+
+                    return 0;
+                }
+                $this->line('Passkeys of ' . $store->rpId() . ':');
+                foreach ($all as $p) {
+                    $this->line(sprintf('  %s  %s  (%s, added %s, %s)', substr(Base64Url::encode($p->credential->id), 0, 8), $p->name,
+                        $p->kind(), $p->created, $p->lastUsed === null ? 'not used yet' : 'last used ' . $p->lastUsed));
+                }
+
+                return 0;
+            }
+            if ($args === ['remove-all']) {
+                $had = $store->fileExists();
+                $count = $store->removeAll();
+                (new Sessions("$data/sessions"))->destroyExcept('');
+                $this->line($had ? ($count > 0 ? "Removed $count passkey(s)." : 'The file of the passkeys could not be read and is removed.') : 'There were no passkeys.');
+
+                return 0;
+            }
+            if (count($args) === 2 && $args[0] === 'remove') {
+                // by the name, or by how the id starts
+                $all = $store->all();
+                $found = array_values(array_filter($all, static fn (StoredPasskey $p): bool => $p->name === $args[1]))
+                    ?: array_values(array_filter($all, static fn (StoredPasskey $p): bool => $args[1] !== '' && str_starts_with(Base64Url::encode($p->credential->id), $args[1])));
+                if (count($found) !== 1) {
+                    return $this->fail($found === []
+                        ? "No passkey is called \"$args[1]\" or has an id that starts so.\n"
+                        : "More than one passkey matches \"$args[1]\"; use more of its id.\n");
+                }
+                $store->remove($found[0]->credential->id);
+                (new Sessions("$data/sessions"))->destroyExcept('');
+                $this->line('Removed the passkey "' . $found[0]->name . '".');
+
+                return 0;
+            }
+        } catch (PasskeyStoreException $e) {
+            return $this->fail($e->getMessage() . "\nThe password login is not affected. \"admin passkey remove-all\" removes the file.\n");
+        }
+
+        return $this->fail(self::USAGE);
     }
 
     private function selfCheck(): int
