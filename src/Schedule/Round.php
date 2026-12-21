@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ThreadCare\Schedule;
 
 use Closure;
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Site\Reading;
@@ -32,6 +34,7 @@ final class Round
         private readonly SiteStore $store,
         private readonly Closure $transport,
         private readonly Closure $clock,
+        private readonly Activity $activity = new NullActivity(),
     ) {
     }
 
@@ -55,7 +58,7 @@ final class Round
             // noted before the attempt: a site at which the server kills this call must not be first again and again
             $last = $this->store->reading($site->id);
             $this->store->saveReading($site->id, new Reading((int) $now, $last->failure, $last->error, $last->readAt, $last->inventory));
-            (new Checker($this->store, ($this->transport)(max(2, (int) $remaining - 1))))->check($site, (int) $now);
+            (new Checker($this->store, ($this->transport)(max(2, (int) $remaining - 1)), $this->activity))->check($site, (int) $now);
             $done++;
         }
 

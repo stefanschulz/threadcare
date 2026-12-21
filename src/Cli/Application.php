@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace ThreadCare\Cli;
 
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\ActivityLog;
+use ThreadCare\Activity\NullActivity;
 use ThreadCare\Core\Version;
 use ThreadCare\Release\Home;
 use ThreadCare\Release\PackageException;
@@ -79,6 +82,7 @@ final class Application
         TEXT;
 
     private readonly Checker $checker;
+    private readonly Activity $activity;
 
     /**
      * @param resource $in
@@ -93,7 +97,8 @@ final class Application
         private readonly ?string $data = null,
         private readonly ?string $home = null,
     ) {
-        $this->checker = new Checker($store, $transport);
+        $this->activity = $data === null ? new NullActivity() : new ActivityLog($data . '/activity.log');
+        $this->checker = new Checker($store, $transport, $this->activity);
     }
 
     /** @param list<string> $args */
@@ -242,9 +247,9 @@ final class Application
         $ids = array_map(static fn (array $pair): string => implode(' ', $pair), array_chunk($args, 2));
         $transport = new StreamTransport(300);
         $runs = new RunStore($data);
-        $runner = new Runner($this->store, $runs, $transport, new SiteCheck($transport), new Backups($data, $transport));
+        $runner = new Runner($this->store, $runs, $transport, new SiteCheck($transport), new Backups($data, $transport), $this->activity);
         try {
-            $run = $runner->create($site, $ids, time());
+            $run = $runner->create($site, $ids, time(), user: 'cli');
         } catch (RuntimeException $e) {
             return $this->fail($e->getMessage() . "\n");
         }
@@ -280,7 +285,7 @@ final class Application
             return $this->fail("No such site.\n");
         }
         $transport = new StreamTransport();
-        (new Runner($this->store, new RunStore($data), $transport, new SiteCheck($transport), new Backups($data, $transport)))->tick($site, $run, time());
+        (new Runner($this->store, new RunStore($data), $transport, new SiteCheck($transport), new Backups($data, $transport), $this->activity))->tick($site, $run, time(), 'cli');
 
         return 0;
     }

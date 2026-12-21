@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ThreadCare\Remote;
 
 use InvalidArgumentException;
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Signature;
 use ThreadCare\Site\Reading;
@@ -17,7 +19,7 @@ final class Checker
 {
     private const BODY = '{"call":"inventory"}';
 
-    public function __construct(private readonly SiteStore $store, private readonly Transport $transport)
+    public function __construct(private readonly SiteStore $store, private readonly Transport $transport, private readonly Activity $activity = new NullActivity())
     {
     }
 
@@ -31,6 +33,10 @@ final class Checker
             $reading = new Reading($now, $e->state, $e->getMessage(), $last->readAt, $last->inventory);
         }
         $this->store->saveReading($site->id, $reading);
+        // only a change is an event: a site that keeps failing, or answering, says nothing more
+        if (($last->failure === null) !== ($reading->failure === null)) {
+            $this->activity->record($reading->failure !== null ? 'read.failed' : 'read.recovered', '-', '', ['site' => $site->id, 'name' => $site->name] + ($reading->failure !== null && $reading->error !== '' ? ['reason' => $reading->error] : []));
+        }
 
         return $reading;
     }

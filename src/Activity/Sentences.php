@@ -29,6 +29,7 @@ final class Sentences
             'backup.done' => 'Backup before the update made',
             'backup.failed' => 'Backup before the update failed' . self::why($v),
             'read.manual' => 'Site read by hand',
+            'read.all' => 'All sites read by hand' . self::count($v['sites'] ?? null, 'site'),
             'read.failed' => 'Site stopped answering' . self::why($v),
             'read.recovered' => 'Site answers again',
             'site.add' => 'Site added',

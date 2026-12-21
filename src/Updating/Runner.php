@@ -6,6 +6,8 @@ namespace ThreadCare\Updating;
 
 use InvalidArgumentException;
 use RuntimeException;
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
 use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Call;
 use ThreadCare\Protocol\Component;
@@ -40,6 +42,7 @@ final class Runner
         private readonly Transport $transport,
         private readonly SiteCheck $check,
         private readonly BackupSource $backup,
+        private readonly Activity $activity = new NullActivity(),
     ) {
     }
 
@@ -47,9 +50,11 @@ final class Runner
      * @param list<string> $ids components as the inventory names them, "kind id", or "kind id offered" for one version
      * @param bool $byRules started by the rules, not by a person
      * @param bool $together started with the runs of other sites from the page of all updates
+     * @param string $user who started it in the activity (`admin`, `cli`; the rules say `rules` themselves)
+     * @param string $address of the person, if there is one
      * @throws RuntimeException why no run can be started
      */
-    public function create(Site $site, array $ids, int $now, bool $byRules = false, bool $together = false): Run
+    public function create(Site $site, array $ids, int $now, bool $byRules = false, bool $together = false, string $user = 'admin', string $address = ''): Run
     {
         if ($site->backup === '') {
             throw new RuntimeException('No backup source is chosen for this site.');
@@ -87,6 +92,7 @@ final class Runner
         $run->byRules = $byRules;
         $run->together = $together;
         $this->runs->save($run);
+        $this->activity->record('run.start', $byRules ? 'rules' : $user, $address, self::about($site) + ['run' => $run->id, 'items' => count($items)] + ($byRules ? ['by' => 'rules'] : ($together ? ['by' => 'together'] : [])));
 
         return $run;
     }
@@ -100,6 +106,7 @@ final class Runner
                 return $run;
             }
             $run->touched = $now;
+            $before = $run->step;
             match ($run->step) {
                 'check' => $this->checkBefore($site, $run, $now),
                 'read' => $this->read($site, $run, $now),
@@ -108,13 +115,44 @@ final class Runner
                 default => $this->close($site, $run, $now),
             };
             $this->runs->save($run);
+            $this->noteStep($site, $run, $before);
 
             return $run;
         });
     }
 
+    /** What a step has led to: a backup that is done or refused, a run that is done, failed or refused. */
+    private function noteStep(Site $site, Run $run, string $before): void
+    {
+        $about = self::about($site) + ['run' => $run->id];
+        if ($before === 'backup' && $run->step === 'update' && $run->backupName !== '') {
+            $this->activity->record('backup.done', '-', '', $about + ['backup' => $run->backupName]);
+        }
+        $last = $run->messages === [] ? '' : (string) end($run->messages);
+        if ($run->state === Run::DONE) {
+            $done = count(array_filter($run->items, static fn (Item $i): bool => $i->state === Item::DONE));
+            $this->activity->record('run.done', '-', '', $about + ['items' => $done]);
+        } elseif ($run->state === Run::FAILED) {
+            $why = '';
+            foreach ($run->items as $item) {
+                if ($item->state === Item::FAILED) {
+                    $why = $item->messages === [] ? '' : (string) end($item->messages);
+                }
+            }
+            $this->activity->record('run.failed', '-', '', $about + ($why !== '' ? ['reason' => $why] : []));
+        } elseif ($run->state === Run::REFUSED) {
+            $this->activity->record($before === 'backup' ? 'backup.failed' : 'run.refused', '-', '', $about + ($last !== '' ? ['reason' => $last] : []));
+        }
+    }
+
+    /** @return array{site: string, name: string} */
+    private static function about(Site $site): array
+    {
+        return ['site' => $site->id, 'name' => $site->name];
+    }
+
     /** A person has seen to the failed run: the site may be updated again. */
-    public function tick(Site $site, string $id, int $now): void
+    public function tick(Site $site, string $id, int $now, string $user = 'admin', string $address = ''): void
     {
         $run = $this->runs->find($site->id, $id);
         if ($run !== null && $run->state === Run::FAILED && $run->ticked === null) {
@@ -127,6 +165,7 @@ final class Runner
                 }
             }
             $this->runs->save($run);
+            $this->activity->record('run.ticked', $user, $address, self::about($site) + ['run' => $run->id]);
         }
     }
 

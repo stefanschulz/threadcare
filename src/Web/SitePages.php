@@ -104,6 +104,7 @@ final class SitePages
         }
         if ($page === 'check' && $post) {
             $session['flash'] = $this->check($site);
+            $this->updates->activity()->record('read.manual', 'admin', $this->request->remoteAddress, ['site' => $site->id, 'name' => $site->name]);
 
             return Response::redirect('?page=site&id=' . $site->id);
         }
@@ -252,14 +253,15 @@ final class SitePages
     private function check(Site $site): string
     {
         $limit = $this->limit();
-        $reading = (new Checker($this->store, ($this->transport)(max(2, $limit - 1))))->check($site, time());
+        $reading = (new Checker($this->store, ($this->transport)(max(2, $limit - 1)), $this->updates->activity()))->check($site, time());
 
         return $reading->failure === null ? 'The site was read.' : 'The site could not be read.';
     }
 
     private function readAll(): string
     {
-        $round = (new Round($this->store, $this->transport, static fn (): float => microtime(true)))->run($this->limit(), true);
+        $round = (new Round($this->store, $this->transport, static fn (): float => microtime(true), $this->updates->activity()))->run($this->limit(), true);
+        $this->updates->activity()->record('read.all', 'admin', $this->request->remoteAddress, ['sites' => $round['done']]);
         $read = 'Read ' . $round['done'] . ($round['done'] === 1 ? ' site.' : ' sites.');
 
         return $round['left'] === 0 ? $read : "$read {$round['left']} left: press Read all again.";

@@ -7,6 +7,8 @@ namespace ThreadCare\Web;
 use Closure;
 use DateTimeImmutable;
 use RuntimeException;
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Mail\Mailer;
 use ThreadCare\Mail\MailSettings;
 use ThreadCare\Protocol\Allows;
@@ -124,7 +126,7 @@ final class RunPages
         }
         if ($page === 'start' && $post) {
             try {
-                $run = $this->runner()->create($site, $this->chosen(), time());
+                $run = $this->runner()->create($site, $this->chosen(), time(), address: $this->request->remoteAddress);
             } catch (RuntimeException $e) {
                 $session['flash'] = $e->getMessage();
 
@@ -145,7 +147,7 @@ final class RunPages
         }
         if ($page === 'tick' && $post) {
             if ($this->request->post('sure') === '1') {
-                $this->runner()->tick($site, $run->id, time());
+                $this->runner()->tick($site, $run->id, time(), address: $this->request->remoteAddress);
             }
 
             return Response::redirect(self::url($site, $run->id));
@@ -236,7 +238,13 @@ final class RunPages
             $slow,
             new SiteCheck($pages instanceof Browser ? $pages : new StreamTransport(30)),
             new Backups($this->data, $slow instanceof ApiTransport ? $slow : new StreamTransport(self::STEP)),
+            $this->activity(),
         );
+    }
+
+    public function activity(): Activity
+    {
+        return new ActivityLog($this->data . '/activity.log');
     }
 
     /**

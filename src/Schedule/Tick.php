@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Schedule;
 
 use Closure;
+use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Rules\TimingStore;
@@ -33,12 +34,13 @@ final class Tick
     public function run(int $budget): string
     {
         $store = new SiteStore($this->data);
-        $round = new Round($store, $this->transport, static fn (): float => microtime(true));
+        $activity = new ActivityLog($this->data . '/activity.log');
+        $round = new Round($store, $this->transport, static fn (): float => microtime(true), $activity);
         $runs = new RunStore($this->data);
         $notifier = new Notifier($this->data, $store, Notifier::mailer(...), $runs);
         // updates nobody is watching; a step may take longer than a reading
         $slow = ($this->transport)(max(30, $budget));
-        $runner = new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow));
+        $runner = new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow), $activity);
         $watcher = new Watcher($store, $runs, $runner, new FailureMail($this->data, $runs, Notifier::mailer(...)));
         $autopilot = new Autopilot($store, $runs, $runner, new TimingStore($this->data));
 

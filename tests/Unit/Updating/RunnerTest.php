@@ -7,6 +7,8 @@ namespace ThreadCare\Tests\Unit\Updating;
 use Error;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use ThreadCare\Activity\ActivityLog;
+use ThreadCare\Activity\Entry;
 use ThreadCare\Protocol\Call;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
@@ -35,6 +37,7 @@ final class RunnerTest extends TestCase
     private RunStore $runs;
     private FakeSite $fake;
     private Runner $runner;
+    private ActivityLog $activity;
 
     protected function setUp(): void
     {
@@ -44,7 +47,8 @@ final class RunnerTest extends TestCase
         $this->site = new Site('a', 'A', 'https://a.example/index.php?threadcare=1', str_repeat('c', 64), NoBackup::NAME);
         $this->sites->save($this->site);
         $this->fake = new FakeSite();
-        $this->runner = new Runner($this->sites, $this->runs, $this->fake, new SiteCheck($this->fake), new NoBackup());
+        $this->activity = new ActivityLog($directory . '/activity.log');
+        $this->runner = new Runner($this->sites, $this->runs, $this->fake, new SiteCheck($this->fake), new NoBackup(), $this->activity);
         (new Checker($this->sites, $this->fake))->check($this->site, 1000);
     }
 
@@ -61,6 +65,84 @@ final class RunnerTest extends TestCase
         self::assertSame([Item::DONE, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
         self::assertFalse($run->blocks());
         self::assertSame(['one', 'two'], $this->fake->updated);
+    }
+
+    public function testARunLeavesItsStartAndItsEndInTheActivity(): void
+    {
+        $run = $this->runner->create($this->site, ['extension one', 'extension two'], 2000, user: 'cli');
+        $this->finish(['extension one', 'extension two'], false);
+
+        $entries = array_reverse($this->activity->recent());
+        self::assertSame(['run.start', 'run.done'], array_map(static fn (Entry $e): string => $e->event, $entries));
+        self::assertSame(['cli', '-'], [$entries[0]->user, $entries[1]->user]);
+        self::assertSame(['a', 'A'], [$entries[0]->site, $entries[0]->name]);
+        self::assertSame($run->id, $entries[0]->run());
+        self::assertSame(2, $entries[0]->values['items']);
+        self::assertSame(2, $entries[1]->values['items']);
+    }
+
+    public function testARunByTheRulesIsSaidToBeTheirs(): void
+    {
+        $this->runner->create($this->site, ['extension one'], 2000, together: true);
+        $this->finish([], false);
+        $this->runner->create($this->site, ['extension two'], 2000, byRules: true);
+
+        [$rules, , $together] = $this->activity->recent();
+        self::assertSame(['rules', 'rules'], [$rules->user, $rules->values['by']]);
+        self::assertSame(['admin', 'together'], [$together->user, $together->values['by']]);
+    }
+
+    public function testASiteThatBreaksLeavesTheFailureAndATickLeavesItsTrace(): void
+    {
+        $this->fake->breaks = 'one';
+        $run = $this->finish(['extension one', 'extension two']);
+        $this->runner->tick($this->site, $run->id, 3000, address: '203.0.113.9');
+
+        $entries = array_reverse($this->activity->recent());
+        self::assertSame(['run.start', 'run.failed', 'run.ticked'], array_map(static fn (Entry $e): string => $e->event, $entries));
+        self::assertStringContainsString('PHP error', (string) $entries[1]->values['reason']);
+        self::assertSame(['admin', '203.0.113.9'], [$entries[2]->user, $entries[2]->address]);
+    }
+
+    public function testARefusedRunSaysWhy(): void
+    {
+        $this->fake->front = [500, ''];
+        $this->finish(['extension one']);
+
+        $entry = $this->activity->recent()[0];
+        self::assertSame('run.refused', $entry->event);
+        self::assertNotSame('', $entry->values['reason']);
+    }
+
+    public function testAnImpossibleRunLeavesNothing(): void
+    {
+        try {
+            $this->runner->create($this->site, ['extension nothing'], 2000);
+        } catch (RuntimeException) {
+        }
+
+        self::assertSame([], $this->activity->recent());
+    }
+
+    public function testASiteThatFailsToAnswerAndAnswersAgainIsTwoEventsAndNotMore(): void
+    {
+        $nothing = new class implements Transport {
+            public function post(string $url, array $headers, string $body): array
+            {
+                return [200, 'nothing'];
+            }
+        };
+        $good = new Checker($this->sites, $this->fake, $this->activity);
+        $bad = new Checker($this->sites, $nothing, $this->activity);
+        $good->check($this->site, 2000);
+        $bad->check($this->site, 3000);
+        $bad->check($this->site, 3100);
+        $good->check($this->site, 4000);
+        $good->check($this->site, 4100);
+
+        $entries = array_reverse($this->activity->recent());
+        self::assertSame(['read.failed', 'read.recovered'], array_map(static fn (Entry $e): string => $e->event, $entries));
+        self::assertSame('A', $entries[0]->name);
     }
 
     public function testASiteThatFailsBeforeIsNotTouched(): void
@@ -160,9 +242,10 @@ final class RunnerTest extends TestCase
     }
 
     /** @param list<string> $ids */
-    private function finish(array $ids): Run
+    private function finish(array $ids, bool $create = true): Run
     {
-        $run = $this->runner->create($this->site, $ids, 2000);
+        $run = $create ? $this->runner->create($this->site, $ids, 2000) : $this->runs->blocking('a');
+        self::assertNotNull($run);
         for ($i = 0; $i < 20 && $run->state === Run::RUNNING; $i++) {
             $next = $this->runner->advance($this->site, $run->id, 2000 + $i);
             self::assertNotNull($next);
