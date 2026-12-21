@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.0-rc.11]
+
 - *Activity*: what ThreadCare did and what became of it, in one list under *System > Activity*, and the last five entries on the overview: updates and their backups, sites added or changed, settings, logins and passkeys, the update of ThreadCare itself, and what the command line changes. Refused logins are listed up to 20 an hour.
 ## [0.1.0-rc.10]
 
