@@ -45,13 +45,13 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 
 `tests/stack/run-test.sh` makes whole runs with `bin/threadcare update` on the WordPress 7 and Joomla 5 sites: check, updates, a package that cannot be had, an update that takes the site down, the mail, the block and ticking it off. With `TC_RUN=1` the two core scripts update through such a run instead of calling the connector themselves.
 
-`tests/stack/auto-test.sh` is the proof of stage 3: it sets rules on the WordPress 7 site and lets the cron address alone update it, behind a backup by ThreadSafe (needed as below). Outside the window nothing starts; inside it a patch and a minor update are installed, a major one waits, what is set to never stays, and the history says the rules did it; at the end a failing update blocks the site and sends the mail.
+`tests/stack/auto-test.sh` is the proof of stage 3: it sets rules on the WordPress 7 site and lets the cron address alone update it, behind a backup by ThreadSafe (needed as below). Outside the window nothing starts; inside it a patch and a minor update are installed, a major one waits, what is set to never stays, and the history says the rules did it; at the end a failing update blocks the site and sends the mail. The activity file says the rules started the run, that a backup was made and that the run ended, and has the failed run. (The first run ends failed on this stack, since `pair-wordpress.sh` leaves a plugin there whose package cannot be had; the test accepts either end.)
 
 `tests/stack/together-test.sh` starts a run on each of two WordPress sites together, as the page of all updates does, and has the cron address alone finish them (stage 3c; needs ThreadSafe as below).
 
 `tests/stack/joomla-superuser-test.sh` logs into the backends of the three Joomla sites as a member of the group *Administrator* and as a Super User, and checks that only the Super User sees the pairing string of the connector and changes its settings.
 
-`tests/stack/web-run-test.sh` is the proof of stage 2: it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 site behind a backup by ThreadSafe, one on Joomla 5 without, Joomla 6 on *report only*, and a failed update with its mail. It needs the ThreadSafe repository next to this one (or `THREADSAFE_DIR`), with its `vendor/` (`composer install` there); the service `threadsafe` runs it from that source, read only.
+`tests/stack/web-run-test.sh` is the proof of stage 2 (and, at its end, of the activity of stage 6: what the run did is on *System > Activity*, narrowed to a site, with the link to the run): it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 site behind a backup by ThreadSafe, one on Joomla 5 without, Joomla 6 on *report only*, and a failed update with its mail. It needs the ThreadSafe repository next to this one (or `THREADSAFE_DIR`), with its `vendor/` (`composer install` there); the service `threadsafe` runs it from that source, read only.
 
 ## Passkeys
 

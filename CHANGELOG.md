@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- *Activity*: what ThreadCare did and what became of it, in one list under *System > Activity*, and the last five entries on the overview: updates and their backups, sites added or changed, settings, logins and passkeys, the update of ThreadCare itself, and what the command line changes. Refused logins are listed up to 20 an hour.
 ## [0.1.0-rc.10]
 
 - Log in with a passkey: added under the new *System > Security*, it logs in with one confirmation on the device. Password and code work as before. If someone else may have been in, also run `bin/threadcare admin passkey remove-all`.

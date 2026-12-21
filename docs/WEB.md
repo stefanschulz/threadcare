@@ -15,6 +15,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 | `?page=system` (`&part=mail`) | mail settings, test mail, the error of the last attempt to send |
 | `?page=system&part=cron` | when it was last called; the cron address, a crontab line for it and the command, each with a *Copy* button |
 | `?page=system&part=security` | the passkeys: add, rename, remove (see *Passkeys*) |
+| `?page=system&part=activity` | what ThreadCare did (see *Activity*) |
 
 ## The overview
 
@@ -60,12 +61,28 @@ A passkey is a second way in beside the password and the code, not a replacement
 - **What they do not help against:** someone who holds the unlocked device or a session cookie. A synced passkey is as safe as the account that syncs it.
 - **Without the web interface:** `php bin/threadcare admin passkey` lists them, `remove <name>` and `remove-all` remove them and end all sessions. `admin password` and `admin two-factor off` leave them in place.
 
+## Activity
+
+What ThreadCare has done and what became of it, in one list: *System > Activity* shows the last 50 entries, the newest first, and the overview the last five under its tiles (*See more* leads to the tab). Each entry has the time (in the time zone of *System > Automatic*), who did it (*you*, `cli`, `rules`, or a dash where ThreadCare carried on by itself), what, and the site. The links *All*, *Updates*, *Sites*, *System*, *Login* and *ThreadCare* narrow the list to one kind, *only this* beside a site to one site. An entry about a run has *Details* that lead to the run in the history of the site; a site that is gone is shown with the name it had, and *(removed)*. A failure is red and says so in words.
+
+What is written (`data/activity.log`, one JSON line each, never a secret or a password):
+
+- **updates:** a run started (by hand, by the rules, together with other sites, from the command line), its backup, its end (done, failed with the reason, refused), a failed run ticked off;
+- **sites:** added, renamed, paired again, removed, the choice of backup and the rules; *Read now* and *Read all*; a site that starts to fail and one that answers again. The readings of the cron address are not listed while they work;
+- **system:** the time zone, the mail settings, the test mail and a mail that could not be sent, the connection to the backup source;
+- **login:** logins and logouts, refused logins and passkeys (the first 20 an hour, then they are only counted), passkeys added, renamed and removed, the password and the second factor set up or changed;
+- **ThreadCare:** the update of ThreadCare itself: unpacked, switched, gone back, failed;
+- what the command line changes, with the user `cli`.
+
+`auth.log` stays as it is: it holds the slowing down of wrong attempts. The activity file is rotated at 2 MiB, two older ones are kept (`activity.log.1`, `.2`); a write that fails never stops the action. It is data of the installation, not part of a release.
+
 ## Files in `data/`
 
 | Path | Content |
 |---|---|
 | `account.json`, `two-factor.json` | the login |
 | `passkeys.json` | the passkeys (public keys only) and the address they were added at |
+| `activity.log`, `activity.log.1`, `.2`, `activity-limits.json` | what ThreadCare did; how many refused logins were written this hour |
 | `passkey-key.php`, `passkey-spent.json` | signs the challenge of a passkey login; challenges already used |
 | `sessions/` | logins |
 | `sites/`, `readings/` | the sites with their connector secrets, and what was read |

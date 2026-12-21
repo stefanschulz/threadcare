@@ -192,3 +192,18 @@ $call('?page=tick&id=wp&run=' . ($last[1] ?? ''), ['csrf' => $token, 'sure' => '
 $expect('ticked off, the site is free again', !str_contains($call('')[1], '>Needs you</span>'));
 $page = $call('?page=run&id=wp&run=' . ($last[1] ?? ''))[1];
 $expect('and the backup is released', !str_contains($page, 'still held'), $page);
+
+// the activity (docs/PHASE6.md): what was done above is on its page, and the cron's own readings are not
+$activity = $call('?page=system&part=activity')[1];
+file_put_contents("$data/activity.html", $activity);
+$expect('the activity tells of the runs', str_contains($activity, 'Update run started') && str_contains($activity, 'Update run finished'), $activity);
+$expect('and of the ones started together', str_contains($activity, 'started together with other sites'), $activity);
+$expect('the failed run is marked and says why', str_contains($activity, 'class="bad">Update run failed'), $activity);
+$expect('the tick of a person is there', str_contains($activity, 'Failed update run ticked off'), $activity);
+$expect('so are the sites that were added and the mail that was set', str_contains($activity, 'Site added') && str_contains($activity, 'Mail settings changed'), $activity);
+$expect('a reading by hand is there', str_contains($activity, 'Site read by hand'), $activity);
+$expect('the readings of the cron address are not', !str_contains($activity, 'All sites read'), $activity);
+$expect('an entry leads to its run', preg_match('#href="\?page=run&amp;id=wp&amp;run=[A-Za-z0-9-]+">Details</a>#', $activity) === 1, $activity);
+$only = $call('?page=system&part=activity&site=joomla')[1];
+$expect('narrowed to one site, only that site is left', str_contains($only, '>joomla</a>') && !str_contains($only, '>wp</a>'), $only);
+$expect('the overview shows the last entries', str_contains($call('')[1], '<h2>Recent activity</h2>'));

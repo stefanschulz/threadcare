@@ -75,6 +75,11 @@ expect 'the minor update is installed' '1.1.0' "$(version tcminor)"
 expect 'the major update waits' '1.0.0' "$(version tcmajor)"
 expect 'what is set to never stays' '1.0.0 1.0.0' "$(version tcbroken) $(version tcfatal)"
 expect 'no second run the same day' 'none' "$(grep -q 'updates started' <<<"$(cron)" && echo started || echo none)"
+log="$(cat "$data/activity.log" 2>/dev/null)"
+expect 'the activity says the rules started it' '"event":"run.start","user":"rules"' "$log"
+expect 'and that a backup was made' '"event":"backup.done"' "$log"
+# the site has an update whose package cannot be had (tc-backend-only, from pair-wordpress.sh), so this run ends failed; either end is an entry
+expect 'and that the run ended' '"event":"run.' "$(grep -E '"event":"run\.(done|failed)"' <<<"$log")"
 
 # the next day: the history is this test's own
 rm -rf "$data/runs/wp"
@@ -85,6 +90,7 @@ expect 'a run with an update that takes the site down' 'updates started 1' "$ans
 expect 'fails' ' failed ' "$(tc runs wp)"
 expect 'and the history says it was automatic' 'failed automatically' "$(tc runs wp)"
 expect 'and sends the mail' 'ThreadCare: an update failed' "$(curl -s http://localhost:8701/api/v1/messages)"
+expect 'the activity has the failed run' '"event":"run.failed"' "$(cat "$data/activity.log" 2>/dev/null)"
 
 wp plugin deactivate tcfatal --skip-plugins=tcfatal >/dev/null 2>&1
 setting report
