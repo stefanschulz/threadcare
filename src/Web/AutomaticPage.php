@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
 use DateTimeZone;
 use ThreadCare\Rules\Timing;
 use ThreadCare\Rules\TimingStore;
@@ -19,6 +21,7 @@ final class AutomaticPage
         private readonly Cron $cron,
         private readonly Request $request,
         private readonly string $csrf,
+        private readonly Activity $activity = new NullActivity(),
     ) {
     }
 
@@ -33,6 +36,7 @@ final class AutomaticPage
             return $this->page('Choose a time zone, at least one day and both times.', '', 400);
         }
         $this->timing->save(new Timing($zone, $window));
+        $this->activity->record('system.timezone', 'admin', $this->request->remoteAddress, ['zone' => $zone]);
 
         return $this->page('', 'Saved.', 200);
     }

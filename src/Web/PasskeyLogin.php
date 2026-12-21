@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\ActivityLog;
 use Closure;
 use ThreadCare\Auth\Base64Url;
 use ThreadCare\Auth\CoseKey;
@@ -75,7 +76,7 @@ final class PasskeyLogin
             $this->store->recordLogin($after);
         } catch (PasskeyException|PasskeyStoreException $e) {
             // the reason names the check that failed and holds no data of the answer; a flood of them does not fill the log
-            $throttle = new Throttle($this->data . '/attempts-passkey', $this->data . '/auth.log');
+            $throttle = new Throttle($this->data . '/attempts-passkey', $this->data . '/auth.log', null, new ActivityLog($this->data . '/activity.log'));
             if ($throttle->begin() === 0) {
                 $throttle->failed($this->request->remoteAddress, 'passkey refused (' . $e->getMessage() . ')');
             }

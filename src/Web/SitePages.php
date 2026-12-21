@@ -104,7 +104,7 @@ final class SitePages
         }
         if ($page === 'check' && $post) {
             $session['flash'] = $this->check($site);
-            $this->updates->activity()->record('read.manual', 'admin', $this->request->remoteAddress, ['site' => $site->id, 'name' => $site->name]);
+            $this->note('read.manual', $site);
 
             return Response::redirect('?page=site&id=' . $site->id);
         }
@@ -115,6 +115,7 @@ final class SitePages
                 return Response::redirect('?page=site&id=' . $site->id);
             }
             $this->store->remove($site->id);
+            $this->note('site.remove', $site);
             $session['flash'] = "Removed \"$site->name\". Switch pairing off on the site too.";
 
             return Response::redirect('./');
@@ -181,6 +182,9 @@ final class SitePages
         $part = $this->request->post('part');
         if ($part === 'rules' || $part === 'window') {
             $session['flash'] = $this->updates->saveRules($site, $part);
+            if (str_starts_with($session['flash'], 'Saved')) {
+                $this->note('site.rules', $site, ['part' => $part]);
+            }
 
             return Response::redirect('?page=site&id=' . $site->id);
         }
@@ -210,6 +214,12 @@ final class SitePages
         }
         $changed = new Site($site->id, $name, $url, $secret, $backup, $check);
         $this->store->save($changed);
+        match ($part) {
+            'name' => $this->note('site.rename', $changed, ['from' => $site->name]),
+            'pairing' => $this->note('site.pair', $changed),
+            'backup' => $this->note('site.update-choice', $changed, ['choice' => $backup === '' ? 'nothing' : $backup]),
+            default => null,
+        };
         $flash = 'Saved.' . ($part === 'backup' ? $this->updates->backupWarning($changed) : '');
         if ($part === 'pairing') {
             $warning = str_starts_with($url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
@@ -234,6 +244,7 @@ final class SitePages
         }
         $site = new Site($this->store->freeId($name), $name, $pairing['url'], $pairing['secret']);
         $this->store->save($site);
+        $this->note('site.add', $site);
         $warning = str_starts_with($site->url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
         $session['flash'] = "Added, fingerprint {$pairing['fingerprint']}. " . $this->check($site) . $warning;
 
@@ -248,6 +259,12 @@ final class SitePages
             . '<label>Name<input name="name" required maxlength="100" value="' . Html::e($name) . '"></label>'
             . '<label>Pairing string<textarea name="pairing" rows="5" required autocomplete="off" spellcheck="false"></textarea></label>'
             . '<button data-busy="Reading…">Add and read</button></form>', $status);
+    }
+
+    /** @param array<string, bool|int|float|string> $more */
+    private function note(string $event, Site $site, array $more = []): void
+    {
+        $this->updates->activity()->record($event, 'admin', $this->request->remoteAddress, ['site' => $site->id, 'name' => $site->name] + $more);
     }
 
     private function check(Site $site): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\RecoveryCodes;
 use ThreadCare\Auth\TwoFactorStore;
@@ -44,6 +45,7 @@ final class UpdatePage
                 return $this->act($update);
             } catch (PackageException $e) {
                 $error = $e->getMessage();
+                $this->activity()->record('self-update.failed', 'admin', $this->request->remoteAddress, ['reason' => $error]);
             }
         }
 
@@ -57,6 +59,7 @@ final class UpdatePage
             case 'begin':
                 $this->confirm();
                 $update->prepare($this->package($update), (string) $this->request->post('sha256'), $this->request->post('downgrade') !== null);
+                $this->activity()->record('self-update.staged', 'admin', $this->request->remoteAddress);
                 break;
             case 'continue':
                 $update->step();
@@ -66,21 +69,30 @@ final class UpdatePage
                 break;
             case 'apply':
                 $version = $update->apply($check);
+                $this->activity()->record('self-update.switch', 'admin', $this->request->remoteAddress, ['version' => $version]);
 
                 return $this->switched($version);
             case 'rollback':
                 $this->confirm();
 
-                return $this->switched($update->rollback($check));
+                $version = $update->rollback($check);
+                $this->activity()->record('self-update.rollback', 'admin', $this->request->remoteAddress, ['version' => $version]);
+
+                return $this->switched($version);
         }
 
         return Response::redirect('?page=system&part=update');
     }
 
+    private function activity(): ActivityLog
+    {
+        return new ActivityLog($this->data . '/activity.log');
+    }
+
     /** Throws unless the form carries the password and a code of the second factor. */
     private function confirm(): void
     {
-        $throttle = new Throttle($this->data . '/attempts-confirm', $this->data . '/auth.log');
+        $throttle = new Throttle($this->data . '/attempts-confirm', $this->data . '/auth.log', null, $this->activity());
         $wait = $throttle->begin();
         if ($wait > 0) {
             throw new PackageException("Too many attempts. Try again in $wait seconds.");

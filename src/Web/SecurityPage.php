@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\ActivityLog;
 use Closure;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\Base64Url;
@@ -128,8 +129,14 @@ final class SecurityPage
             return $this->page('The passkey could not be added: ' . $e->getMessage(), '', 400);
         }
         $this->sessions->destroyExcept($token);
+        $this->activity()->record('passkey.add', 'admin', $this->request->remoteAddress, ['device' => $pending['name']]);
 
         return $this->page('', 'The passkey is added.');
+    }
+
+    private function activity(): ActivityLog
+    {
+        return new ActivityLog($this->data . '/activity.log');
     }
 
     private function rename(): Response
@@ -138,6 +145,10 @@ final class SecurityPage
             $found = $this->store->rename(Base64Url::decode((string) $this->request->post('id')), (string) $this->request->post('name'));
         } catch (PasskeyException|PasskeyStoreException $e) {
             return $this->page($e->getMessage(), '', 409);
+        }
+
+        if ($found) {
+            $this->activity()->record('passkey.rename', 'admin', $this->request->remoteAddress, ['device' => trim((string) $this->request->post('name'))]);
         }
 
         return $found ? $this->page('', 'The passkey is renamed.') : $this->page('There is no such passkey any more.', '', 404);
@@ -149,8 +160,15 @@ final class SecurityPage
         if ($refused !== null) {
             return $this->page($refused[0], '', $refused[1]);
         }
+        $id = Base64Url::decode((string) $this->request->post('id'));
+        $device = '';
+        foreach ($this->store->all() as $p) {
+            if ($p->credential->id === $id) {
+                $device = $p->name;
+            }
+        }
         try {
-            $found = $this->store->remove(Base64Url::decode((string) $this->request->post('id')));
+            $found = $this->store->remove($id);
         } catch (PasskeyException|PasskeyStoreException $e) {
             return $this->page($e->getMessage(), '', 409);
         }
@@ -158,6 +176,7 @@ final class SecurityPage
             return $this->page('There is no such passkey any more.', '', 404);
         }
         $this->sessions->destroyExcept($token);
+        $this->activity()->record('passkey.remove', 'admin', $this->request->remoteAddress, ['device' => $device]);
 
         return $this->page('', 'The passkey is removed.');
     }
@@ -165,7 +184,7 @@ final class SecurityPage
     /** @return array{string, int}|null why the password in the form does not do, and the status for that */
     private function checkPassword(): ?array
     {
-        $throttle = new Throttle($this->data . '/attempts-confirm', $this->data . '/auth.log');
+        $throttle = new Throttle($this->data . '/attempts-confirm', $this->data . '/auth.log', null, $this->activity());
         $wait = $throttle->begin();
         if ($wait > 0) {
             return ["Too many attempts. Try again in $wait seconds.", 429];

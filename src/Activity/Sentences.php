@@ -53,6 +53,7 @@ final class Sentences
             'passkey.remove' => 'Passkey removed' . self::device($v),
             'password.change' => 'Password changed',
             'two-factor.on' => 'Second factor set up',
+            'two-factor.off' => 'Second factor switched off',
             'self-update.staged' => 'ThreadCare ' . self::version($v) . 'unpacked, not yet running',
             'self-update.switch' => 'ThreadCare switched to ' . self::version($v, ''),
             'self-update.rollback' => 'ThreadCare went back to ' . self::version($v, ''),

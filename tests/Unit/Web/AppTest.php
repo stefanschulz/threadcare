@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ThreadCare\Tests\Unit\Web;
 
 use PHPUnit\Framework\TestCase;
+use ThreadCare\Activity\ActivityLog;
+use ThreadCare\Activity\Entry;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\CoseKey;
 use ThreadCare\Auth\Passkeys;
@@ -86,6 +88,8 @@ final class AppTest extends TestCase implements Transport
         $login = $this->call('POST', 'passkey', ['step' => 'login'] + $answer, cookies: ['tc_passkey' => $challenge]);
         self::assertSame(303, $login->status, $login->body);
         self::assertStringContainsString('Add a site', $this->call('GET', '')->body, 'no code is asked for');
+        $login = (new ActivityLog($this->data . '/activity.log'))->recent()[0];
+        self::assertSame(['login', 'a passkey'], [$login->event, $login->values['via']]);
         self::assertNotNull((new PasskeyStore($this->data . '/passkeys.json'))->all()[0]->lastUsed);
 
         $this->cookie = '';
@@ -215,6 +219,39 @@ final class AppTest extends TestCase implements Transport
         self::assertSame(403, $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()))])->status);
         self::assertSame(303, $this->call('POST', '', ['csrf' => $this->csrf($page), 'code' => Totp::code($secret, Totp::step(time()) + 1)])->status);
         self::assertStringContainsString('Add a site', $this->call('GET', '')->body);
+    }
+
+    public function testWhatTheAdministratorDoesLeavesItsTraceInTheActivity(): void
+    {
+        $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+        $this->call('POST', 'add', ['csrf' => $csrf, 'name' => 'My site', 'pairing' => $this->pairing()]);
+        $id = ['id' => 'my-site'];
+        $this->call('POST', 'edit', ['csrf' => $csrf, 'part' => 'name', 'name' => 'Renamed'], query: $id);
+        $this->call('POST', 'edit', ['csrf' => $csrf, 'part' => 'pairing', 'pairing' => $this->pairing()], query: $id);
+        $this->call('POST', 'check', ['csrf' => $csrf], query: $id);
+        $this->call('POST', 'readall', ['csrf' => $csrf]);
+        $this->call('POST', 'system', ['csrf' => $csrf, 'to' => 'to@example.org', 'from' => 'from@example.org', 'summary' => 'daily', 'transport' => 'smtp', 'host' => 'mail.example', 'port' => '587', 'security' => 'starttls', 'user' => 'me', 'password' => 'smtp-secret']);
+        $this->call('POST', 'remove', ['csrf' => $csrf, 'sure' => '1'], query: $id);
+        $this->call('POST', 'logout', ['csrf' => $csrf]);
+        $this->call('POST', 'login', ['password' => 'not the password at all']);
+
+        $log = new ActivityLog($this->data . '/activity.log');
+        $entries = array_reverse($log->recent(50));
+        self::assertSame(
+            ['two-factor.on', 'login', 'site.add', 'site.rename', 'site.pair', 'read.manual', 'read.all', 'mail.settings', 'site.remove', 'logout', 'login.failed'],
+            array_map(static fn (Entry $e): string => $e->event, $entries),
+        );
+        self::assertSame('password and code', $entries[1]->values['via']);
+        self::assertSame(['my-site', 'Renamed'], [$entries[4]->site, $entries[4]->name], 'the name at the time');
+        self::assertSame('My site', $entries[3]->values['from']);
+        self::assertSame('wrong password', $entries[10]->values['reason']);
+        self::assertSame('-', $entries[10]->user);
+        $raw = (string) file_get_contents($this->data . '/activity.log');
+        self::assertStringNotContainsString('smtp-secret', $raw);
+        self::assertStringNotContainsString(self::PASSWORD, $raw);
+        self::assertStringNotContainsString('not the password', $raw);
+        self::assertStringNotContainsString(str_repeat('c', 64), $raw);
     }
 
     public function testTheMailPasswordIsNeitherShownNorTakenToAnotherServer(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\ActivityLog;
 use Closure;
 use InvalidArgumentException;
 use ThreadCare\Mail\Mailer;
@@ -52,6 +53,8 @@ final class MailPage
             return $this->page($old, $e->getMessage(), '', 400);
         }
         $settings->save($this->data);
+        $activity = new ActivityLog($this->data . '/activity.log');
+        $activity->record('mail.settings', 'admin', $this->request->remoteAddress);
         if ($this->request->post('test') === null) {
             return $this->page($settings, '', 'Saved.', 200);
         }
@@ -59,8 +62,12 @@ final class MailPage
         try {
             ($this->mailer)($settings, max(2, min($limit, 30) - 1))->send('ThreadCare: test mail', "Mail from ThreadCare works.\n");
         } catch (MailFailed $e) {
+            $activity->record('mail.failed', 'admin', $this->request->remoteAddress, ['reason' => $e->getMessage(), 'test' => true]);
+
             return $this->page($settings, 'Saved, but the test mail was not sent. ' . $e->getMessage(), '', 200);
         }
+
+        $activity->record('mail.test', 'admin', $this->request->remoteAddress);
 
         return $this->page($settings, '', 'Saved, and the test mail was handed over.', 200);
     }

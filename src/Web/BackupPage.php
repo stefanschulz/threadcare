@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
 use Closure;
 use InvalidArgumentException;
 use ThreadCare\Remote\ApiTransport;
@@ -27,6 +29,7 @@ final class BackupPage
         private readonly Closure $transport,
         private readonly Request $request,
         private readonly string $csrf,
+        private readonly Activity $activity = new NullActivity(),
     ) {
     }
 
@@ -40,6 +43,7 @@ final class BackupPage
                 return $this->page('Tick the box to remove the connection.', '', 400);
             }
             $this->connections->remove((string) $this->request->post('remove'));
+            $this->activity->record('system.backup-connection', 'admin', $this->request->remoteAddress, ['action' => 'removed']);
 
             return $this->page('', 'Removed. Sites that used it have no backup source now; remove the client in ThreadSafe too.', 200);
         }
@@ -54,6 +58,7 @@ final class BackupPage
             return $this->page($e->getMessage(), '', 400);
         }
         $this->connections->save($connection);
+        $this->activity->record('system.backup-connection', 'admin', $this->request->remoteAddress, ['action' => $old === null ? 'paired' : 'profiles read']);
         $plain = str_starts_with($connection->url, 'http://') ? ' Warning: plain HTTP.' : '';
 
         return $this->page('', ($old === null ? "Paired, fingerprint $connection->fingerprint." : 'The profiles were read.') . $plain

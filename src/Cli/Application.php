@@ -113,7 +113,9 @@ final class Application
         }
         $args = array_values($args);
 
-        return match (true) {
+        $removed = ($args[0] ?? '') === 'site' && ($args[1] ?? '') === 'remove' ? $this->store->find($args[2] ?? '')?->name : null;
+
+        $code = match (true) {
             array_slice($args, 0, 2) === ['site', 'add'] && count($args) === 3 => $this->add($args[2], $file),
             $args === ['site', 'list'] => $this->list(),
             array_slice($args, 0, 2) === ['site', 'show'] && count($args) === 3 => $this->show($args[2]),
@@ -137,6 +139,32 @@ final class Application
             ($args[0] ?? '') === 'self-update' && $this->data !== null => $this->selfUpdate(array_slice($args, 1), $this->data),
             $args === ['doctor'] && $this->data !== null => $this->doctor($this->home ?? dirname($this->data), $this->data),
             default => $this->fail(self::USAGE),
+        };
+        if ($code === 0) {
+            $this->noteCommand($args, $removed);
+        }
+
+        return $code;
+    }
+
+    /**
+     * What a command that changed something leaves in the activity (docs/PHASE6.md 3.1); the runs and the readings write theirs themselves.
+     *
+     * @param list<string> $args
+     */
+    private function noteCommand(array $args, ?string $removed): void
+    {
+        $id = $args[2] ?? '';
+        match (true) {
+            array_slice($args, 0, 2) === ['site', 'add'] => $this->activity->record('site.add', 'cli', '', ['name' => $id]),
+            array_slice($args, 0, 2) === ['site', 'remove'] => $this->activity->record('site.remove', 'cli', '', ['site' => $id, 'name' => $removed ?? '']),
+            array_slice($args, 0, 2) === ['site', 'set'] && (($args[3] ?? '') === 'backup') => $this->activity->record('site.update-choice', 'cli', '', ['site' => $id, 'choice' => ($args[4] ?? '-') === '-' ? 'nothing' : $args[4]]),
+            $args === ['admin', 'password'] => $this->activity->record('password.change', 'cli'),
+            $args === ['admin', 'two-factor', 'off'] => $this->activity->record('two-factor.off', 'cli'),
+            array_slice($args, 0, 3) === ['admin', 'passkey', 'remove'] => $this->activity->record('passkey.remove', 'cli', '', ['device' => $args[3] ?? '']),
+            array_slice($args, 0, 3) === ['admin', 'passkey', 'remove-all'] => $this->activity->record('passkey.remove', 'cli', '', ['device' => 'all']),
+            ($args[0] ?? '') === 'self-update' => $this->activity->record(in_array('--rollback', $args, true) ? 'self-update.rollback' : 'self-update.switch', 'cli'),
+            default => null,
         };
     }
 

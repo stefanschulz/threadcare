@@ -1,6 +1,6 @@
 # Stage 6: the activity
 
-Status: planned (2026-12-21); work packages 1 and 2 built.
+Status: planned (2026-12-21); work packages 1 to 3 built.
 
 What ThreadCare has done, and what became of it, on one page: the updates and their results, the sites that were added or taken away, what was changed in the settings, the logins. Today there is the history of each site (`data/runs/`) and `data/auth.log`, but nothing that spans the sites and the kinds of action. ThreadSafe has this as its audit log (`src/Admin/AuditLog.php`, *System > Activity*, its docs/PHASE4.md 3.2); ThreadCare gets the same, for its own events.
 
@@ -35,8 +35,8 @@ One line: `time`, `event`, `user` (`admin`, `cli`, `cron`, `rules`), `address` (
 | updates | `run.start` (by hand, by rules, together), `run.done`, `run.failed`, `run.refused`, `run.ticked` (a failed run ticked off); the backup before it: `backup.done`, `backup.failed`; each with the id of the run |
 | reading | `read.failed` and `read.recovered`: only when a site starts or stops failing, not on every try; `read.manual` for *Read now* and *Read all* |
 | sites | `site.add`, `site.rename`, `site.pair`, `site.remove`, `site.update-choice` (backup source, *report only*), `site.rules` (what was set, not the secrets) |
-| system | mail settings changed, test mail, `mail.failed` (once per failure, not per try); the time zone; backup connection set; cron address renewed |
-| login | `login`, `logout`, `login.failed` and `passkey.failed` (limited: the first 20 an hour, then counted), `passkey.add`, `passkey.rename`, `passkey.remove`, `password.change`, `two-factor.on` |
+| system | mail settings changed, test mail, `mail.failed` (once per failure, not per try); the time zone; backup connection paired, read again or removed |
+| login | `login`, `logout`, `login.failed` and `passkey.failed` (limited: the first 20 an hour, then counted), `passkey.add`, `passkey.rename`, `passkey.remove`, `password.change`, `two-factor.on`, `two-factor.off` |
 | ThreadCare | `self-update.staged`, `self-update.switch`, `self-update.rollback`, `self-update.failed` |
 | command line | the same events as above, with the user `cli`, for what `bin/threadcare` changes (`admin password`, `admin passkey`, `site ...`, `update`, `tick`) |
 
@@ -72,6 +72,8 @@ One commit each, `Phase 6, work package N: ...`.
 **As built (package 1):** `src/Activity/`: `Activity` (the interface the actions get), `ActivityLog` (the file), `NullActivity`, `Entry` (a line, with its kind), `Sentences`. Names of values that sound like a secret are dropped, so a passkey is called `device` in an entry. `recent(count, site, kind)` reads the newest file first.
 
 **As built (package 2):** `Runner` (a run starts, a backup is made, a run is done, failed, refused or ticked off), `Checker` (a site that starts or stops failing) and the page and command that read by hand write their entries. The classes take an `Activity` as their last, optional argument; cron, command line and web pass an `ActivityLog`, tests a `NullActivity` or their own log. A run says who started it (`admin`, `cli`, `rules`); its later entries say `-`, since the cron address carries it on. A step that backs up nothing (*no backup*) writes no `backup.done`.
+
+**As built (package 3):** the pages write their entries where they save: a site added, renamed, paired again, removed, its choice of backup and its rules; the time zone; mail settings, the test mail and a test mail that failed; the connection to the backup source; the passkeys; the setup of the password and of the second factor; login and logout; the three steps of ThreadCare's own update, and its failures. Refused logins and passkeys go through `Throttle::failed()`, which writes at most 20 an hour and counts the rest. The command line writes what it changed (`site add`, `remove`, `set backup`, `admin password`, `two-factor off`, `passkey remove`, `self-update`) with the user `cli`; `site remove` keeps the name of the site. There is no cron address to renew, so no event for it. The first step of an update of ThreadCare (`self-update.staged`) does not name a version.
 
 | N | Content |
 |---|---|

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Cli;
 
+use ThreadCare\Activity\ActivityLog;
+use ThreadCare\Activity\Entry;
 use ThreadCare\Auth\CoseKey;
 use ThreadCare\Auth\PasskeyStore;
 use ThreadCare\Auth\Passkeys;
@@ -16,6 +18,7 @@ use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Site\Reading;
+use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
 
@@ -133,6 +136,25 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertStringContainsString('Removed 2 passkey(s).', $this->command(['admin', 'passkey', 'remove-all'], data: $data)[1]);
         self::assertFileDoesNotExist($data . '/passkeys.json');
         self::assertStringContainsString('There were no passkeys.', $this->command(['admin', 'passkey', 'remove-all'], data: $data)[1]);
+
+        $entries = (new ActivityLog($data . '/activity.log'))->recent();
+        self::assertSame(['all', 'all', 'laptop'], array_map(static fn (Entry $e): mixed => $e->values['device'], $entries));
+        self::assertSame('cli', $entries[0]->user);
+    }
+
+    public function testASiteTakenAwayFromTheCommandLineKeepsItsNameInTheActivity(): void
+    {
+        $data = $this->directory . '/data';
+        (new SiteStore($this->directory))->save(new Site('a', 'The site', 'https://a.example/index.php?threadcare=1', str_repeat('c', 64)));
+
+        self::assertSame(0, $this->command(['site', 'set', 'a', 'backup', '-'], data: $data)[0]);
+        self::assertSame(0, $this->command(['site', 'remove', 'a'], data: $data)[0]);
+        self::assertSame(2, $this->command(['site', 'remove', 'a'], data: $data)[0]);
+
+        $entries = (new ActivityLog($data . '/activity.log'))->recent();
+        self::assertSame(['site.remove', 'site.update-choice'], array_map(static fn (Entry $e): string => $e->event, $entries));
+        self::assertSame(['a', 'The site', 'cli'], [$entries[0]->site, $entries[0]->name, $entries[0]->user]);
+        self::assertSame('nothing', $entries[1]->values['choice']);
     }
 
     public function testADamagedPasskeyFileIsSaidAndCanBeRemoved(): void

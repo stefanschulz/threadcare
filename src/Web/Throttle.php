@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
 use Closure;
 
 /**
@@ -32,7 +34,7 @@ final class Throttle
      * @param string|null         $logFile where to note every failure (time, what, address); null = nowhere
      * @param Closure(): int|null $clock   for tests: the time in seconds
      */
-    public function __construct(private readonly string $attemptsFile, private readonly ?string $logFile = null, ?Closure $clock = null)
+    public function __construct(private readonly string $attemptsFile, private readonly ?string $logFile = null, ?Closure $clock = null, private readonly Activity $activity = new NullActivity())
     {
         $this->clock = $clock ?? static fn (): int => time();
     }
@@ -70,6 +72,8 @@ final class Throttle
      */
     public function failed(string $address, string $what): void
     {
+        // the first 20 an hour are written, then they are counted: anybody can cause as many as they like
+        $this->activity->recordLimited('failed-attempts', 20, str_starts_with($what, 'passkey') ? 'passkey.failed' : 'login.failed', '-', $address, ['reason' => $what]);
         if ($this->logFile === null) {
             return;
         }

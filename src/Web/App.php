@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\ActivityLog;
 use Closure;
 use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\TwoFactorStore;
@@ -97,6 +98,7 @@ final class App
         }
         if ($page === 'logout' && $request->isPost()) {
             $this->sessions->destroy($token);
+            $this->activity()->record('logout', 'admin', $request->remoteAddress);
 
             return Response::redirect('?page=login')->withHeader($this->cookie($request, '', 'Max-Age=0; '));
         }
@@ -118,6 +120,7 @@ final class App
             }
             // a new token for the new rights
             $this->sessions->destroy($token);
+            $this->activity()->record('login', 'admin', $request->remoteAddress, ['via' => 'password and code']);
 
             return $this->begin($request, ['user' => AccountStore::DEFAULT_USER, 'factor' => true], $done);
         }
@@ -127,8 +130,8 @@ final class App
         $sites = new SitePages($store, new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf, $updates);
         $response = match (true) {
             $page !== 'system' || $request->query('part') === 'cron' => $sites->handle($page, $session),
-            $request->query('part') === 'automatic' => (new AutomaticPage($store, new TimingStore($this->data), new Cron($this->data), $request, $csrf))->handle(),
-            $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), new SiteStore($this->data), $this->transport, $request, $csrf))->handle(),
+            $request->query('part') === 'automatic' => (new AutomaticPage($store, new TimingStore($this->data), new Cron($this->data), $request, $csrf, $updates->activity()))->handle(),
+            $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), new SiteStore($this->data), $this->transport, $request, $csrf, $updates->activity()))->handle(),
             $request->query('part') === 'security' => (new SecurityPage($this->data, $this->sessions, $request, $csrf))->handle($session, $token),
             $request->query('part') === 'update' => (new UpdatePage($this->data, Home::isInstalled() ? Home::base('') : null, $request, $csrf))->handle(),
             default => (new MailPage($this->data, $this->mailer, $request, $csrf))->handle(),
@@ -162,7 +165,14 @@ final class App
             return $pages->passkeyRefused()->withHeader($over);
         }
 
+        $this->activity()->record('login', 'admin', $request->remoteAddress, ['via' => 'a passkey']);
+
         return $this->begin($request, ['user' => AccountStore::DEFAULT_USER, 'factor' => true], Response::redirect('./')->withHeader($over));
+    }
+
+    private function activity(): ActivityLog
+    {
+        return new ActivityLog($this->data . '/activity.log');
     }
 
     private function chooseTheme(Request $request): Response

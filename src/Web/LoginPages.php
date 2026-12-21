@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\ActivityLog;
 use InvalidArgumentException;
 use RuntimeException;
 use ThreadCare\Auth\AccountException;
@@ -54,6 +56,7 @@ final class LoginPages
                     // passkeys of an account that is set up anew must not stay a way in (docs/PHASE5.md 3.4)
                     (new PasskeyStore($this->data . '/passkeys.json'))->removeAll();
                     $this->account->setPassword(AccountStore::DEFAULT_USER, $password);
+                    $this->activity()->record('password.change', 'admin', $this->request->remoteAddress, ['via' => 'setup']);
                     $throttle->reset();
                     $key->delete();
 
@@ -151,6 +154,7 @@ final class LoginPages
                 $this->factor->enable(AccountStore::DEFAULT_USER, $secret, $codes);
                 // the code that proved the app cannot be used a second time
                 $this->factor->acceptCode(AccountStore::DEFAULT_USER, $typed, time());
+                $this->activity()->record('two-factor.on', 'admin', $this->request->remoteAddress);
 
                 return Html::page('Recovery codes', '<p>Each of these codes replaces one code of the app, once. Keep them somewhere safe: '
                     . 'they are not shown again.</p><pre class="card">' . Html::e(implode("\n", $codes)) . '</pre>'
@@ -216,6 +220,11 @@ final class LoginPages
 
     private function throttle(string $what): Throttle
     {
-        return new Throttle($this->data . "/attempts-$what", $this->data . '/auth.log');
+        return new Throttle($this->data . "/attempts-$what", $this->data . '/auth.log', null, $this->activity());
+    }
+
+    private function activity(): Activity
+    {
+        return new ActivityLog($this->data . '/activity.log');
     }
 }
