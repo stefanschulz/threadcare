@@ -28,6 +28,7 @@ final class SitePages
         private readonly Request $request,
         private readonly string $csrf,
         private readonly RunPages $updates,
+        private readonly ?ActivityPage $activityPage = null,
     ) {
     }
 
@@ -41,7 +42,7 @@ final class SitePages
         if ($page === '') {
             $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs);
 
-            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash), action: $overview->actions());
+            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash) . ($this->activityPage?->block() ?? ''), action: $overview->actions());
         }
         if ($page === 'readall' && $post) {
             $session['flash'] = $this->readAll();

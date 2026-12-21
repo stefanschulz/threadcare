@@ -232,7 +232,29 @@ final class AppTest extends TestCase implements Transport
         $this->call('POST', 'check', ['csrf' => $csrf], query: $id);
         $this->call('POST', 'readall', ['csrf' => $csrf]);
         $this->call('POST', 'system', ['csrf' => $csrf, 'to' => 'to@example.org', 'from' => 'from@example.org', 'summary' => 'daily', 'transport' => 'smtp', 'host' => 'mail.example', 'port' => '587', 'security' => 'starttls', 'user' => 'me', 'password' => 'smtp-secret']);
+        $overview = $this->call('GET', '')->body;
+        self::assertStringContainsString('<h2>Recent activity</h2>', $overview);
+        self::assertStringContainsString('All sites read by hand', $overview);
+        self::assertStringContainsString('part=activity">See more', $overview);
+
+        $page = $this->call('GET', 'system', query: ['part' => 'activity'])->body;
+        self::assertStringContainsString('aria-current="page">Activity', $page);
+        self::assertStringContainsString('Site renamed from My site', $page);
+        self::assertStringContainsString('Mail settings changed', $page);
+        self::assertStringNotContainsString('Site removed', $page);
+        self::assertLessThan(strpos($page, 'Site added'), strpos($page, 'Mail settings changed'), 'the newest first');
+        self::assertStringContainsString('href="?page=site&amp;id=my-site">Renamed</a>', $page);
+        self::assertStringContainsString('you</td>', $page);
+
+        $login = $this->call('GET', 'system', query: ['part' => 'activity', 'kind' => 'login'])->body;
+        self::assertStringContainsString('Second factor set up', $login);
+        self::assertStringNotContainsString('Site added', $login);
+        $one = $this->call('GET', 'system', query: ['part' => 'activity', 'site' => 'nothing', 'kind' => '<b>'])->body;
+        self::assertStringContainsString('Nothing of this kind has happened yet.', $one);
+        self::assertStringNotContainsString('<b>', $one);
+
         $this->call('POST', 'remove', ['csrf' => $csrf, 'sure' => '1'], query: $id);
+        self::assertStringContainsString('Renamed <small>(removed)</small>', $this->call('GET', 'system', query: ['part' => 'activity'])->body);
         $this->call('POST', 'logout', ['csrf' => $csrf]);
         $this->call('POST', 'login', ['password' => 'not the password at all']);
 

@@ -267,3 +267,10 @@ button.power.on { background: var(--fill); border-color: var(--fill); color: var
 table.schedule th:nth-child(1), table.schedule td:nth-child(1) { width: 2.6rem; min-width: 2.6rem; }
 table.schedule th:nth-child(2), table.schedule td:nth-child(2) { width: 4rem; min-width: 4rem; }
 table.schedule th:nth-child(6), table.schedule td:nth-child(6) { width: 8rem; min-width: 8rem; white-space: nowrap; }
+
+/* the activity */
+table.activity { min-width: 40rem; }
+table.activity td.when { white-space: nowrap; color: var(--muted); font-family: var(--mono); font-size: .85rem; }
+table.activity td.bad { color: var(--bad); }
+table.activity small { display: block; color: var(--faint); }
+.filter-links a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }

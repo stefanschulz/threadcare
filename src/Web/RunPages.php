@@ -7,7 +7,6 @@ namespace ThreadCare\Web;
 use Closure;
 use DateTimeImmutable;
 use RuntimeException;
-use ThreadCare\Activity\Activity;
 use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Mail\Mailer;
 use ThreadCare\Mail\MailSettings;
@@ -242,7 +241,7 @@ final class RunPages
         );
     }
 
-    public function activity(): Activity
+    public function activity(): ActivityLog
     {
         return new ActivityLog($this->data . '/activity.log');
     }
