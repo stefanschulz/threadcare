@@ -12,7 +12,11 @@ prepare() {
     dc exec -T wordpress7 chmod a+r /tmp/dummies.php </dev/null
     dc exec -T -u www-data wordpress7 php /tmp/dummies.php </dev/null
     wp plugin activate tcpatch tcfatal >/dev/null 2>&1
+    # tc-backend-only (pair-wordpress.sh) offers an update without a package, like a paid plugin without a licence; the run would
+    # stop at it and leave the themes and the core alone. It is off here and on again at the end: the integration tests need it.
+    wp plugin deactivate tc-backend-only >/dev/null 2>&1
 }
+trap 'wp plugin activate tc-backend-only >/dev/null 2>&1' EXIT
 prepare
 setting everything
 threadsafe_wordpress7
@@ -78,8 +82,7 @@ expect 'no second run the same day' 'none' "$(grep -q 'updates started' <<<"$(cr
 log="$(cat "$data/activity.log" 2>/dev/null)"
 expect 'the activity says the rules started it' '"event":"run.start","user":"rules"' "$log"
 expect 'and that a backup was made' '"event":"backup.done"' "$log"
-# the site has an update whose package cannot be had (tc-backend-only, from pair-wordpress.sh), so this run ends failed; either end is an entry
-expect 'and that the run ended' '"event":"run.' "$(grep -E '"event":"run\.(done|failed)"' <<<"$log")"
+expect 'and that the run is done' '"event":"run.done"' "$log"
 
 # the next day: the history is this test's own
 rm -rf "$data/runs/wp"
