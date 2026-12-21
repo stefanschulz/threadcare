@@ -1,6 +1,6 @@
 # Stage 6: the activity
 
-Status: planned (2026-12-21); work packages 1 to 5 built; package 6, the owner's try on the real host, is open.
+Status: planned (2026-12-21); all six work packages built; package 6, the owner's try on the real host with 0.1.0-rc.11, is done: an update run showed in the activity.
 
 What ThreadCare has done, and what became of it, on one page: the updates and their results, the sites that were added or taken away, what was changed in the settings, the logins. Today there is the history of each site (`data/runs/`) and `data/auth.log`, but nothing that spans the sites and the kinds of action. ThreadSafe has this as its audit log (`src/Admin/AuditLog.php`, *System > Activity*, its docs/PHASE4.md 3.2); ThreadCare gets the same, for its own events.
 
