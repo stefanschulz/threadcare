@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A site whose connector is older than the one that comes with ThreadCare says so on its tile.
+
 ## [1.0.1]
 
 - An update without a package (a paid plugin whose licence has run out, say) no longer stops the run: it is skipped, the others are installed, and the rules leave that version alone. WordPress connector 0.3.2: install it anew on WordPress sites, above all on those that are not in English.

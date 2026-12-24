@@ -129,6 +129,7 @@ A system plugin that fails to load takes the whole site with it, and the command
 `satellites/wordpress/threadcare-connector/`, a plugin for WordPress 6.0 and newer on PHP 7.4 and newer. `php tools/build-connector.php wordpress` builds the archive in `dist/`. Install and activate it, open *Settings > ThreadCare*, switch pairing on and copy the pairing string. Switching pairing off deletes the secret; so does deleting the plugin.
 
 - The list of plugins has a *Settings* link, and the first backend page after the activation says what is left to do while the site is not paired (from 0.3.1).
+- ThreadCare says on the tile of a site when its connector is older than the one of its release. Connectors are installed by hand. Updating them by itself is meant for later, once Extendant supports applications of several packages; the release then needs further files.
 - Address: `<site>/?threadcare=1`. A refused request gets the theme's own "not found" page.
 - The secret is the option `threadcare_secret` (an update of the plugin replaces its directory); the seen nonces lie in `wp-content/uploads/threadcare/`.
 - The core has up to two entries: `wordpress` with the newest release of the installed branch (6.9.x), and `wordpress-major` with the newest release of all, if that is another one.

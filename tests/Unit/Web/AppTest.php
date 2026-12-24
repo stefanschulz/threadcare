@@ -187,6 +187,7 @@ final class AppTest extends TestCase implements Transport
         self::assertStringContainsString('<span class="ver">1.0.0 → 1.0.1</span><span class="badge k-patch">patch</span>', $overview);
         self::assertStringContainsString('1 active', $overview);
         self::assertStringContainsString('1 update</span>', $overview);
+        self::assertStringContainsString('Connector 0.1.0 is installed, ', $overview);
         self::assertStringNotContainsString('<script>', $overview);
         $cron = $this->call('GET', 'system', query: ['part' => 'cron'])->body;
         self::assertStringContainsString('/cron/', $cron);

@@ -11,6 +11,7 @@ use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
+use ThreadCare\Update\Connectors;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Update\UpdateKind;
 use ThreadCare\Updating\Run;
@@ -228,6 +229,12 @@ final class Overview
         if ($state !== SiteState::Fresh && $reading->readAt !== null) {
             // what stands above is what was true then
             $body .= '<p class="note warning">Last successful read ' . self::ago($now - $reading->readAt) . '.</p>';
+        }
+
+        $newer = $inventory === null ? null : Connectors::newer($system, $inventory->connector);
+        if ($newer !== null) {
+            // no update of the site: the tile keeps its state and counts
+            $body .= '<p class="note warning">Connector ' . Html::e($inventory->connector) . ' is installed, ' . Html::e($newer) . ' is available: install its archive over it.</p>';
         }
 
         $id = Html::e($site->id);
