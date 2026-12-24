@@ -34,7 +34,7 @@ final class Runner
     /** How often in a row a site may give no usable answer while a job runs. */
     private const SILENT = 3;
     /** What a download that did not work says; nothing was changed then, and the next component follows. */
-    private const DOWNLOAD = '/download (failed|error)|failed to download|could not be downloaded|download package/i';
+    private const DOWNLOAD = '/download (failed|error)|failed to download|could not be downloaded|download package|package not available/i';
 
     public function __construct(
         private readonly SiteStore $sites,

@@ -149,6 +149,10 @@ final class Updater
         }
         if ($result instanceof \WP_Error) {
             $job->say($result->get_error_message());
+            // the message above is in the language of the site; ThreadCare knows a failed download by these words
+            if (in_array($result->get_error_code(), ['no_package', 'download_failed'], true)) {
+                $job->say('The package could not be downloaded.');
+            }
         }
         $version = $this->installed($job);
         // a translation has no version of its own to read

@@ -189,6 +189,16 @@ final class RunnerTest extends TestCase
         self::assertSame(['extension one ' . $run->items[0]->to], $this->sites->refused($this->site->id));
     }
 
+    public function testAnOfferWithoutAPackageIsAFailedDownload(): void
+    {
+        // what WordPress says, in English, for an offer without a package; a connector before 0.3.2 says no more
+        $this->fake->fails = ['one' => 'Update package not available.'];
+        $run = $this->finish(['extension one', 'extension two']);
+
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame([Item::SKIPPED, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
+    }
+
     public function testAnUpdaterThatReportsAnErrorIs(): void
     {
         $this->fake->fails = ['one' => 'Database error.'];
