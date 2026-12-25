@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.6.0]
+
+Running updates can be stopped, one run or all of them.
+
 ### Changes
 
 - A running update can be stopped, and on *Updates* all of them at once. What is being updated is finished; nothing further is started.
