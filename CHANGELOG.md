@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.4.0]
+
+The WordPress connector shows its details and installs an update of itself only if the checksum fits.
+
 ### Changes
 
 - The signing tools no longer show the passphrase while it is typed on Windows, and making a key asks for it twice.
