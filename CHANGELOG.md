@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- A running update can be stopped, and on *Updates* all of them at once. What is being updated is finished; nothing further is started.
+
 ## [1.5.1]
 
 An update that brings a newer version than the offered one is no longer reported as failed.

@@ -36,6 +36,31 @@ final class RunStore
         return is_array($data) ? Run::fromArray($data) : null;
     }
 
+    /**
+     * Asks a run to stop. A mark of its own, written without the lock: a step that is going holds the lock and saves
+     * the run when it ends, over anything written into it meanwhile.
+     */
+    public function stop(string $site, string $id): void
+    {
+        if (preg_match(self::NAME, $id) === 1) {
+            touch($this->directory($site) . "/$id.stop");
+        }
+    }
+
+    public function stopRequested(string $site, string $id): bool
+    {
+        clearstatcache();
+
+        return preg_match(self::NAME, $id) === 1 && is_file($this->directory($site) . "/$id.stop");
+    }
+
+    public function clearStop(string $site, string $id): void
+    {
+        if ($this->stopRequested($site, $id)) {
+            unlink($this->directory($site) . "/$id.stop");
+        }
+    }
+
     /** @return list<Run> the newest first */
     public function of(string $site): array
     {

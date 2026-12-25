@@ -179,6 +179,34 @@ final class RunnerTest extends TestCase
         self::assertSame(Run::RUNNING, $this->runner->create($this->site, ['extension two'], 3000)->state);
     }
 
+    public function testARunStoppedBeforeTheSiteIsTouchedChangesNothing(): void
+    {
+        $run = $this->runner->create($this->site, ['extension one', 'extension two'], 2000);
+        $this->runner->advance($this->site, $run->id, 2001);
+        $this->runner->stop($this->site, $run->id);
+        $run = $this->finish([], false);
+
+        self::assertSame(Run::REFUSED, $run->state);
+        self::assertSame([Item::SKIPPED, Item::SKIPPED], [$run->items[0]->state, $run->items[1]->state]);
+        self::assertSame([], $this->fake->updated);
+        self::assertSame('', $run->mail);
+        self::assertFalse($this->runs->stopRequested('a', $run->id));
+    }
+
+    public function testAStoppedRunStartsNothingFurther(): void
+    {
+        $run = $this->runner->create($this->site, ['extension one', 'extension two'], 2000);
+        for ($i = 0; $i < 20 && $this->fake->updated === []; $i++) {
+            $this->runner->advance($this->site, $run->id, 2001 + $i);
+        }
+        $this->runner->stop($this->site, $run->id);
+        $run = $this->finish([], false);
+
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame([Item::DONE, Item::SKIPPED], [$run->items[0]->state, $run->items[1]->state]);
+        self::assertCount(1, $this->fake->updated);
+    }
+
     public function testADownloadThatFailsIsNotTheEnd(): void
     {
         $this->fake->fails = ['one' => 'Package download failed.'];

@@ -26,6 +26,7 @@ final class Sentences
             'run.failed' => 'Update run failed' . self::why($v),
             'run.refused' => 'Update run refused' . self::why($v),
             'run.ticked' => 'Failed update run ticked off',
+            'run.stop' => 'Update run asked to stop',
             'backup.done' => 'Backup before the update made',
             'backup.failed' => 'Backup before the update failed' . self::why($v),
             'read.manual' => 'Site read by hand',

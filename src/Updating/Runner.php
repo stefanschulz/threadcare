@@ -107,7 +107,12 @@ final class Runner
             }
             $run->touched = $now;
             $before = $run->step;
-            match ($run->step) {
+            $stopped = $this->runs->stopRequested($site->id, $run->id);
+            if ($stopped) {
+                $this->stopHere($run, $now);
+            }
+            match ($run->state === Run::RUNNING ? $run->step : 'none') {
+                'none' => null,
                 'check' => $this->checkBefore($site, $run, $now),
                 'read' => $this->read($site, $run, $now),
                 'backup' => $this->backUp($site, $run, $now),
@@ -115,10 +120,47 @@ final class Runner
                 default => $this->close($site, $run, $now),
             };
             $this->runs->save($run);
-            $this->noteStep($site, $run, $before);
+            if ($run->state !== Run::RUNNING) {
+                $this->runs->clearStop($site->id, $run->id);
+            }
+            // a run stopped while its backup was awaited is refused, not a backup that failed
+            $this->noteStep($site, $run, $stopped ? '' : $before);
 
             return $run;
         });
+    }
+
+    /**
+     * A person asks a running run to stop. What is being updated is finished and checked; nothing further is started
+     * (docs/PHASE3D.md 2).
+     */
+    public function stop(Site $site, string $id, string $user = 'admin', string $address = ''): void
+    {
+        $run = $this->runs->find($site->id, $id);
+        if ($run === null || $run->state !== Run::RUNNING || $this->runs->stopRequested($site->id, $id)) {
+            return;
+        }
+        $this->runs->stop($site->id, $id);
+        $this->activity->record('run.stop', $user, $address, self::about($site) + ['run' => $id]);
+    }
+
+    private function stopHere(Run $run, int $now): void
+    {
+        if (in_array($run->step, ['check', 'read', 'backup'], true)) {
+            foreach ($run->items as $item) {
+                if ($item->state === Item::WAITING) {
+                    $item->end(Item::SKIPPED, 'Stopped before it started.');
+                }
+            }
+            $this->refuse($run, $now, 'Stopped by hand, nothing was changed.');
+
+            return;
+        }
+        foreach ($run->items as $item) {
+            if ($item->state === Item::WAITING) {
+                $item->end(Item::SKIPPED, 'Stopped before it started.');
+            }
+        }
     }
 
     /** What a step has led to: a backup that is done or refused, a run that is done, failed or refused. */

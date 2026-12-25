@@ -44,11 +44,13 @@ final class UpdatesPage
         foreach ($this->sites() as [$site, $choice]) {
             $blocks .= $this->block($site, $choice, $pick, $ticked);
         }
+        $head = ($flash === '' ? '' : Html::notice($flash, 'ok'))
+            . ($this->going() === [] ? '' : '<form method="post" action="?page=stopall">' . Html::token($this->csrf) . '<button class="danger">Stop all waiting updates</button></form>');
         if ($blocks === '') {
-            return ($flash === '' ? '' : Html::notice($flash, 'ok')) . '<p>No site has a pending update.</p>';
+            return $head . '<p>No site has a pending update.</p>';
         }
 
-        return ($flash === '' ? '' : Html::notice($flash, 'ok'))
+        return $head
             . '<form method="post" action="?page=pending">' . Html::token($this->csrf)
             // Enter in the page must not do a quick choice or start anything
             . '<button hidden name="pick" value="keep" tabindex="-1" aria-hidden="true"></button>'
@@ -119,6 +121,31 @@ final class UpdatesPage
 
         return ($started === 0 ? 'Nothing was started.' : ($started === 1 ? '1 run was started.' : "$started runs were started.") . ' The cron address goes on with them; this page follows them.')
             . ($problems === [] ? '' : ' ' . implode(' ', $problems));
+    }
+
+    /** Asks every run that is going to stop; returns what to say about it. */
+    public function stopAll(): string
+    {
+        $going = $this->going();
+        foreach ($going as [$site, $run]) {
+            $this->updates->runner()->stop($site, $run->id, address: $this->request->remoteAddress);
+        }
+
+        return $going === [] ? 'No run is going.' : 'Nothing further is started. What is being updated is finished first.';
+    }
+
+    /** @return list<array{Site, Run}> the runs going on any site, also on one with nothing else pending */
+    private function going(): array
+    {
+        $going = [];
+        foreach ($this->store->all() as $site) {
+            $run = $this->runs->blocking($site->id);
+            if ($run !== null && $run->state === Run::RUNNING) {
+                $going[] = [$site, $run];
+            }
+        }
+
+        return $going;
     }
 
     /** Whether a run of a listed site is going. */

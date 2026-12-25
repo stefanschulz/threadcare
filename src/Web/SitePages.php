@@ -55,6 +55,11 @@ final class SitePages
 
             return $this->cronPage();
         }
+        if ($page === 'stopall' && $post) {
+            $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->stopAll();
+
+            return Response::redirect('?page=pending&follow=1');
+        }
         if ($page === 'startall' && $post) {
             $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->start();
 

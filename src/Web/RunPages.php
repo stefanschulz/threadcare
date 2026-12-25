@@ -134,7 +134,7 @@ final class RunPages
 
             return Response::redirect(self::url($site, $run->id));
         }
-        if (!in_array($page, ['run', 'step', 'tick'], true)) {
+        if (!in_array($page, ['run', 'step', 'tick', 'stop'], true)) {
             return null;
         }
         $run = $this->runs->find($site->id, $this->request->query('run') ?? '');
@@ -143,6 +143,11 @@ final class RunPages
         }
         if ($page === 'step' && $post) {
             return Response::redirect(self::url($site, $run->id))->then(fn () => $this->step($site, $run->id));
+        }
+        if ($page === 'stop' && $post) {
+            $this->runner()->stop($site, $run->id, address: $this->request->remoteAddress);
+
+            return Response::redirect(self::url($site, $run->id));
         }
         if ($page === 'tick' && $post) {
             if ($this->request->post('sure') === '1') {
@@ -219,6 +224,11 @@ final class RunPages
                 . 'enough to switch off the one plugin or extension.</p>'
                 . '<form method="post" action="' . sprintf($action, 'tick') . '">' . Html::token($this->csrf)
                 . '<label class="check"><input type="checkbox" name="sure" value="1"> I have seen to it</label><button>Tick off</button></form>';
+        }
+        if ($run->state === Run::RUNNING) {
+            $body .= $this->runs->stopRequested($site->id, $run->id)
+                ? '<p class="notice warning">Stopping: nothing further is started. What is being updated is finished first.</p>'
+                : '<form method="post" action="' . sprintf($action, 'stop') . '">' . Html::token($this->csrf) . '<button class="danger">Stop</button></form>';
         }
         $body .= '<p><a href="?page=site&amp;id=' . $id . '">Back to the site</a></p>';
         $state = [Run::RUNNING => 'running', Run::DONE => 'done', Run::FAILED => 'failed', Run::REFUSED => 'not started'][$run->state] ?? $run->state;
