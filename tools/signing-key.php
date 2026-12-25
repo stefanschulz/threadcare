@@ -25,6 +25,11 @@ if (strlen($passphrase) < 12) {
     fwrite(STDERR, "At least 12 characters.\n");
     exit(1);
 }
+// it is not seen while typed: a slip would lock the key for good
+if (stream_isatty(STDIN) && passphrase('Once more') !== $passphrase) {
+    fwrite(STDERR, "The two are not the same.\n");
+    exit(1);
+}
 // PHP on Windows wants a configuration file for OpenSSL, however little is in it
 $config = tempnam(sys_get_temp_dir(), 'tc');
 file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n");

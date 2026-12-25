@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The signing tools no longer show the passphrase while it is typed on Windows, and making a key asks for it twice.
+
 ## [1.3.1]
 
 A release is signed only after it was compared with the sources.
