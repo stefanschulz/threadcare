@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ThreadCare Connector
  * Description: Lets ThreadCare read which updates are pending on this site. It installs them only if you allow it.
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Stefan Schulz
@@ -18,6 +18,7 @@ require_once __DIR__ . '/shared/load.php';
 require_once __DIR__ . '/includes/Door.php';
 require_once __DIR__ . '/includes/Collector.php';
 require_once __DIR__ . '/includes/Updater.php';
+require_once __DIR__ . '/includes/Releases.php';
 require_once __DIR__ . '/includes/Settings.php';
 
 ThreadCare\WordPress\Door::watch();
@@ -32,14 +33,12 @@ add_filter('update_plugins_www.the-loom.de', static function ($update, $data, $f
     if ($file !== plugin_basename(__FILE__)) {
         return $update;
     }
-    $response = wp_remote_get('https://www.the-loom.de/extensions/threadcare/wordpress/update.json');
-    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-        return $update;
-    }
-    $info = json_decode(wp_remote_retrieve_body($response), true);
 
-    return is_array($info) ? $info : $update;
+    return ThreadCare\WordPress\Releases::info() ?? $update;
 }, 10, 3);
+// "View details", and only a download that matches the published checksum is installed
+add_filter('plugins_api', [ThreadCare\WordPress\Releases::class, 'details'], 10, 3);
+add_filter('upgrader_pre_download', [ThreadCare\WordPress\Releases::class, 'download'], 10, 4);
 add_action('admin_menu', [ThreadCare\WordPress\Settings::class, 'register']);
 register_activation_hook(__FILE__, [ThreadCare\WordPress\Settings::class, 'activated']);
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), [ThreadCare\WordPress\Settings::class, 'links']);

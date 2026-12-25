@@ -5,6 +5,7 @@
 ### Changes
 
 - The signing tools no longer show the passphrase while it is typed on Windows, and making a key asks for it twice.
+- WordPress connector 0.5.0 answers "View details" on the plugin page, and installs an update of itself only if the download matches the published SHA-256.
 
 ## [1.3.1]
 
