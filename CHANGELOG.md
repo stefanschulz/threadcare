@@ -5,7 +5,7 @@
 ### Changes
 
 - The boxes under *System > Update* take the whole width of the page.
-- An update whose package cannot be had is marked and counted apart, once a connector says so; the connectors do not say it yet.
+- An update whose package cannot be had is marked and counted apart, once a connector says so; the WordPress connector (0.6.0) says so, the Joomla connector not yet.
 
 ## [1.4.1]
 

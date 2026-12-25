@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ThreadCare Connector
  * Description: Lets ThreadCare read which updates are pending on this site. It installs them only if you allow it.
- * Version: 0.5.1
+ * Version: 0.6.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Stefan Schulz

@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 /** Reads what is installed and what WordPress's own update check offers (docs/PHASE0.md, spike 3). */
 final class Collector
 {
-    private const VERSION = '0.5.1';
+    private const VERSION = '0.6.0';
     /** Seconds after which the backend's own search for plugins and themes is made again. */
     private const FRESH = 3600;
     private const SEARCHED = 'threadcare_searched';
@@ -172,7 +172,9 @@ final class Collector
                 mb_substr((string) $data['Name'], 0, 200),
                 (string) $data['Version'],
                 isset($offers[$file]->new_version) ? (string) $offers[$file]->new_version : null,
-                is_plugin_active($file)
+                is_plugin_active($file),
+                // WordPress has nothing to download without a licence that gives an address
+                !empty($offers[$file]->package)
             );
         }
 
@@ -193,7 +195,8 @@ final class Collector
                 mb_substr((string) $theme->get('Name'), 0, 200),
                 (string) $theme->get('Version'),
                 isset($offers[$slug]['new_version']) ? (string) $offers[$slug]['new_version'] : null,
-                in_array($slug, $active, true)
+                in_array($slug, $active, true),
+                !empty($offers[$slug]['package'])
             );
         }
 
