@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.3.1]
+
 A release is signed only after it was compared with the sources.
 
 ### Changes
