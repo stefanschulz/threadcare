@@ -23,8 +23,10 @@ final class Component
     public $offered;
     /** @var bool */
     public $enabled;
+    /** @var bool false if an update is offered but its package cannot be had, say without a download key or licence */
+    public $obtainable;
 
-    public function __construct(string $kind, string $id, string $name, string $installed, ?string $offered, bool $enabled)
+    public function __construct(string $kind, string $id, string $name, string $installed, ?string $offered, bool $enabled, bool $obtainable = true)
     {
         if (!in_array($kind, self::KINDS, true) || $id === '') {
             throw new InvalidArgumentException('Not a component: unknown kind or no id.');
@@ -39,6 +41,7 @@ final class Component
         $this->installed = $installed;
         $this->offered = $offered;
         $this->enabled = $enabled;
+        $this->obtainable = $offered === null || $obtainable;
     }
 
     /**
@@ -56,14 +59,16 @@ final class Component
             }
         }
         $offered = $data['offered'] ?? null;
-        if (($offered !== null && !is_string($offered)) || !is_bool($data['enabled'] ?? null)) {
-            throw new InvalidArgumentException('Component with a wrong "offered" or "enabled".');
+        // sent only when false; a connector that does not know it sends nothing
+        $obtainable = $data['obtainable'] ?? true;
+        if (($offered !== null && !is_string($offered)) || !is_bool($data['enabled'] ?? null) || !is_bool($obtainable)) {
+            throw new InvalidArgumentException('Component with a wrong "offered", "enabled" or "obtainable".');
         }
 
-        return new self($data['kind'], $data['id'], $data['name'], $data['installed'], $offered, $data['enabled']);
+        return new self($data['kind'], $data['id'], $data['name'], $data['installed'], $offered, $data['enabled'], $obtainable);
     }
 
-    /** @return array{kind: string, id: string, name: string, installed: string, offered: string|null, enabled: bool} */
+    /** @return array{kind: string, id: string, name: string, installed: string, offered: string|null, enabled: bool, obtainable?: false} */
     public function toArray(): array
     {
         return [
@@ -73,6 +78,6 @@ final class Component
             'installed' => $this->installed,
             'offered' => $this->offered,
             'enabled' => $this->enabled,
-        ];
+        ] + ($this->obtainable ? [] : ['obtainable' => false]);
     }
 }

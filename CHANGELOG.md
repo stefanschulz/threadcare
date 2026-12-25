@@ -5,6 +5,7 @@
 ### Changes
 
 - The boxes under *System > Update* take the whole width of the page.
+- An update whose package cannot be had is marked and counted apart, once a connector says so; the connectors do not say it yet.
 
 ## [1.4.1]
 

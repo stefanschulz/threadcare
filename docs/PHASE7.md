@@ -1,6 +1,6 @@
 # Stage 7: updates whose package cannot be had
 
-Status: planned (2026-12-25), not started. The decisions of section 6 are open.
+Status: planned (2026-12-25); the decisions of section 6 are taken. Package 1 (the flag) is built.
 
 ThreadCare says beforehand that an offered update cannot be downloaded, instead of finding it out in a run.
 
@@ -13,7 +13,7 @@ Before a run nothing is known: such an update is counted like any other, and a r
 ## 2. Done when
 
 - An update that cannot be had is listed with *no package (licence or download key?)* wherever pending updates are listed.
-- No run takes it, by rule or by hand, and it causes no backup.
+- No rule takes it, so it causes no backup by itself. By hand it can still be chosen, with a warning.
 - It is counted apart from the updates that can be installed, on the overview and in the mail.
 - Once the key or licence is in order, the next reading makes it an ordinary update; nothing has to be reset in ThreadCare.
 - On a Joomla site in another language than English a failed download is skipped, not failed.
@@ -46,7 +46,7 @@ Joomla queues `COM_INSTALLER_PACKAGE_DOWNLOAD_FAILED` with the address filled in
 
 - `Component` carries the flag; a stored inventory keeps it.
 - The planner gets a verdict of its own for it, ahead of the rules' other reasons.
-- The choice by hand shows it without a checkbox. A run checks again after its fresh reading and skips it with the reason.
+- The choice by hand shows it with a warning; chosen there, it runs like any other. A run by rule checks again after its fresh reading and skips it with the reason.
 - Counts (tile, pending page, mail, command line) name it apart: `2 patch, 1 without package`.
 
 ## 4. Work packages
@@ -61,10 +61,10 @@ Both connectors get a new version and have to reach the sites by their own updat
 
 ## 5. Risks
 
-- An extension declares a download key and gets it by another way (an installer plugin of the vendor). It would be marked although it installs, and could no longer be updated through ThreadCare. To be looked at in package 4; section 6, question 1.
+- An extension declares a download key and gets it by another way (an installer plugin of the vendor). It would be marked although it installs: the rules leave it, and it is updated by hand.
 - A WordPress updater that fills the package address only during the update would be marked too. Not seen; not examined.
 
-## 6. Decisions to take
+## 6. Decisions (2026-12-25)
 
-1. **By hand:** no checkbox (proposed), or selectable with a warning. The second also covers the risks of section 5.
-2. **Mail:** named in the summary only (proposed), or a mail of its own when such an update appears.
+1. **By hand:** selectable, with a warning. This also covers the risks of section 5.
+2. **Mail:** named in the summary only.

@@ -372,7 +372,7 @@ final class Application
         foreach ($inventory->components as $c) {
             if ($c->offered !== null) {
                 $kind = Classifier::classify($inventory->system, $c)->value;
-                $this->line(self::clean(sprintf('%-8s %-12s %s %s -> %s', $kind, $c->kind, $c->name, $c->installed, $c->offered)));
+                $this->line(self::clean(sprintf('%-8s %-12s %s %s -> %s', $kind, $c->kind, $c->name, $c->installed, $c->offered) . ($c->obtainable ? '' : ' (no package)')));
             }
         }
 

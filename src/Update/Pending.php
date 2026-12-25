@@ -17,8 +17,11 @@ final class Pending
             return '-';
         }
         $counts = [];
+        $without = 0;
         foreach ($inventory->components as $component) {
-            if ($component->offered !== null) {
+            if ($component->offered !== null && !$component->obtainable) {
+                $without++;
+            } elseif ($component->offered !== null) {
                 $kind = Classifier::classify($inventory->system, $component)->value;
                 $counts[$kind] = ($counts[$kind] ?? 0) + 1;
             }
@@ -28,6 +31,9 @@ final class Pending
             if (isset($counts[$kind->value])) {
                 $parts[] = "{$counts[$kind->value]} $kind->value";
             }
+        }
+        if ($without > 0) {
+            $parts[] = "$without without package";
         }
         $text = implode(', ', $parts);
         // only a fresh inventory of a complete check can say "up to date"

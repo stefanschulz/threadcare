@@ -137,7 +137,7 @@ final class Overview
                 }
                 $core = $core || $c->kind === 'core';
                 $count++;
-                $items .= '<li><span>' . Html::e($c->name) . '<small>' . Html::e($c->kind) . ($c->enabled ? '' : ', disabled') . '</small></span>'
+                $items .= '<li><span>' . Html::e($c->name) . '<small>' . Html::e($c->kind) . ($c->enabled ? '' : ', disabled') . '</small>' . self::hint($c) . '</span>'
                     . '<span class="ver">' . Html::e($c->installed) . '</span>' . $newer . '</li>';
             }
             $body .= '<section class="tile wide"><header><h2>Installed</h2><span class="badge">' . $count . '</span></header>'
@@ -173,6 +173,7 @@ final class Overview
         $extensions = [];
         $active = 0;
         $major = 0;
+        $without = 0;
         foreach ($inventory->components ?? [] as $component) {
             if ($component->kind !== 'core' && $component->enabled) {
                 $active++;
@@ -182,13 +183,16 @@ final class Overview
             }
             $kind = Classifier::classify($system, $component);
             $major += $kind === UpdateKind::Major ? 1 : 0;
+            $without += $component->obtainable ? 0 : 1;
             if ($component->kind === 'core') {
                 $core[] = [$component, $kind];
             } else {
                 $extensions[] = [$component, $kind];
             }
         }
-        $pending = count($core) + count($extensions);
+        $offered = count($core) + count($extensions);
+        // what cannot be downloaded is not counted as an update that is due
+        $pending = $offered - $without;
         $problems = $inventory->problems ?? [];
         $attention = $state !== SiteState::Fresh || $problems !== [];
         [$level, $word, $rank] = match (true) {
@@ -198,6 +202,7 @@ final class Overview
             $state === SiteState::Never => ['never', 'Never read', 1],
             $problems !== [] => ['warning', 'Incomplete', 1],
             $pending > 0 => ['update', $pending === 1 ? '1 update' : "$pending updates", 2],
+            $without > 0 => ['warning', "$without without package", 2],
             default => ['ok', 'Up to date', 3],
         };
         $blocking = $this->runs?->blocking($site->id);
@@ -206,7 +211,7 @@ final class Overview
             $attention = true;
         }
         $tags = array_keys(array_filter([
-            'all' => true, 'attention' => $attention, 'updates' => $pending > 0, 'major' => $major > 0, 'current' => $level === 'ok',
+            'all' => true, 'attention' => $attention, 'updates' => $offered > 0, 'major' => $major > 0, 'current' => $level === 'ok',
             'joomla' => $system === 'joomla', 'wordpress' => $system === 'wordpress',
         ]));
 
@@ -243,7 +248,7 @@ final class Overview
 
         $id = Html::e($site->id);
         // the way to the updates, off while there is nothing to do there; on the site's page the history is reached, too
-        $update = $pending > 0 || $blocking !== null ? '<a class="go" href="?page=updates&amp;id=' . $id . '">Update</a>' : '<span class="go" aria-disabled="true">Update</span>';
+        $update = $offered > 0 || $blocking !== null ? '<a class="go" href="?page=updates&amp;id=' . $id . '">Update</a>' : '<span class="go" aria-disabled="true">Update</span>';
         $html = '<article class="tile ' . $level . ' t-' . implode(' t-', $tags) . '" data-state="' . $state->name . '">'
             . '<header><h2>' . ($detail ? 'Status' : Html::e($site->name)) . '</h2><span class="badge ' . $level . '">' . $word . '</span></header>' . $body
             . '<div class="act">' . ($detail ? '' : '<a href="?page=site&amp;id=' . $id . '">Details</a>') . '<form method="post" action="?page=check&amp;id=' . $id . '">'
@@ -297,12 +302,17 @@ final class Overview
         return '<span class="ver">' . Html::e(ltrim("$installed → ")) . Html::e($version) . '</span><span class="badge k-' . $kind . '">' . $kind . '</span>';
     }
 
+    private static function hint(Component $component): string
+    {
+        return $component->obtainable ? '' : '<small>no package (licence or download key?)</small>';
+    }
+
     /** @param array{Component, UpdateKind} $update */
     private static function extension(array $update): string
     {
         [$component, $kind] = $update;
 
-        return '<li><span>' . Html::e($component->name) . '</span>' . self::offer($component->offered ?? '', $kind->value, $component->installed) . '</li>';
+        return '<li><span>' . Html::e($component->name) . self::hint($component) . '</span>' . self::offer($component->offered ?? '', $kind->value, $component->installed) . '</li>';
     }
 
     private static function stat(string $label, int $value, string $kind = ''): string
