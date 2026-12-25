@@ -5,7 +5,7 @@
 ### Changes
 
 - The boxes under *System > Update* take the whole width of the page.
-- An update whose package cannot be had is marked and counted apart, once a connector says so; the connectors (WordPress 0.6.0, Joomla 0.4.0) say so. A failed download on Joomla is named as such in every language of the site.
+- An update whose package cannot be had is marked and counted apart, and no rule takes it; by hand it can be chosen, with a warning. This needs the new connectors (WordPress 0.6.0, Joomla 0.4.0). A failed download on Joomla is named as such in every language of the site.
 
 ## [1.4.1]
 

@@ -1,6 +1,6 @@
 # Stage 7: updates whose package cannot be had
 
-Status: planned (2026-12-25); the decisions of section 6 are taken. Packages 1 (the flag), 2 (runs) and 3 and 4 (the connectors) are built.
+Status: planned and built (2026-12-25), with the decisions of section 6. All five packages are built; the try on a real site (package 5) is still to come.
 
 ThreadCare says beforehand that an offered update cannot be downloaded, instead of finding it out in a run.
 

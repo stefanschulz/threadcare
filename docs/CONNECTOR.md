@@ -64,8 +64,11 @@ A component:
 | `installed` | installed version |
 | `offered` | the version the system offers, or null |
 | `enabled` | whether it is active |
+| `obtainable` | only sent when `false`: an update is offered, but its package cannot be had |
 
 An offer that is not newer than the installed version counts as none. Translations are the exception: they are renewed under the same version.
+
+`obtainable` is false where the system would have nothing to download, mostly for want of a licence or download key (from Joomla connector 0.4.0 and WordPress connector 0.6.0). The key itself never leaves the site. The core and translations are always taken as obtainable, and so is everything from an older connector.
 
 ## 3a. The calls `update` and `status`
 
@@ -120,6 +123,8 @@ A change that an older side would misread raises the number. ThreadCare shows a 
 - The search for updates is taken from Joomla's cache if it is less than an hour old.
 - *ThreadCare may* is *Report only* unless the administrator changes it, also after updating the connector. The other choices are *small updates* (patch and minor) and *every update*.
 - An extension or template is updated with Joomla's own updater (`com_installer`), from the update server it already has. It is refused where PHP allows less than 64 MB or 30 s. Joomla itself needs 128 MB; its package is downloaded from the update server Joomla uses.
+- An update is marked as not obtainable by the rule of Joomla's own update list: the extension takes a download key and its update site has none. An extension that gets its key by another way, such as an installer plugin of its vendor, is marked too.
+- When Joomla cannot download a package, the connector adds `The package could not be downloaded.` to the messages, whatever the language of the site.
 - Jobs lie in the plugin's `data/jobs/`.
 
 A system plugin that fails to load takes the whole site with it, and the command line installer too: a first build did that on Joomla 5.2. Every supported version therefore has a test site, and the tests ask for the front page with the connector enabled.
@@ -132,6 +137,7 @@ A system plugin that fails to load takes the whole site with it, and the command
 - ThreadCare says on the tile of a site when its connector is older than the one of its release. Connectors are installed by hand. From Joomla connector 0.3.0 and WordPress connector 0.4.0 they name an update address of their own, `https://www.the-loom.de/extensions/threadcare/` (`joomla/update.xml`, `wordpress/update.json`), so that the site's own updater finds new versions. Extendant, the website's component, makes those files from the attachments of a release; `extendant.json` among them says which archive is which. The addresses must not change any more. Until the files are served nothing is found. From WordPress connector 0.5.0 the plugin also answers "View details", and installs an update of itself only if the download matches the `sha256` of `update.json`; Joomla checks the sum of `update.xml` on its own.
 
 So for a release: the version of a connector goes up with every change of it, and its section of `CHANGELOG.md` begins with a short summary before the first `###` heading, which is all the website shows. An update of a connector through ThreadCare itself, which replaces the code that runs the update, worked on the Joomla 6 and WordPress 7 test sites and kept the pairing (Joomla connector 0.2.9 to 0.3.0, WordPress connector 0.3.9 to 0.4.0); not tried on Joomla 5, on older WordPress, or with a ThreadSafe backup before it.
+- A plugin or theme update is marked as not obtainable when its offer has an empty `package`.
 - Messages of a job and the problems of an inventory carry only the host of an address, as a download key or licence can be part of it (`satellites/shared/Addresses.php`). The connector does it, and ThreadCare does it again with what it receives.
 - Address: `<site>/?threadcare=1`. A refused request gets the theme's own "not found" page.
 - The secret is the option `threadcare_secret` (an update of the plugin replaces its directory); the seen nonces lie in `wp-content/uploads/threadcare/`.
