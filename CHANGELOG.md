@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.5.0]
+
+An update whose package cannot be had, mostly for want of a licence or download key, is marked and counted apart, and no rule takes it.
+
 ### Changes
 
 - The boxes under *System > Update* take the whole width of the page.
