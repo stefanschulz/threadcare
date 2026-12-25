@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-The connectors name the address their new versions will come from.
+## [1.2.0]
+
+The connectors are ready to be updated like other extensions, and show the pairing string with a button that copies it.
 
 ### Changes
 
