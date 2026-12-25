@@ -40,7 +40,7 @@ final class SitePages
         unset($session['flash']);
 
         if ($page === '') {
-            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs);
+            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing);
 
             return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash) . ($this->activityPage?->block() ?? ''), action: $overview->actions());
         }
@@ -154,7 +154,7 @@ final class SitePages
 
     private function site(Site $site, string $flash, string $error = ''): Response
     {
-        $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs);
+        $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing);
         // the error of the last attempt stands in the tile
         $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->settings($site))
             . Html::editor('name', 'Name of the site', '?page=edit&id=' . $site->id,

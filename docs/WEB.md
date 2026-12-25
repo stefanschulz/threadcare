@@ -21,7 +21,7 @@ Addresses are relative (`?page=...`), so no rewriting and no fixed directory is 
 
 The figures count sites (need attention: not fresh, or the update check incomplete) and pending updates. The filter is a group of radio buttons that `app.css` reads; it needs no script and is not remembered. A new filter needs its rule there.
 
-A tile shows the website with its version, PHP and the number of active extensions (all but the core). Newer versions stand beside the website and PHP, extension updates below, each with *patch*, *minor*, *major* or *unknown*. Below that stand errors, problems of the update check and, for a site that is not fresh, the time of the last successful read. Sites with problems come first, then those with the most updates.
+A tile shows the website with its version, PHP and the number of active extensions (all but the core). Newer versions stand beside the website and PHP, extension updates below, each with *patch*, *minor*, *major* or *unknown*. Below that stand errors, problems of the update check and, for a site that is not fresh, the time of the last successful read. Sites with problems come first, then those with the most updates. For a site whose automatic updates are on and that has updates pending, a row *Automatic* of the tile says when they run by themselves (in the time zone of *System > Automatic*, with the number of updates if the rules do not take all), or why none is coming.
 
 The hint beside PHP comes from php.net's list of supported releases, which the cron address fetches once a day (`data/php-releases.json`). Nothing about the sites is sent. *old* means that the branch of the site is no longer supported. ThreadCare cannot update PHP, and these hints are not counted as updates. Without the list there is no hint.
 

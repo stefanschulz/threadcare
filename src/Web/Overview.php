@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace ThreadCare\Web;
 
+use DateTimeImmutable;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Pairing;
+use ThreadCare\Rules\TimingStore;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
@@ -14,6 +16,7 @@ use ThreadCare\Update\Classifier;
 use ThreadCare\Update\Connectors;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Update\UpdateKind;
+use ThreadCare\Updating\NextRun;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\RunStore;
 
@@ -30,7 +33,7 @@ final class Overview
     ];
     private const SYSTEMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress'];
 
-    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null)
+    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null)
     {
     }
 
@@ -215,7 +218,8 @@ final class Overview
         $version = $inventory === null ? '–' : (self::SYSTEMS[$system] ?? $system) . ' ' . $inventory->version;
         $body = '<dl class="rows">' . self::row('Website', $version, $coreOffers)
             . self::row('PHP', $inventory->php ?? '–', $inventory === null ? [] : $this->releases->offers($inventory->php))
-            . self::row('Extensions', $inventory === null ? '–' : "$active active", []) . '</dl>';
+            . self::row('Extensions', $inventory === null ? '–' : "$active active", [])
+            . $this->coming($site, $now) . '</dl>';
         if ($extensions !== []) {
             usort($extensions, static fn (array $a, array $b): int => strnatcasecmp($a[0]->name, $b[0]->name));
             $body .= '<ul class="pending">' . implode('', array_map(self::extension(...), $extensions)) . '</ul>';
@@ -248,6 +252,33 @@ final class Overview
             . $update . '</div></article>';
 
         return ['name' => $site->name, 'rank' => $rank, 'tags' => $tags, 'pending' => $pending, 'major' => $major, 'html' => $html];
+    }
+
+    /** The row of a site with updates and rules that are on: when they run by themselves, or why not. */
+    private function coming(Site $site, int $now): string
+    {
+        $rules = $this->store->rules($site->id);
+        if (!$rules->on || $this->runs === null || $this->timing === null) {
+            return '';
+        }
+        $timing = $this->timing->load();
+        $next = NextRun::of($site, $rules, $this->store, $timing, $this->runs->of($site->id), $this->runs->blocking($site->id) !== null, $now);
+        if ($next->pending === 0) {
+            return '';
+        }
+        $row = static fn (string $value): string => '<div><dt>Automatic</dt>' . $value . '</div>';
+        if ($next->at === null) {
+            // a reason is a sentence: it takes the room of the offers, too
+            return $row('<dd class="why">' . Html::e(match (true) {
+                $next->hold !== null => $next->hold,
+                $next->taken === 0 => 'The rules take none of these.',
+                default => 'The window has no day.',
+            }) . '</dd>');
+        }
+        $when = $next->at === $now ? 'next cron call' : (new DateTimeImmutable("@{$next->at}"))->setTimezone($timing->zone())->format('Y-m-d H:i');
+        $part = $next->taken < $next->pending ? "{$next->taken} of {$next->pending}" : '';
+
+        return $row('<dd>' . Html::e($when) . '</dd><dd class="offers"><small>' . $part . '</small></dd>');
     }
 
     /** @param list<array{string, string}> $offers newer versions and what kind of step each is */

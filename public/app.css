@@ -180,6 +180,7 @@ button.tile.new { width: 100%; background: transparent; border: 1px solid var(--
 .rows { display: block; margin: .7rem 0 0; border-top: 1px solid var(--line); }
 .rows > div { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) auto; gap: .5rem; align-items: baseline; padding: .35rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .rows dt { color: var(--faint); font: 500 .7rem/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.rows dd.why { grid-column: 2 / -1; color: var(--muted); }
 .offers { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
 .offers > span, .pending li { display: grid; gap: .5rem; align-items: baseline; }
 .offers > span { grid-template-columns: auto 4.6rem; }

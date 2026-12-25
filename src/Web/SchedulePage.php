@@ -5,15 +5,13 @@ declare(strict_types=1);
 namespace ThreadCare\Web;
 
 use DateTimeImmutable;
-use ThreadCare\Rules\Planner;
 use ThreadCare\Rules\Rules;
 use ThreadCare\Rules\TimingStore;
-use ThreadCare\Rules\Verdict;
 use ThreadCare\Rules\Window;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
-use ThreadCare\Updating\Autopilot;
+use ThreadCare\Updating\NextRun;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\RunStore;
 
@@ -163,35 +161,16 @@ final class SchedulePage
         $rows = [];
         foreach ($this->store->all() as $site) {
             $rules = $this->store->rules($site->id);
-            $reading = $this->store->reading($site->id);
             $window = $timing->windowFor($rules);
             $runs = $this->runs->of($site->id);
-            $hold = Planner::hold($site, $rules, $reading, $this->runs->blocking($site->id) !== null, $now);
-            // not before the day after the last run by the rules
-            $free = $now;
             $last = null;
             foreach ($runs as $run) {
                 if ($run->byRules) {
-                    $free = max($free, $run->created + Autopilot::PAUSE);
                     $last ??= $run;
                 }
             }
-            $pending = 0;
-            $ready = 0;
-            $taken = 0;
-            $from = PHP_INT_MAX;
-            foreach ($reading->inventory === null ? [] : Planner::plan($reading->inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site) as $planned) {
-                $pending++;
-                if ($planned->verdict === Verdict::Take) {
-                    $ready++;
-                    $taken++;
-                } elseif ($planned->verdict === Verdict::Young) {
-                    $taken++;
-                    $from = min($from, $planned->from ?? $now);
-                }
-            }
-            // what is ready goes at the next window; if everything still waits, at the first window after the wait
-            $next = $hold === null && $taken > 0 ? $window->next($ready > 0 ? $free : max($free, $from), $timing->zone()) : null;
+            $coming = NextRun::of($site, $rules, $this->store, $timing, $runs, $this->runs->blocking($site->id) !== null, $now);
+            [$next, $hold, $pending, $taken] = [$coming->at, $coming->hold, $coming->pending, $coming->taken];
             $text = match (true) {
                 $next !== null => (new DateTimeImmutable("@$next"))->setTimezone($timing->zone())->format('Y-m-d H:i'),
                 $hold !== null => '<small>' . Html::e($hold) . '</small>',
