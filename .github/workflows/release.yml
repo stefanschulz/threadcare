@@ -78,6 +78,7 @@ jobs:
             ${{ runner.temp }}/release/threadcare-connector-joomla-*.zip
             ${{ runner.temp }}/release/threadcare-connector-wordpress-*.zip
             ${{ runner.temp }}/release/SHA256SUMS
+            ${{ runner.temp }}/release/extendant.json
             ${{ runner.temp }}/release-notes.md
           if-no-files-found: error
 
@@ -107,4 +108,5 @@ jobs:
             artifact/release/threadcare-connector-joomla-*.zip \
             artifact/release/threadcare-connector-wordpress-*.zip \
             artifact/release/SHA256SUMS \
+            artifact/release/extendant.json \
             --repo "$GITHUB_REPOSITORY" --title "ThreadCare $VERSION" --notes-file artifact/release-notes.md --verify-tag $PRE

@@ -15,7 +15,7 @@ use ThreadCare\Protocol\Inventory;
 /** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
 final class Collector
 {
-    private const VERSION = '0.2.3';
+    private const VERSION = '0.3.0';
     /** Seconds for which the result of the last search for updates is good enough. */
     private const CACHE = 3600;
 

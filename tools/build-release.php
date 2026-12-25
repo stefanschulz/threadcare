@@ -78,6 +78,7 @@ try {
             file_put_contents("$out/" . basename($name), $zip->contents($entry));
         }
     }
+    file_put_contents("$out/extendant.json", $releases->extendant());
     $sums = '';
     $names = array_merge(glob("$out/threadcare-*.zip") ?: [], is_file("$out/threadcare-install.php") ? ["$out/threadcare-install.php"] : []);
     sort($names);

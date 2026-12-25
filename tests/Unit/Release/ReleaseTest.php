@@ -101,6 +101,16 @@ final class ReleaseTest extends TestCase
         );
     }
 
+    public function testExtendantIsToldWhichArchiveIsWhich(): void
+    {
+        $json = $this->builder()->extendant();
+
+        self::assertSame(['type' => 'download', 'element' => 'threadcare', 'name' => 'ThreadCare', 'packages' => [
+            ['type' => 'joomla', 'element' => 'threadcare', 'version' => '1.2.3', 'zip' => 'threadcare-connector-joomla-1.2.3.zip', 'targetplatform' => '[56]\\..*'],
+            ['type' => 'wordpress', 'element' => 'threadcare-connector', 'version' => '4.5.6', 'zip' => 'threadcare-connector-wordpress-4.5.6.zip'],
+        ]], json_decode($json, true));
+    }
+
     public function testTheLauncherIsExecutableAndTheRestIsNot(): void
     {
         $manifest = Manifest::of(ZipReader::fromBytes($this->builder()->build('1.0.0')->bytes));

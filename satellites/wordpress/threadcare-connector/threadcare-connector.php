@@ -2,11 +2,12 @@
 /**
  * Plugin Name: ThreadCare Connector
  * Description: Lets ThreadCare read which updates are pending on this site. It installs them only if you allow it.
- * Version: 0.3.2
+ * Version: 0.4.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Stefan Schulz
  * License: GPL-3.0-or-later
+ * Update URI: https://www.the-loom.de/extensions/threadcare/wordpress/
  */
 
 declare(strict_types=1);
@@ -26,6 +27,19 @@ add_action('template_redirect', [ThreadCare\WordPress\Door::class, 'answer'], 0)
 // the same as part of the backend: there is_admin() is true from the start, and updaters that load only there are seen
 add_action('wp_ajax_threadcare', [ThreadCare\WordPress\Door::class, 'answerBackend']);
 add_action('wp_ajax_nopriv_threadcare', [ThreadCare\WordPress\Door::class, 'answerBackend']);
+// new versions of the connector come from the address of "Update URI" above, which WordPress 5.8 on asks through this filter
+add_filter('update_plugins_www.the-loom.de', static function ($update, $data, $file) {
+    if ($file !== plugin_basename(__FILE__)) {
+        return $update;
+    }
+    $response = wp_remote_get('https://www.the-loom.de/extensions/threadcare/wordpress/update.json');
+    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+        return $update;
+    }
+    $info = json_decode(wp_remote_retrieve_body($response), true);
+
+    return is_array($info) ? $info : $update;
+}, 10, 3);
 add_action('admin_menu', [ThreadCare\WordPress\Settings::class, 'register']);
 register_activation_hook(__FILE__, [ThreadCare\WordPress\Settings::class, 'activated']);
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), [ThreadCare\WordPress\Settings::class, 'links']);

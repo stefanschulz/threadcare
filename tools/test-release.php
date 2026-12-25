@@ -63,7 +63,7 @@ try {
     $connectors = array_map('basename', glob("$work/build1/threadcare-connector-*.zip") ?: []);
     check('the two connectors lie beside the package, with their sums', count($connectors) === 2 && array_filter($connectors, static fn (string $n): bool => !str_contains($sums, hash_file('sha256', "$work/build1/$n") . "  $n")) === []);
     if ($against !== null) {
-        foreach (["threadcare-$version.zip", 'threadcare-install.php', 'SHA256SUMS', ...$connectors] as $name) {
+        foreach (["threadcare-$version.zip", 'threadcare-install.php', 'SHA256SUMS', 'extendant.json', ...$connectors] as $name) {
             check("$name to publish is the one tested here", is_file("$against/$name") && is_file("$work/build1/$name") && hash_file('sha256', "$against/$name") === hash_file('sha256', "$work/build1/$name"));
         }
     }

@@ -74,6 +74,25 @@ final class ReleaseBuilder
         return new Package($manifest, $bytes, hash('sha256', $bytes));
     }
 
+    /**
+     * extendant.json, an attachment of the release beside the archives: it tells the website which of them is which, so that
+     * it can offer the connectors to the sites as updates.
+     */
+    public function extendant(): string
+    {
+        $packages = [];
+        foreach (array_keys($this->connectors()) as $name) {
+            if (preg_match('/^threadcare-connector-(joomla|wordpress)-(.+)\.zip$/D', $name, $match) !== 1) {
+                throw new PackageException("Not the archive of a connector: $name");
+            }
+            [, $system, $version] = $match;
+            $packages[] = ['type' => $system, 'element' => $system === 'joomla' ? 'threadcare' : 'threadcare-connector', 'version' => $version, 'zip' => $name]
+                + ($system === 'joomla' ? ['targetplatform' => '[56]\\..*'] : []);
+        }
+
+        return json_encode(['type' => 'download', 'element' => 'threadcare', 'name' => 'ThreadCare', 'packages' => $packages], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+    }
+
     /** @return array<string, string> the installable archives of the two connectors, by name */
     private function connectors(): array
     {
