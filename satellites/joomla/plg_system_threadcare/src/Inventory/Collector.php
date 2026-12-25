@@ -7,6 +7,7 @@ namespace ThreadCare\Joomla\Inventory;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Extension\ExtensionHelper;
 use Joomla\CMS\Factory;
+use Joomla\Component\Installer\Administrator\Helper\InstallerHelper;
 use Joomla\Database\DatabaseInterface;
 use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Component;
@@ -15,7 +16,7 @@ use ThreadCare\Protocol\Inventory;
 /** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
 final class Collector
 {
-    private const VERSION = '0.3.1';
+    private const VERSION = '0.4.0';
     /** Seconds for which the result of the last search for updates is good enough. */
     private const CACHE = 3600;
 
@@ -48,6 +49,15 @@ final class Collector
             }
         }
 
+        // a paid extension's download key is kept with its update site
+        $keys = [];
+        $query = 'SELECT x.extension_id, s.extra_query FROM #__update_sites_extensions x INNER JOIN #__update_sites s ON s.update_site_id = x.update_site_id';
+        foreach ($db->setQuery($query)->loadObjectList() as $row) {
+            if ((string) $row->extra_query !== '') {
+                $keys[(int) $row->extension_id] = (string) $row->extra_query;
+            }
+        }
+
         $components = [new Component('core', 'joomla', 'Joomla', JVERSION, $core, true)];
         $query = 'SELECT extension_id, name, type, element, folder, client_id, enabled, manifest_cache FROM #__extensions';
         foreach ($db->setQuery($query)->loadObjectList() as $row) {
@@ -62,7 +72,8 @@ final class Collector
                 mb_substr((string) ($manifest->name ?? $row->name), 0, 200),
                 mb_substr((string) ($manifest->version ?? ''), 0, 100),
                 $offers[(int) $row->extension_id] ?? null,
-                (bool) $row->enabled
+                (bool) $row->enabled,
+                !isset($offers[(int) $row->extension_id]) || $this->obtainable($row, $keys[(int) $row->extension_id] ?? '')
             );
         }
 
@@ -83,6 +94,15 @@ final class Collector
             // Joomla 5.4 and later can update the core by itself
             version_compare(JVERSION, '5.4', '>=') && (bool) ComponentHelper::getParams('com_joomlaupdate')->get('autoupdate')
         );
+    }
+
+    /** The rule of Joomla's own update list: an extension that takes a download key and has none cannot be fetched. */
+    private function obtainable(object $extension, string $extraQuery): bool
+    {
+        $extension->extra_query = $extraQuery;
+        $key = InstallerHelper::getDownloadKey($extension);
+
+        return !$key['supported'] || $key['valid'];
     }
 
     private function model(string $component): object

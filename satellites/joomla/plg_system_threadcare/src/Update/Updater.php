@@ -207,6 +207,9 @@ final class Updater
         $language->load('com_installer', JPATH_ADMINISTRATOR);
         $before = \count($app->getMessageQueue());
         $result = false;
+        // Joomla says this in the language of the site: its text up to the address it fills in
+        $failed = explode('%', $language->_('COM_INSTALLER_PACKAGE_DOWNLOAD_FAILED'))[0];
+        $noPackage = false;
         try {
             $db = Factory::getContainer()->get(DatabaseInterface::class);
             $extension = $this->extensionId($job->component);
@@ -221,7 +224,11 @@ final class Updater
             $job->say($e->getMessage());
         }
         foreach (\array_slice($app->getMessageQueue(), $before) as $message) {
+            $noPackage = $noPackage || ($failed !== '' && strpos((string) $message['message'], $failed) === 0);
             $job->say(html_entity_decode(strip_tags((string) $message['message']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+        if ($noPackage) {
+            $job->say('The package could not be downloaded.');
         }
         $version = $this->installed($job->component);
         $job->end($result && $version === $job->to ? Job::DONE : Job::FAILED, time(), $version);
