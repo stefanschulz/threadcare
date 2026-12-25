@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+ThreadCare says when a newer version of it exists, and can fetch it itself.
+
+### Changes
+
+- The overview and *System > Update* say when a newer release exists. An installation asks GitHub once a day, from its cron calls; nothing about it or its sites is sent.
+- *System > Update* gets a button that downloads that release. It is used only if its signature fits the key that came with ThreadCare; switching to it stays a step of its own.
+- A package uploaded by hand needs its signature (`threadcare-X.Y.Z.zip.sig`) too, instead of the SHA-256. The command line still takes the SHA-256.
+
 ## [1.2.0]
 
 The connectors are ready to be updated like other extensions, and show the pairing string with a button that copies it.

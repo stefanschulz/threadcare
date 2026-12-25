@@ -65,7 +65,19 @@ The command line has the same steps: `php bin/threadcare self-update <package> -
 
 ### 2.8 What this stage does not do
 
-No fetching from GitHub, no hint that a new version exists, no automatic update. No signed packages. The connectors on managed sites are not touched: they are installed and replaced by hand there, from `connectors/` of the package (INSTALL.md says so, and the release notes when one changes). The Update page does not show their versions yet. No Windows host, no host without write access to its own files (the update says why it cannot run).
+No automatic update. (The hint, fetching from GitHub and signed packages were left out here and added later, 2.9.) The connectors on managed sites are not touched: they are installed and replaced by hand there, from `connectors/` of the package (INSTALL.md says so, and the release notes when one changes). The Update page does not show their versions yet. No Windows host, no host without write access to its own files (the update says why it cannot run).
+
+### 2.9 A newer release: the hint, and fetching it (added after 1.2.0)
+
+Uploading by hand meant downloading the package from GitHub only to upload it again.
+
+- **The hint.** An installation asks `api.github.com` for the latest release (no drafts, no pre-releases) once a day, from a cron call, and shows a newer version on the overview and on *System > Update*. Only the tag is read.
+- **Fetching.** *Get X.Y.Z* asks for password and second factor like an upload, downloads `threadcare-X.Y.Z.zip` and `.zip.sig` from addresses ThreadCare makes itself, over https only, and then goes the way of an uploaded package.
+- **Uploading** asks for the signature as well, in place of the SHA-256: with the sum alone, whoever takes over the GitHub account could still hand the person a package with a fitting sum. A build without a public key keeps the sum.
+- **The way out** is file access, which can change anything anyway: the command line takes the SHA-256 without a signature, and a lost key is replaced by writing the new public key over `release-key.pem` of the running release (INSTALL.md). The version inside must be the one asked for.
+- **The signature** (ECDSA P-384) is what makes this safe enough: ThreadCare holds the secrets of every site, and a sum from the same page as the file proves nothing if that page is taken over. The private key is neither on GitHub nor on a web server; the public one is `src/Release/release-key.pem`. Without that file there is no button and no check. Nothing is installed without the person.
+- **By the maintainer**, once: `php tools/signing-key.php <file outside the repository>`, and commit the public key. After each release: `php tools/sign-release.php <private key> X.Y.Z`, which downloads the package with `gh`, signs it and attaches the signature. Until then the release is announced but the web pages accept it neither way. Sign only a release you made yourself: the signature says that you vouch for it, and the tool does not compare the package with the sources.
+- A lost or leaked key needs a new one; see the way out above. `tools/test-release.php` does the same with a key of its own, so the release is tested signed although the workflow has no private key.
 
 ## 3. Test strategy
 

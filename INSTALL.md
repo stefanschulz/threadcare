@@ -97,13 +97,18 @@ On the page *System*, part *Mail*: recipient, sender, daily or weekly, and `mail
 
 ## 7. A new version of ThreadCare
 
-ThreadCare never looks for a new version and never fetches one. You do:
+The overview and *System > Update* say when a newer release exists; an installation asks GitHub once a day, from its cron calls. Nothing is installed by itself. Read the notes of the release first. Then either press *Get X.Y.Z* on *System > Update* (password and code; the download is used only if its signature fits) and go on with step 4, or do it by hand:
 
-1. Download `threadcare-X.Y.Z.zip` and note its SHA-256 from `SHA256SUMS` on the page of the release. Read the notes of the release first.
-2. *System > Update*: upload the file (or put it into `<home>/updates/` by FTP if it is larger than the host's upload limit), type the SHA-256, enter your password and a code of the second factor. This is asked again on purpose: a stolen login alone cannot put code on the host.
-3. The package is checked against the sum and against its own list of files, and unpacked in steps. Nothing is running from it yet; the page says when it is ready.
+1. Download `threadcare-X.Y.Z.zip` and `threadcare-X.Y.Z.zip.sig` from the page of the release. 
+2. *System > Update*: upload the package and its signature `threadcare-X.Y.Z.zip.sig` (or put both into `<home>/updates/` by FTP if the package is larger than the host's upload limit), enter your password and a code of the second factor. This is asked again on purpose: a stolen login alone cannot put code on the host.
+3. The package is checked against its signature and against its own list of files, and unpacked in steps. Nothing is running from it yet; the page says when it is ready.
 4. *Switch to X.Y.Z* replaces the running version. ThreadCare copies its small state files, switches, and asks its own address, with a one-time token, whether the new version answers. If it does not, the old version and the data are put back by themselves, and the page says so. A host that cannot reach its own address needs the box *Do not start the new version to check it*; then you look at the page yourself.
 5. The previous release stays on the host. Older ones are removed: two are kept.
+
+**A release without a signature, or a lost key.** The signature protects the way through the web pages, where a login would otherwise be enough. Who can write files on the host, or has a shell, is not held back by it:
+
+- With a shell: `bin/threadcare self-update` takes the SHA-256 from `SHA256SUMS`, without a signature (below).
+- With FTP, after the maintainer made a new key: replace `<home>/releases/<version>/src/Release/release-key.pem` of the running release by the new public key. Releases signed with the new key are accepted from then on. Do the same at once if a private key was stolen.
 
 The switch waits while the cron address is at work and while an update of a site is going on; try again in a minute. Your data is not part of a release and is not replaced. A package that is older than what runs, whose data format is older than your data, or whose path leaves the release is refused; going back to an older package needs the box that says so.
 

@@ -245,8 +245,23 @@ try {
     @mkdir("$newHome/data/sites");
     file_put_contents("$newHome/data/sites/marker.txt", 'kept');
 
+    // a key of this test in place of the one of the maintainer, the way a lost key is replaced by FTP
+    $config = "$work/openssl.cnf";
+    file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n");
+    $options = ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1', 'config' => $config];
+    $pair = openssl_pkey_new($options);
+    openssl_pkey_export($pair, $private, null, $options);
+    $public = openssl_pkey_get_details($pair)['key'];
+    $trust = static function () use ($newHome, $public): void {
+        foreach (glob("$newHome/releases/*/src/Release") ?: [] as $folder) {
+            file_put_contents("$folder/release-key.pem", $public);
+        }
+    };
+    $signature = ThreadCare\Release\Signature::sign((string) file_get_contents($package), $private);
+    $trust();
+
     $cookie = $csrf = '';
-    $browse = static function (string $path, ?array $fields = null, ?string $upload = null) use ($port, &$cookie, &$csrf): array {
+    $browse = static function (string $path, ?array $fields = null, ?string $upload = null, ?string $signed = null) use ($port, &$cookie, &$csrf): array {
         $http = ['ignore_errors' => true, 'timeout' => 60, 'follow_location' => 0, 'header' => "Cookie: $cookie\r\n"];
         if ($fields !== null) {
             $fields += ['csrf' => $csrf];
@@ -260,7 +275,11 @@ try {
                 foreach ($fields as $name => $value) {
                     $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
                 }
-                $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"package\"; filename=\"p.zip\"\r\nContent-Type: application/zip\r\n\r\n" . file_get_contents($upload) . "\r\n--tc-test--\r\n";
+                $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"package\"; filename=\"p.zip\"\r\nContent-Type: application/zip\r\n\r\n" . file_get_contents($upload) . "\r\n";
+                if ($signed !== null) {
+                    $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"signature\"; filename=\"p.sig\"\r\nContent-Type: application/octet-stream\r\n\r\n$signed\r\n";
+                }
+                $http['content'] .= "--tc-test--\r\n";
             }
         }
         $body = (string) @file_get_contents('http://127.0.0.1:' . ($port + 1) . '/' . $path, false, stream_context_create(['http' => $http]));
@@ -294,13 +313,13 @@ try {
     $browse('', ['code' => $codes[0]]);
     [$page] = $browse($at);
     check('System has the page for updates', str_contains($page, 'Verify the package'));
-    $begin = ['step' => 'begin', 'sha256' => $sum, 'password' => $password];
-    [$page] = $browse($at, ['password' => 'not the password', 'code' => $codes[1]] + $begin, $package);
+    $begin = ['step' => 'begin', 'password' => $password];
+    [$page] = $browse($at, ['password' => 'not the password', 'code' => $codes[1]] + $begin, $package, $signature);
     check('a session without the password begins no update', str_contains($page, 'password or the code is not right') && !is_file("$newHome/updates/state.json"));
-    [$page] = $browse($at, ['code' => $codes[1], 'sha256' => str_repeat('0', 64)] + $begin, $package);
-    check('a wrong sum is refused', str_contains($page, 'does not have this SHA-256') && Home::active($newHome) === $version);
-    [, $status] = $browse($at, ['code' => $codes[2]] + $begin, $package);
-    check('an uploaded package with its sum is taken', str_contains($status, ' 303'), $status);
+    [$page] = $browse($at, ['code' => $codes[1]] + $begin, $package, ThreadCare\Release\Signature::sign('something else', $private));
+    check('a wrong signature is refused', str_contains($page, 'signature does not fit') && Home::active($newHome) === $version);
+    [, $status] = $browse($at, ['code' => $codes[2]] + $begin, $package, $signature);
+    check('an uploaded package with its signature is taken', str_contains($status, ' 303'), $status);
     check('nothing is switched before the person says so', Home::active($newHome) === $version);
     $page = $unpackAndApply();
     check('the switch checks itself over the web and is done', str_contains($page, "ThreadCare $next is in place") && Home::active($newHome) === $next, substr(strip_tags($page), -300));
@@ -326,7 +345,9 @@ try {
     }
     $writer->addFile(Manifest::FILE, (new Manifest($broken, 1, $list))->toJson());
     file_put_contents("$newHome/updates/threadcare-$broken.zip", $writer->bytes());
-    [, $status] = $browse($at, ['step' => 'begin', 'file' => "threadcare-$broken.zip", 'sha256' => (string) hash_file('sha256', "$newHome/updates/threadcare-$broken.zip"), 'password' => $password, 'code' => $codes[3]]);
+    file_put_contents("$newHome/updates/threadcare-$broken.zip.sig", ThreadCare\Release\Signature::sign($writer->bytes(), $private));
+    $trust();
+    [, $status] = $browse($at, ['step' => 'begin', 'file' => "threadcare-$broken.zip", 'password' => $password, 'code' => $codes[3]]);
     check('a package from the updates directory is taken', str_contains($status, ' 303'), $status);
     $page = $unpackAndApply();
     check('a version that does not answer is rolled back by itself', str_contains($page, 'did not answer') && Home::active($newHome) === $next, substr(strip_tags($page), -300));

@@ -33,7 +33,7 @@ final class Overview
     ];
     private const SYSTEMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress'];
 
-    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null)
+    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null, private readonly ?string $newer = null)
     {
     }
 
@@ -65,7 +65,7 @@ final class Overview
         // what needs a look first, then the most to do
         usort($tiles, static fn (array $a, array $b): int => [$a['rank'], -$a['pending']] <=> [$b['rank'], -$b['pending']] ?: strnatcasecmp($a['name'], $b['name']));
 
-        $body = Html::notice($flash, 'ok') . ($lastCall === null
+        $body = Html::notice($flash, 'ok') . ($this->newer === null ? '' : '<p class="notice warning">ThreadCare ' . Html::e($this->newer) . ' is available: <a href="?page=system&amp;part=update">update</a>.</p>') . ($lastCall === null
             ? '<p class="notice warning">The sites are not read by themselves yet: set up the <a href="?page=system&amp;part=cron">cron address</a>.</p>'
             : '<p class="hint">Last cron call ' . self::ago($now - $lastCall) . '</p>');
         if ($tiles === []) {

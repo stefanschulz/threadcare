@@ -10,6 +10,8 @@ use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Site\SiteStore;
+use ThreadCare\Release\Home;
+use ThreadCare\Update\NewestRelease;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Updating\Autopilot;
 use ThreadCare\Updating\Backups;
@@ -52,6 +54,10 @@ final class Tick
         // the PHP releases, for the hints in the overview; it gives up after 5 seconds
         if ($budget - (microtime(true) - $start) >= $budget / 2) {
             (new PhpReleases($this->data))->refresh(time());
+            // and the newest ThreadCare, where this one is updated from releases
+            if (Home::isInstalled()) {
+                (new NewestRelease($this->data))->refresh(time());
+            }
         }
         // mail only while there is time for it; otherwise a later call with less to read sends it
         $remaining = $budget - (microtime(true) - $start);

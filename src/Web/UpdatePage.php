@@ -9,9 +9,12 @@ use ThreadCare\Auth\AccountStore;
 use ThreadCare\Auth\RecoveryCodes;
 use ThreadCare\Auth\TwoFactorStore;
 use ThreadCare\Core\Version;
+use ThreadCare\Release\Fetch;
 use ThreadCare\Release\HealthCheck;
 use ThreadCare\Release\PackageException;
 use ThreadCare\Release\SelfUpdate;
+use ThreadCare\Release\Signature;
+use ThreadCare\Update\NewestRelease;
 
 /**
  * System > Update: another release of ThreadCare from a file the person brings (docs/PHASE4.md 2.5). A release is code that will
@@ -27,6 +30,7 @@ final class UpdatePage
         private readonly ?string $home,
         private readonly Request $request,
         private readonly string $csrf,
+        private readonly string $publicKey = Signature::PUBLIC_KEY,
     ) {
     }
 
@@ -58,7 +62,17 @@ final class UpdatePage
         switch ($this->request->post('step')) {
             case 'begin':
                 $this->confirm();
-                $update->prepare($this->package($update), (string) $this->request->post('sha256'), $this->request->post('downgrade') !== null);
+                $package = $this->package($update);
+                // where there is a key, only a signed package comes in through the web; without one the sum is what there is
+                $sum = is_file($this->publicKey)
+                    ? Signature::sumOf($package, $this->request->files['signature'] ?? "$package.sig", (string) file_get_contents($this->publicKey))
+                    : (string) $this->request->post('sha256');
+                $update->prepare($package, $sum, $this->request->post('downgrade') !== null);
+                $this->activity()->record('self-update.staged', 'admin', $this->request->remoteAddress);
+                break;
+            case 'fetch':
+                $this->confirm();
+                $this->fetch($update);
                 $this->activity()->record('self-update.staged', 'admin', $this->request->remoteAddress);
                 break;
             case 'continue':
@@ -87,6 +101,26 @@ final class UpdatePage
     private function activity(): ActivityLog
     {
         return new ActivityLog($this->data . '/activity.log');
+    }
+
+    /** Gets the newest release with its signature and prepares it like an uploaded package. */
+    private function fetch(SelfUpdate $update): void
+    {
+        $version = (new NewestRelease($this->data))->newer(Version::CURRENT);
+        if ($version === null || !is_file($this->publicKey)) {
+            throw new PackageException('There is nothing to fetch.');
+        }
+        $target = $this->data . '/threadcare-fetched.zip';
+        try {
+            (new Fetch((string) file_get_contents($this->publicKey)))->package($version, $target);
+            // an older package is signed too: what arrived must be the version that was asked for
+            if ($update->prepare($target, (string) hash_file('sha256', $target)) !== $version) {
+                $update->cancel();
+                throw new PackageException('The package is of another version than was asked for. It was not used.');
+            }
+        } finally {
+            @unlink($target);
+        }
     }
 
     /** Throws unless the form carries the password and a code of the second factor. */
@@ -154,11 +188,23 @@ final class UpdatePage
         foreach ($update->packages() as $name) {
             $options .= '<option>' . Html::e($name) . '</option>';
         }
-        $html = '<p>This is ThreadCare ' . Html::e(Version::CURRENT) . '. It does not look for new versions: download <code>threadcare-X.Y.Z.zip</code> from the page of the release, and copy the SHA-256 shown there.</p>'
+        $newer = (new NewestRelease($this->data))->newer(Version::CURRENT);
+        $html = '<p>This is ThreadCare ' . Html::e(Version::CURRENT) . '.' . ($newer === null ? '' : ' <strong>ThreadCare ' . Html::e($newer) . ' is available.</strong>') . '</p>';
+        if ($newer !== null && is_file($this->publicKey)) {
+            $html .= '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="fetch">'
+                . '<p>ThreadCare downloads the release from GitHub and uses it only if its signature fits. You switch to it afterwards.</p>'
+                . $again . '<button data-busy="Downloading…">Get ' . Html::e($newer) . '</button></form><h2>By hand</h2>';
+        }
+        $signed = is_file($this->publicKey);
+        $html .= ($signed
+                ? '<p>Download <code>threadcare-X.Y.Z.zip</code> and <code>threadcare-X.Y.Z.zip.sig</code> from the page of the release. Only a signed package is accepted here.</p>'
+                : '<p>Download <code>threadcare-X.Y.Z.zip</code> from the page of the release, and copy the SHA-256 shown there.</p>')
             . '<form method="post" class="card" enctype="multipart/form-data">' . $token . '<input type="hidden" name="step" value="begin">'
             . '<label>The package (this host accepts uploads up to ' . Html::e((string) ini_get('upload_max_filesize')) . ')<input type="file" name="package" accept=".zip"></label>'
             . ($options === '' ? '<p>Or put the file into <code>' . Html::e($home) . '/updates/</code> and reload this page.</p>' : '<label>Or a file from <code>' . Html::e($home) . '/updates/</code><select name="file"><option value="">-</option>' . $options . '</select></label>')
-            . '<label>SHA-256<input name="sha256" required maxlength="80" autocomplete="off" spellcheck="false"></label>'
+            . ($signed
+                ? '<label>Its signature' . ($options === '' ? '' : ' (not needed if the <code>.sig</code> file lies beside the package in <code>updates/</code>)') . '<input type="file" name="signature" accept=".sig"></label>'
+                : '<label>SHA-256<input name="sha256" required maxlength="80" autocomplete="off" spellcheck="false"></label>')
             . '<label class="check"><input type="checkbox" name="downgrade" value="1"> It may be older than what runs now</label>'
             . $again . '<button>Verify the package</button></form>';
         $previous = $update->previous();
