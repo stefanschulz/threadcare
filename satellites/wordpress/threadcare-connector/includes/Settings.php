@@ -46,6 +46,23 @@ final class Settings
         return '<a href="' . esc_url(admin_url('options-general.php?page=threadcare')) . '">' . esc_html($text) . '</a>';
     }
 
+    /** The pairing string as code, with a button that copies it. */
+    private static function copyable(string $text): string
+    {
+        return '<div style="display:flex;align-items:flex-start;gap:8px;max-width:50em;padding:10px 10px 10px 12px;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.4);border-radius:4px">'
+            . '<code id="threadcare-pairing" style="flex:1;min-width:0;padding:0;background:none;color:inherit;word-break:break-all;user-select:all">' . esc_html($text) . '</code>'
+            . '<button type="button" id="threadcare-copy" class="button-link" title="Copy" aria-label="Copy the pairing string" style="display:inline-flex;text-decoration:none">'
+            . '<span class="dashicons dashicons-admin-page" aria-hidden="true"></span></button></div>'
+            . '<p id="threadcare-copied" role="status" class="screen-reader-text"></p>'
+            // the clipboard API is there over https only; the older way does elsewhere
+            . '<script>(function(){var b=document.getElementById("threadcare-copy"),s=document.getElementById("threadcare-pairing"),'
+            . 'i=b.firstChild,done=function(){i.className="dashicons dashicons-yes";document.getElementById("threadcare-copied").textContent="Copied";'
+            . 'setTimeout(function(){i.className="dashicons dashicons-admin-page";},2000);},'
+            . 'old=function(){var r=document.createRange();r.selectNodeContents(s);var g=window.getSelection();g.removeAllRanges();g.addRange(r);'
+            . 'if(document.execCommand("copy")){done();}};'
+            . 'b.addEventListener("click",function(){if(navigator.clipboard){navigator.clipboard.writeText(s.textContent).then(done,old);}else{old();}});}());</script>';
+    }
+
     public static function register(): void
     {
         add_options_page('ThreadCare', 'ThreadCare', 'manage_options', 'threadcare', [self::class, 'page']);
@@ -76,7 +93,7 @@ final class Settings
         if ($paired) {
             $string = Pairing::encode(home_url('/?threadcare=1'), $secret);
             echo '<p>Paste this pairing string into ThreadCare. Keep it secret.</p>'
-                . '<textarea class="large-text code" rows="4" readonly onclick="this.select()">' . esc_textarea($string) . '</textarea>'
+                . self::copyable($string)
                 . '<p>Fingerprint: <code>' . esc_html(Pairing::fingerprint($secret)) . '</code></p>';
         } else {
             echo '<p>Pairing is off: the connector answers nobody.</p>';
