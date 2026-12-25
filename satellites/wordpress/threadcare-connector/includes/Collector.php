@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 /** Reads what is installed and what WordPress's own update check offers (docs/PHASE0.md, spike 3). */
 final class Collector
 {
-    private const VERSION = '0.5.0';
+    private const VERSION = '0.5.1';
     /** Seconds after which the backend's own search for plugins and themes is made again. */
     private const FRESH = 3600;
     private const SEARCHED = 'threadcare_searched';

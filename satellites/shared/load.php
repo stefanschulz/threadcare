@@ -4,6 +4,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/Addresses.php';
 require_once __DIR__ . '/Base64Url.php';
 require_once __DIR__ . '/ReplayStore.php';
 require_once __DIR__ . '/Signature.php';

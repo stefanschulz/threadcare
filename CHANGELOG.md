@@ -5,6 +5,7 @@
 ### Changes
 
 - *System > Update* has a button that asks GitHub for a newer version at once, and says when it was last asked.
+- Addresses in the messages of a site are cut down to their host, as a download key or licence can be part of them. Joomla connector 0.3.1 and WordPress connector 0.5.1 do it on the site; ThreadCare does it too with what older connectors send. What a history already holds stays as it is.
 
 ## [1.4.0]
 

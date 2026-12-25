@@ -82,7 +82,7 @@ final class Job
     public function say(string $message): void
     {
         if (count($this->messages) < self::MAX_MESSAGES) {
-            $this->messages[] = substr($message, 0, 500);
+            $this->messages[] = substr(Addresses::shorten($message), 0, 500);
         }
     }
 

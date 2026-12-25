@@ -69,7 +69,7 @@ final class Inventory
         $this->maxExecutionTime = $maxExecutionTime;
         $this->components = $components;
         $this->checkedAt = $checkedAt;
-        $this->problems = $problems;
+        $this->problems = array_map([Addresses::class, 'shorten'], $problems);
         $this->backend = $backend;
         $this->allows = $allows;
         $this->automatic = $automatic;
