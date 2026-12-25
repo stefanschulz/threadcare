@@ -7,7 +7,7 @@ The connectors name the address their new versions will come from.
 ### Changes
 
 - Joomla connector 0.3.0 and WordPress connector 0.4.0 look for updates of themselves at www.the-loom.de. Until that address serves them, they find none. They have to be installed once more by hand on every site.
-- WordPress connector 0.4.0 shows the pairing string as code, with a button that copies it.
+- Joomla connector 0.3.0 and WordPress connector 0.4.0 show the pairing string as code, with a button that copies it.
 
 ## [1.1.0]
 
