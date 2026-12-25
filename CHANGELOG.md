@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.4.1]
+
+Download keys no longer travel in the messages of a site, and a newer version can be asked for at once.
+
 ### Changes
 
 - *System > Update* has a button that asks GitHub for a newer version at once, and says when it was last asked.
