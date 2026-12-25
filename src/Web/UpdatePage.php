@@ -112,9 +112,9 @@ final class UpdatePage
         }
         $target = $this->data . '/threadcare-fetched.zip';
         try {
-            (new Fetch((string) file_get_contents($this->publicKey)))->package($version, $target);
+            $sum = (new Fetch((string) file_get_contents($this->publicKey)))->package($version, $target);
             // an older package is signed too: what arrived must be the version that was asked for
-            if ($update->prepare($target, (string) hash_file('sha256', $target)) !== $version) {
+            if ($update->prepare($target, $sum) !== $version) {
                 $update->cancel();
                 throw new PackageException('The package is of another version than was asked for. It was not used.');
             }

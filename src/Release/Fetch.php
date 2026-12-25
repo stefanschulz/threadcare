@@ -21,8 +21,8 @@ final class Fetch
     {
     }
 
-    /** Writes the verified package to $target. */
-    public function package(string $version, string $target): void
+    /** Writes the verified package to $target and returns the SHA-256 of the bytes that were checked. */
+    public function package(string $version, string $target): string
     {
         if (!Manifest::isVersion($version)) {
             throw new PackageException('That is not a version.');
@@ -36,6 +36,8 @@ final class Fetch
         if (file_put_contents($target, $package) !== strlen($package)) {
             throw new PackageException("Cannot write $target");
         }
+
+        return hash('sha256', $package);
     }
 
     private function get(string $url): string

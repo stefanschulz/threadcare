@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+A release is signed only after it was compared with the sources.
+
+### Changes
+
+- `tools/sign-release.php` builds the package from the tag and signs only if the one on GitHub is the same, byte for byte.
+- A release stays a draft until it is signed, so that no installation is told of a version that its web pages would refuse.
+- The fetched package is used by the sum of the very bytes whose signature was checked.
+
 ## [1.3.0]
 
 ThreadCare says when a newer version of it exists, and can fetch it itself.

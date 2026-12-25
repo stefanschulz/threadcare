@@ -109,4 +109,6 @@ jobs:
             artifact/release/threadcare-connector-wordpress-*.zip \
             artifact/release/SHA256SUMS \
             artifact/release/extendant.json \
-            --repo "$GITHUB_REPOSITORY" --title "ThreadCare $VERSION" --notes-file artifact/release-notes.md --verify-tag $PRE
+            --repo "$GITHUB_REPOSITORY" --title "ThreadCare $VERSION" --notes-file artifact/release-notes.md --verify-tag --draft $PRE
+          # a draft, so that no installation hears of a release that its web pages would refuse (docs/PHASE4.md 2.9)
+          echo "The release is a draft until it is signed: \`php tools/sign-release.php <private key> $VERSION\`" >> "$GITHUB_STEP_SUMMARY"

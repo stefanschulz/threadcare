@@ -28,9 +28,10 @@ final class FetchTest extends TestCase
         [$private, $public] = self::key();
         $files = self::files('the package', Signature::sign('the package', $private));
 
-        (new Fetch($public, static fn (string $url): string => $files[basename($url)]))->package('1.3.0', $this->target);
+        $sum = (new Fetch($public, static fn (string $url): string => $files[basename($url)]))->package('1.3.0', $this->target);
 
         self::assertSame('the package', file_get_contents($this->target));
+        self::assertSame(hash('sha256', 'the package'), $sum);
     }
 
     public function testRefusesAChangedPackageAndAnotherKey(): void
