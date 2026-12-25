@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.3.0]
+
 ThreadCare says when a newer version of it exists, and can fetch it itself.
 
 ### Changes
