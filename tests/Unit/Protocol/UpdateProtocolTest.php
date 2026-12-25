@@ -117,4 +117,16 @@ final class UpdateProtocolTest extends TestCase
         self::assertSame('report', $read(['allows' => 'all of it'])->allows);
         self::assertStringContainsString('"allows":"small","automatic":false,', $read(['allows' => 'small', 'automatic' => false])->toJson());
     }
+
+    public function testANewerVersionThanTheOfferedOneHasArrived(): void
+    {
+        $job = new Job(str_repeat('a', 16), 'extension', 'plugin:system:x:0', '0.3.0', '0.3.1');
+
+        self::assertFalse($job->reached('0.3.0'));
+        self::assertFalse($job->reached(''));
+        self::assertTrue($job->reached('0.3.1'));
+        self::assertSame([], $job->messages);
+        self::assertTrue($job->reached('0.4.0'));
+        self::assertSame(['Installed 0.4.0, which is newer than the 0.3.1 that was offered.'], $job->messages);
+    }
 }

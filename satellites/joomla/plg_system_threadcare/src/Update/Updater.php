@@ -231,7 +231,7 @@ final class Updater
             $job->say('The package could not be downloaded.');
         }
         $version = $this->installed($job->component);
-        $job->end($result && $version === $job->to ? Job::DONE : Job::FAILED, time(), $version);
+        $job->end($result && $job->reached((string) $version) ? Job::DONE : Job::FAILED, time(), $version);
         $this->busy = false;
         $this->store->save($job);
     }

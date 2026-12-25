@@ -156,7 +156,7 @@ final class Updater
         }
         $version = $this->installed($job);
         // a translation has no version of its own to read
-        $done = !empty($result) && !$result instanceof \WP_Error && ($job->kind === 'translation' || $version === $job->to);
+        $done = !empty($result) && !$result instanceof \WP_Error && ($job->kind === 'translation' || ($job->kind === 'core' ? $version === $job->to : $job->reached((string) $version)));
         if ($done && $job->kind === 'core') {
             $job->step = 'database';
         } else {

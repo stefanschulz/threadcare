@@ -340,7 +340,7 @@ final class Runner
             }
             $c = self::component($reading, $item);
             // a translation that is installed is not listed any more
-            if (($c !== null && $c->installed === $item->to && $c->offered === null) || ($c === null && $item->kind === 'translation')) {
+            if (($c !== null && version_compare($c->installed, $item->to, '>=') && $c->offered === null) || ($c === null && $item->kind === 'translation')) {
                 $item->end(Item::DONE, 'Installed along with another update.');
             }
         }

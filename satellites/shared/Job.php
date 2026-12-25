@@ -79,6 +79,22 @@ final class Job
     }
 
     /** Keeps a message of an updater, cut to what can be sent. */
+    /**
+     * Whether the update brought what was offered. The system asks its update server again when it installs, so what
+     * arrives can be newer than what was offered; that counts, and is said.
+     */
+    public function reached(string $installed): bool
+    {
+        if ($installed === '' || version_compare($installed, $this->to, '<')) {
+            return false;
+        }
+        if (version_compare($installed, $this->to, '>')) {
+            $this->say("Installed $installed, which is newer than the $this->to that was offered.");
+        }
+
+        return true;
+    }
+
     public function say(string $message): void
     {
         if (count($this->messages) < self::MAX_MESSAGES) {

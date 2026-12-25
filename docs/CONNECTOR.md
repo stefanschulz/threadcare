@@ -98,7 +98,8 @@ The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on ans
 2. ThreadCare unpacks it with `administrator/components/com_joomlaupdate/extract.php` next to the paired address (`startExtract`, `stepExtract` until done, `finalizeUpdate`), as Joomla's automated update does it (`src/Remote/JoomlaExtraction.php`). The site gives no address.
 3. `status` then runs the new code: database changes and clean-up. Asked earlier, it answers `running` and does nothing; after an hour without extraction the job fails and `update.php` is removed.
 
-- A job id runs **once**. `update` with a known id only answers what became of it.
+- An update of an extension, plugin or theme is done when the system reports success and at least the offered version is installed: the system asks its update server again when it installs, which may have a newer one by then. The limit of *small updates* is checked against the offered version.
+- A job id runs once. `update` with a known id only answers what became of it.
 - One job runs at a time. A job without an end stays `running`; after an hour it no longer keeps others from starting. ThreadCare counts an update that did not report its end as failed.
 - `status` runs the next step of a job that has several. A `status` for an unknown id is answered as `refused`.
 - **The site sets the limit:** with `small`, only patch and minor updates run; what cannot be classified waits, like a major update. The site classifies with the same code as ThreadCare (`satellites/shared/Classification.php`).

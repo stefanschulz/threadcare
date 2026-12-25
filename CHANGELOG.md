@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- An update that brought a newer version than the offered one was reported as failed, and blocked the site. It counts as done now, and the messages say which version arrived (connectors: WordPress 0.6.1, Joomla 0.4.1).
+
 ## [1.5.0]
 
 An update whose package cannot be had, mostly for want of a licence or download key, is marked and counted apart, and no rule takes it.
