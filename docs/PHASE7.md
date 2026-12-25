@@ -1,6 +1,6 @@
 # Stage 7: updates whose package cannot be had
 
-Status: planned (2026-12-25); the decisions of section 6 are taken. Package 1 (the flag) is built.
+Status: planned (2026-12-25); the decisions of section 6 are taken. Packages 1 (the flag) and 2 (runs) are built.
 
 ThreadCare says beforehand that an offered update cannot be downloaded, instead of finding it out in a run.
 

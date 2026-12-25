@@ -389,6 +389,7 @@ final class RunPages
                 Verdict::Unknown => 'by hand: the version cannot be told apart',
                 Verdict::Site => 'by hand: the site does not allow it',
                 Verdict::Refused => 'by hand: its package could not be downloaded',
+                Verdict::Unobtainable => 'by hand: no package offered',
                 Verdict::Exposed => 'not over http: pair the site with its https address',
             };
             // two offers of one component have one exception
@@ -502,7 +503,8 @@ final class RunPages
         $kind = Classifier::classify($inventory->system, $c)->value;
 
         return '<span>' . Html::e($c->name) . ' <span class="ver">' . Html::e(ltrim("$c->installed → $c->offered")) . '</span> '
-            . '<span class="badge k-' . $kind . '">' . $kind . '</span></span>';
+            . '<span class="badge k-' . $kind . '">' . $kind . '</span>'
+            . ($c->obtainable ? '' : '<small class="note warning">No package is offered: check the licence or download key on the site. The update will probably fail.</small>') . '</span>';
     }
 
     private static function tile(string $title, string $body): string

@@ -82,6 +82,7 @@ final class Planner
         };
 
         return match (true) {
+            !$c->obtainable => Verdict::Unobtainable,
             !$rules->on => Verdict::Off,
             $mode === Mode::Never => Verdict::Never,
             $mode === Mode::ByHand => Verdict::ByHand,

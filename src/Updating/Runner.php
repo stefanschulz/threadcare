@@ -204,6 +204,8 @@ final class Runner
                 $item->end(Item::SKIPPED, 'The connector of this site cannot update; install its newest version.');
             } elseif ($c === null || $c->installed !== $item->from || $c->offered !== $item->to) {
                 $item->end(Item::SKIPPED, 'This update is not offered any more.');
+            } elseif ($run->byRules && !$c->obtainable) {
+                $item->end(Item::SKIPPED, 'No package is offered for this update (licence or download key?).');
             } elseif ($site->exposesPassword($inventory->system, $c->kind)) {
                 $item->end(Item::SKIPPED, Site::CORE_NOT_OVER_HTTP);
             } elseif (!Allows::permits($inventory->allows, Classifier::classify($inventory->system, $c)->value)) {

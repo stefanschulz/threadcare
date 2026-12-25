@@ -16,6 +16,8 @@ enum Verdict: string
     case Unknown = 'unknown';
     case Site = 'site';
     case Refused = 'refused';
+    /** Offered, but the site cannot download it; by hand it can still be tried. */
+    case Unobtainable = 'unobtainable';
     case Young = 'young';
     /** It would send a secret in clear ({@see \ThreadCare\Site\Site::exposesPassword()}). */
     case Exposed = 'exposed';

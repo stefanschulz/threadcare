@@ -199,6 +199,20 @@ final class RunnerTest extends TestCase
         self::assertSame([Item::SKIPPED, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
     }
 
+    public function testARuleRunLeavesWhatCannotBeHadAndByHandItIsTried(): void
+    {
+        $this->fake->without = ['one'];
+        $this->runner->create($this->site, ['extension one', 'extension two'], 2000, byRules: true);
+        $run = $this->finish([], false);
+
+        self::assertSame([Item::SKIPPED, Item::DONE], [$run->items[0]->state, $run->items[1]->state]);
+
+        $run = $this->finish(['extension one']);
+
+        self::assertSame(Item::DONE, $run->items[0]->state);
+        self::assertSame(['two', 'one'], $this->fake->updated);
+    }
+
     public function testAnUpdaterThatReportsAnErrorIs(): void
     {
         $this->fake->fails = ['one' => 'Database error.'];
@@ -276,6 +290,8 @@ final class FakeSite implements Transport, Browser
     public string $breaks = '';
     /** @var array<string, string> */
     public array $fails = [];
+    /** @var list<string> offered, but the package cannot be had */
+    public array $without = [];
     public bool $silent = false;
     /** Once: the site does the update, but ThreadCare is killed before it reads the answer. */
     public bool $dies = false;
@@ -295,7 +311,7 @@ final class FakeSite implements Transport, Browser
             $components = [];
             foreach (['one', 'two'] as $id) {
                 $done = in_array($id, $this->updated, true);
-                $components[] = new Component('extension', $id, $id, $done ? '1.1' : '1.0', $done ? null : '1.1', true);
+                $components[] = new Component('extension', $id, $id, $done ? '1.1' : '1.0', $done ? null : '1.1', true, !in_array($id, $this->without, true));
             }
 
             return [200, (new Inventory('0.2.0', 'joomla', '5.4.0', '8.3.0', -1, 0, $components, 1, [], null, $this->allows))->toJson()];

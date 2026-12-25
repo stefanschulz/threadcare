@@ -8,6 +8,9 @@ use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
+use ThreadCare\Rules\Planner;
+use ThreadCare\Rules\Rules;
+use ThreadCare\Rules\Verdict;
 use ThreadCare\Site\Reading;
 use ThreadCare\Update\Pending;
 
@@ -42,6 +45,17 @@ final class UnobtainableTest extends TestCase
         ], 1000, [], null, 'everything'));
 
         self::assertSame('1 patch, 1 without package', Pending::summary($reading, 1000));
+    }
+
+    public function testNoRuleTakesIt(): void
+    {
+        $inventory = new Inventory('0.4.0', 'joomla', '5.4.0', '8.3.0', -1, 0, [
+            new Component('extension', 'paid', 'Paid', '1.0.0', '1.0.1', true, false),
+        ], 1000, [], null, 'everything');
+
+        $plan = Planner::plan($inventory, new Rules(true), [], [], 1000);
+
+        self::assertSame(Verdict::Unobtainable, $plan[0]->verdict);
     }
 
     public function testTakesNoOtherValue(): void
