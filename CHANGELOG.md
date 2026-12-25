@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.1.0]
+
 - The tiles of the overview say when the next automatic update of a site is due, or why none is coming.
 - A site whose connector is older than the one that comes with ThreadCare says so on its tile.
 
