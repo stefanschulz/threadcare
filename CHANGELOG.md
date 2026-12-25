@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The boxes under *System > Update* take the whole width of the page.
+
 ## [1.4.1]
 
 Download keys no longer travel in the messages of a site, and a newer version can be asked for at once.

@@ -67,6 +67,10 @@ h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; margin-top: 2rem; }
 #passkey-login { margin-top: 1rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; max-width: 30rem; }
+/* boxes over the whole width of the page; what is typed into them stays narrow */
+.card.full { max-width: none; }
+.card.full label { max-width: 30rem; }
+.card.full > h2 { margin-top: 0; }
 label { display: block; margin-bottom: 1rem; }
 form:has(select[name="transport"] option[value="mail"]:checked) .smtp { display: none; }
 label.check { display: flex; gap: .5rem; align-items: center; margin-bottom: .5rem; }

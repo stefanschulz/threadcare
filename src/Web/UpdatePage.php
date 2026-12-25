@@ -184,7 +184,7 @@ final class UpdatePage
             }
 
             return '<p>ThreadCare ' . Html::e($pending['version']) . ' is verified and unpacked. ThreadCare ' . Html::e(Version::CURRENT) . ' stays on the host, so that you can go back.</p>'
-                . '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="apply">' . $unchecked . '<button>Switch to ' . Html::e($pending['version']) . '</button></form>' . $cancel;
+                . '<form method="post" class="card full">' . $token . '<input type="hidden" name="step" value="apply">' . $unchecked . '<button>Switch to ' . Html::e($pending['version']) . '</button></form>' . $cancel;
         }
 
         $again = '<label>Your password<input type="password" name="password" required autocomplete="current-password"></label>'
@@ -197,12 +197,12 @@ final class UpdatePage
         $newer = $release->newer(Version::CURRENT);
         $asked = $release->askedAt();
         $html = '<p>This is ThreadCare ' . Html::e(Version::CURRENT) . '.</p>'
-            . '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="check"><h2>A newer release</h2>'
+            . '<form method="post" class="card full">' . $token . '<input type="hidden" name="step" value="check"><h2>A newer release</h2>'
             . '<p>' . ($newer === null ? ($asked === null ? 'GitHub has not been asked yet.' : 'No newer release is known.') : '<strong>ThreadCare ' . Html::e($newer) . ' is available.</strong>')
             . ($asked === null ? '' : ' Last asked: ' . Html::time($asked) . '.') . '</p>'
             . '<button data-busy="Asking…">Check for a newer version</button></form>';
         if ($newer !== null && is_file($this->publicKey)) {
-            $html .= '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="fetch">'
+            $html .= '<form method="post" class="card full">' . $token . '<input type="hidden" name="step" value="fetch">'
                 . '<p>ThreadCare downloads the release from GitHub and uses it only if its signature fits. You switch to it afterwards.</p>'
                 . $again . '<button data-busy="Downloading…">Get ' . Html::e($newer) . '</button></form><h2>By hand</h2>';
         }
@@ -210,7 +210,7 @@ final class UpdatePage
         $html .= ($signed
                 ? '<p>Download <code>threadcare-X.Y.Z.zip</code> and <code>threadcare-X.Y.Z.zip.sig</code> from the page of the release. Only a signed package is accepted here.</p>'
                 : '<p>Download <code>threadcare-X.Y.Z.zip</code> from the page of the release, and copy the SHA-256 shown there.</p>')
-            . '<form method="post" class="card" enctype="multipart/form-data">' . $token . '<input type="hidden" name="step" value="begin">'
+            . '<form method="post" class="card full" enctype="multipart/form-data">' . $token . '<input type="hidden" name="step" value="begin">'
             . '<label>The package (this host accepts uploads up to ' . Html::e((string) ini_get('upload_max_filesize')) . ')<input type="file" name="package" accept=".zip"></label>'
             . ($options === '' ? '<p>Or put the file into <code>' . Html::e($home) . '/updates/</code> and reload this page.</p>' : '<label>Or a file from <code>' . Html::e($home) . '/updates/</code><select name="file"><option value="">-</option>' . $options . '</select></label>')
             . ($signed
@@ -221,7 +221,7 @@ final class UpdatePage
         $previous = $update->previous();
         if ($previous !== null) {
             $html .= '<h2>Go back</h2><p>ThreadCare ' . Html::e($previous) . ' is still on this host.</p>'
-                . '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="rollback">' . $again . $unchecked . '<button>Go back to ' . Html::e($previous) . '</button></form>';
+                . '<form method="post" class="card full">' . $token . '<input type="hidden" name="step" value="rollback">' . $again . $unchecked . '<button>Go back to ' . Html::e($previous) . '</button></form>';
         }
 
         return $html;
