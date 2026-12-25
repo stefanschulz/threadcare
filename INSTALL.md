@@ -97,7 +97,7 @@ On the page *System*, part *Mail*: recipient, sender, daily or weekly, and `mail
 
 ## 7. A new version of ThreadCare
 
-The overview and *System > Update* say when a newer release exists; an installation asks GitHub once a day, from its cron calls. Nothing is installed by itself. Read the notes of the release first. Then either press *Get X.Y.Z* on *System > Update* (password and code; the download is used only if its signature fits) and go on with step 4, or do it by hand:
+The overview and *System > Update* say when a newer release exists; an installation asks GitHub once a day, from its cron calls, or at once with *Check for a newer version* on that page. Nothing is installed by itself. Read the notes of the release first. Then either press *Get X.Y.Z* on *System > Update* (password and code; the download is used only if its signature fits) and go on with step 4, or do it by hand:
 
 1. Download `threadcare-X.Y.Z.zip` and `threadcare-X.Y.Z.zip.sig` from the page of the release. 
 2. *System > Update*: upload the package and its signature `threadcare-X.Y.Z.zip.sig` (or put both into `<home>/updates/` by FTP if the package is larger than the host's upload limit), enter your password and a code of the second factor. This is asked again on purpose: a stolen login alone cannot put code on the host.

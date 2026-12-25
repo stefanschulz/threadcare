@@ -31,12 +31,31 @@ final class NewestRelease
         if ($now - $stored['readAt'] < self::AGE || $now - $stored['triedAt'] < self::RETRY) {
             return;
         }
+        $this->ask($now, $fetch);
+    }
+
+    /**
+     * Asks now, whenever that was done last. False if there was no usable answer.
+     *
+     * @param (callable(): (string|false))|null $fetch
+     */
+    public function ask(int $now, ?callable $fetch = null): bool
+    {
+        $stored = $this->stored();
         $answer = ($fetch ?? self::fetch(...))();
         $version = is_string($answer) ? self::parse($answer) : null;
         $stored = $version === null
             ? ['triedAt' => $now] + $stored
             : ['triedAt' => $now, 'readAt' => $now, 'version' => $version];
         file_put_contents($this->file(), json_encode($stored, JSON_THROW_ON_ERROR), LOCK_EX);
+
+        return $version !== null;
+    }
+
+    /** When GitHub last answered, or null if it never did. */
+    public function askedAt(): ?int
+    {
+        return $this->stored()['readAt'] ?: null;
     }
 
     /** The newest release if it is newer than the version given, or null. */

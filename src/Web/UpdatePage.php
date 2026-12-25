@@ -75,6 +75,11 @@ final class UpdatePage
                 $this->fetch($update);
                 $this->activity()->record('self-update.staged', 'admin', $this->request->remoteAddress);
                 break;
+            case 'check':
+                if (!(new NewestRelease($this->data))->ask(time())) {
+                    return $this->page(Html::notice('GitHub gave no answer. Try again later.') . $this->body($update, (string) $this->home, false), 422);
+                }
+                break;
             case 'continue':
                 $update->step();
                 break;
@@ -188,8 +193,14 @@ final class UpdatePage
         foreach ($update->packages() as $name) {
             $options .= '<option>' . Html::e($name) . '</option>';
         }
-        $newer = (new NewestRelease($this->data))->newer(Version::CURRENT);
-        $html = '<p>This is ThreadCare ' . Html::e(Version::CURRENT) . '.' . ($newer === null ? '' : ' <strong>ThreadCare ' . Html::e($newer) . ' is available.</strong>') . '</p>';
+        $release = new NewestRelease($this->data);
+        $newer = $release->newer(Version::CURRENT);
+        $asked = $release->askedAt();
+        $html = '<p>This is ThreadCare ' . Html::e(Version::CURRENT) . '.</p>'
+            . '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="check"><h2>A newer release</h2>'
+            . '<p>' . ($newer === null ? ($asked === null ? 'GitHub has not been asked yet.' : 'No newer release is known.') : '<strong>ThreadCare ' . Html::e($newer) . ' is available.</strong>')
+            . ($asked === null ? '' : ' Last asked: ' . Html::time($asked) . '.') . '</p>'
+            . '<button data-busy="Asking…">Check for a newer version</button></form>';
         if ($newer !== null && is_file($this->publicKey)) {
             $html .= '<form method="post" class="card">' . $token . '<input type="hidden" name="step" value="fetch">'
                 . '<p>ThreadCare downloads the release from GitHub and uses it only if its signature fits. You switch to it afterwards.</p>'

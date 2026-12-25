@@ -42,6 +42,18 @@ final class NewestReleaseTest extends TestCase
         self::assertNull($release->newer('1.3.0'));
     }
 
+    public function testAsksAtOnceWhenToldTo(): void
+    {
+        $release = new NewestRelease($this->data);
+        self::assertNull($release->askedAt());
+        $release->refresh(1_000_000, static fn (): string => '{"tag_name":"v1.3.0"}');
+
+        self::assertTrue($release->ask(1_000_100, static fn (): string => '{"tag_name":"v1.4.0"}'));
+        self::assertFalse($release->ask(1_000_200, static fn (): bool => false));
+        self::assertSame('1.4.0', $release->newer('1.3.0'));
+        self::assertSame(1_000_100, $release->askedAt());
+    }
+
     public function testTakesNothingThatIsNotAVersion(): void
     {
         $release = new NewestRelease($this->data);

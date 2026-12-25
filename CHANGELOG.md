@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- *System > Update* has a button that asks GitHub for a newer version at once, and says when it was last asked.
+
 ## [1.4.0]
 
 The WordPress connector shows its details and installs an update of itself only if the checksum fits.

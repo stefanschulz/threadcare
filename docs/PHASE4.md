@@ -71,7 +71,7 @@ No automatic update. (The hint, fetching from GitHub and signed packages were le
 
 Uploading by hand meant downloading the package from GitHub only to upload it again.
 
-- **The hint.** An installation asks `api.github.com` for the latest release (no drafts, no pre-releases) once a day, from a cron call, and shows a newer version on the overview and on *System > Update*. Only the tag is read.
+- **The hint.** An installation asks `api.github.com` for the latest release (no drafts, no pre-releases) once a day, from a cron call, and shows a newer version on the overview and on *System > Update*. Only the tag is read. *Check for a newer version* there asks at once; it needs no password, because nothing is downloaded or changed but the hint.
 - **Fetching.** *Get X.Y.Z* asks for password and second factor like an upload, downloads `threadcare-X.Y.Z.zip` and `.zip.sig` from addresses ThreadCare makes itself, over https only, and then goes the way of an uploaded package.
 - **Uploading** asks for the signature as well, in place of the SHA-256: with the sum alone, whoever takes over the GitHub account could still hand the person a package with a fitting sum. A build without a public key keeps the sum.
 - **The way out** is file access, which can change anything anyway: the command line takes the SHA-256 without a signature, and a lost key is replaced by writing the new public key over `release-key.pem` of the running release (INSTALL.md). The version inside must be the one asked for.
