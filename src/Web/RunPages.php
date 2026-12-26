@@ -22,6 +22,8 @@ use ThreadCare\Rules\Planner;
 use ThreadCare\Rules\Rules;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Rules\Verdict;
+use ThreadCare\Security\Ledger;
+use ThreadCare\Security\Vulnerabilities;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\Classifier;
@@ -321,6 +323,7 @@ final class RunPages
             . Html::editor('rules', 'Automatic updates', $action, '<label class="check"><input type="checkbox" name="on" value="1"' . ($rules->on ? ' checked' : '') . '> Update this site by itself</label>'
                 . '<label class="check"><input type="checkbox" name="minor" value="1"' . ($rules->minor ? ' checked' : '') . '> Also minor updates, not only patches</label>'
                 . '<label>Days a version waits<input type="number" name="wait" min="0" max="' . Rules::MOST_WAIT_DAYS . '" value="' . $rules->waitDays . '" required></label>'
+                . '<label class="check"><input type="checkbox" name="security" value="1"' . ($rules->securityNow ? ' checked' : '') . '> Updates that end a known vulnerability do not wait</label>'
                 . '<p><small>Major updates wait for you. Switch off other automatic updates of this site (WordPress itself, EasyUpdates, HTProtect).</small></p>', $this->csrf)
             . Html::editor('window', 'Window of this site', $action, '<label class="check"><input type="checkbox" name="own" value="1"' . ($rules->window !== null ? ' checked' : '') . '> A window of its own</label>'
                 . WindowForm::fields($timing->windowFor($rules))
@@ -349,7 +352,7 @@ final class RunPages
                     return 'Not saved: a window needs a day and both times.';
                 }
             }
-            $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $old->components, $window));
+            $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $old->components, $window, $old->securityNow));
 
             return 'Saved.';
         }
@@ -358,7 +361,7 @@ final class RunPages
             return 'Not saved: the days to wait are a number up to ' . Rules::MOST_WAIT_DAYS . '.';
         }
         $on = $this->request->post('on') === '1';
-        $this->store->saveRules($site->id, new Rules($on, $this->request->post('minor') === '1', (int) $wait, $old->components, $old->window));
+        $this->store->saveRules($site->id, new Rules($on, $this->request->post('minor') === '1', (int) $wait, $old->components, $old->window, $this->request->post('security') === '1'));
 
         return 'Saved.' . ($on && ($site->backup === '' || $site->backup === NoBackup::NAME) ? ' Nothing is updated by itself until a backup source is chosen.' : '');
     }
@@ -388,7 +391,7 @@ final class RunPages
         $rows = '';
         $shown = [];
         $n = 0;
-        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site) as $planned) {
+        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site, (new Ledger($this->data, $this->store, Vulnerabilities::sources()))->fixes($site->id)) as $planned) {
             $c = $planned->component;
             $key = "$c->kind $c->id";
             $says = match ($planned->verdict) {
@@ -441,7 +444,7 @@ final class RunPages
                 $components[$key] = $mode;
             }
         }
-        $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $components, $old->window));
+        $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $components, $old->window, $old->securityNow));
     }
 
     private static function byItself(Rules $rules): string

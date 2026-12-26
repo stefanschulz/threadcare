@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Web;
 
 use DateTimeImmutable;
+use ThreadCare\Security\Ledger;
 use ThreadCare\Rules\Rules;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Rules\Window;
@@ -30,6 +31,7 @@ final class SchedulePage
         private readonly Cron $cron,
         private readonly Request $request,
         private readonly string $csrf,
+        private readonly ?Ledger $ledger = null,
     ) {
     }
 
@@ -125,9 +127,9 @@ final class SchedulePage
             }
             $old = $this->store->rules($site->id);
             $this->store->saveRules($site->id, match ($do) {
-                'on' => new Rules(true, $old->minor, $old->waitDays, $old->components, $old->window),
-                'off' => new Rules(false, $old->minor, $old->waitDays, $old->components, $old->window),
-                default => new Rules($old->on, $old->minor, $old->waitDays, $old->components, $window),
+                'on' => new Rules(true, $old->minor, $old->waitDays, $old->components, $old->window, $old->securityNow),
+                'off' => new Rules(false, $old->minor, $old->waitDays, $old->components, $old->window, $old->securityNow),
+                default => new Rules($old->on, $old->minor, $old->waitDays, $old->components, $window, $old->securityNow),
             });
             $count++;
             $unbacked += $do === 'on' && ($site->backup === '' || $site->backup === 'none') ? 1 : 0;
@@ -148,7 +150,7 @@ final class SchedulePage
             return 'Nothing was done.';
         }
         $old = $this->store->rules($id);
-        $this->store->saveRules($id, new Rules(!$old->on, $old->minor, $old->waitDays, $old->components, $old->window));
+        $this->store->saveRules($id, new Rules(!$old->on, $old->minor, $old->waitDays, $old->components, $old->window, $old->securityNow));
 
         return 'Automatic updates of ' . $site->name . ($old->on ? ' are off.' : ' are on.')
             . (!$old->on && ($site->backup === '' || $site->backup === 'none') ? ' Nothing is updated by itself until a backup source is chosen.' : '');
@@ -169,7 +171,7 @@ final class SchedulePage
                     $last ??= $run;
                 }
             }
-            $coming = NextRun::of($site, $rules, $this->store, $timing, $runs, $this->runs->blocking($site->id) !== null, $now);
+            $coming = NextRun::of($site, $rules, $this->store, $timing, $runs, $this->runs->blocking($site->id) !== null, $now, $this->ledger?->fixes($site->id) ?? []);
             [$next, $hold, $pending, $taken] = [$coming->at, $coming->hold, $coming->pending, $coming->taken];
             $text = match (true) {
                 $next !== null => (new DateTimeImmutable("@$next"))->setTimezone($timing->zone())->format('Y-m-d H:i'),

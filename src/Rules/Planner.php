@@ -36,9 +36,10 @@ final class Planner
      * @param array<string, int> $seen when a version was first offered, by {@see version()}
      * @param list<string> $refused versions the site refused, by {@see version()}
      * @param Site|null $site the site of the inventory, for what its address forbids
+     * @param array<string, string> $fixes component id => the version that ends a known vulnerability
      * @return list<Planned> one for every pending update, in the order of the inventory
      */
-    public static function plan(Inventory $inventory, Rules $rules, array $seen, array $refused, int $now, ?Site $site = null): array
+    public static function plan(Inventory $inventory, Rules $rules, array $seen, array $refused, int $now, ?Site $site = null, array $fixes = []): array
     {
         $plan = [];
         foreach ($inventory->components as $c) {
@@ -52,7 +53,8 @@ final class Planner
             }
             $from = null;
             // a version not seen before starts to wait now
-            if ($verdict === Verdict::Take && $rules->waitDays > 0) {
+            $urgent = $rules->securityNow && ($fixes[$c->id] ?? null) === $c->offered;
+            if ($verdict === Verdict::Take && $rules->waitDays > 0 && !$urgent) {
                 $due = ($seen[$version] ?? $now) + $rules->waitDays * 86400;
                 if ($due > $now) {
                     [$verdict, $from] = [Verdict::Young, $due];

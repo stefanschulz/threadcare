@@ -6,6 +6,8 @@
 
 - The cron address fetches the known vulnerabilities of Joomla and WordPress from the European Vulnerability Database (ENISA). Nothing about the sites is sent.
 - Known vulnerabilities of what is installed are shown: on the tiles, the newest below them, and on the new page *Security*, also where no update is offered. A finding can be set aside for a site with *Does not apply*.
+- A mail tells at once of a vulnerability that concerns a site, and again when an update that ends it is offered. The summary mail names how many are open for each site.
+- A site can let updates that end a known vulnerability go without waiting: *Updates that end a known vulnerability do not wait*, off until turned on. Which kinds run by themselves stays as it is.
 - A confirmation such as *Read 7 sites* can be closed, and fades by itself after a while. Warnings and errors stay.
 
 ## [1.6.2]

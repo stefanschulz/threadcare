@@ -20,6 +20,7 @@ final readonly class Rules
         public int $waitDays = self::WAIT_DAYS,
         public array $components = [],
         public ?Window $window = null,
+        public bool $securityNow = false,
     ) {
     }
 
@@ -32,6 +33,7 @@ final readonly class Rules
             'waitDays' => $this->waitDays,
             'components' => array_map(static fn (Mode $m): string => $m->value, $this->components),
             'window' => $this->window?->toArray(),
+            'securityNow' => $this->securityNow,
         ];
     }
 
@@ -58,6 +60,7 @@ final readonly class Rules
             $components,
             // a window that is stored and not understood must not become the wider default: it never opens
             ($data['window'] ?? null) === null ? null : (Window::fromArray($data['window']) ?? new Window([])),
+            ($data['securityNow'] ?? null) === true,
         );
     }
 }

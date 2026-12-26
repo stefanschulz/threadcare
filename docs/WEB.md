@@ -130,3 +130,5 @@ Replaces ThreadCare by another release, in an installation from a release (a clo
 ## Security
 
 The page lists the known vulnerabilities of what is installed on the sites, the worst first: severity, product and affected versions, the record with its source, and each site with the installed version and whether the offered update fixes it, no update is offered, or nothing fixes it yet. *Does not apply* sets a finding aside for a site, *Does apply* brings it back. A finding that is gone stays listed for 30 days. The newest ones stand below the tiles, and a tile says how many it has. The records come from the European Vulnerability Database (`data/vulnerabilities/`), fetched by the cron address; nothing about the sites is sent. Nothing found does not mean safe: matching goes by names, and not every vulnerability has a record.
+
+Where mail is set up, one goes out at once for what concerns a site for the first time, and again when an update that ends it is offered; the first one waits until the sources have been read through. On the page of a site, *Updates that end a known vulnerability do not wait* drops the waiting days for such an update.

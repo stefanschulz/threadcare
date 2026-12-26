@@ -24,11 +24,11 @@ final class Ledger
     /**
      * @return list<array{site: string, finding: string, component: string, name: string, installed: string, offered: string|null,
      *     versions: string, score: float|null, title: string, links: list<array{source: string, url: string}>, sure: bool,
-     *     fixed: bool, first: int, published: int, gone: int|null, hidden: bool}>
+     *     fixed: bool, first: int, published: int, gone: int|null, hidden: bool, told?: bool, toldFix?: bool}>
      */
     public function records(): array
     {
-        /** @var list<array{site: string, finding: string, component: string, name: string, installed: string, offered: string|null, versions: string, score: float|null, title: string, links: list<array{source: string, url: string}>, sure: bool, fixed: bool, first: int, published: int, gone: int|null, hidden: bool}> $records */
+        /** @var list<array{site: string, finding: string, component: string, name: string, installed: string, offered: string|null, versions: string, score: float|null, title: string, links: list<array{source: string, url: string}>, sure: bool, fixed: bool, first: int, published: int, gone: int|null, hidden: bool, told?: bool, toldFix?: bool}> $records */
         $records = array_values(array_filter((array) ($this->stored()['records'] ?? []), is_array(...)));
 
         return $records;
@@ -45,6 +45,53 @@ final class Ledger
         }
 
         return array_map(count(...), $found);
+    }
+
+    /** False while a source has not been read through once: what is known is then not the whole of it. */
+    public function complete(): bool
+    {
+        $vulnerabilities = new Vulnerabilities($this->directory, $this->sources);
+
+        return array_all($this->sources, static fn (Source $source): bool => $vulnerabilities->readAt($source) > 0);
+    }
+
+    /** @return array<string, string> for a site: component id => the offered version that ends a known vulnerability */
+    public function fixes(string $site): array
+    {
+        $fixes = [];
+        foreach ($this->records() as $record) {
+            if ($record['site'] === $site && $record['fixed'] && $record['offered'] !== null && $record['gone'] === null && !$record['hidden']) {
+                $fixes[$record['component']] = $record['offered'];
+            }
+        }
+
+        return $fixes;
+    }
+
+    /**
+     * Notes that these were mailed, with whether an update that ends them was there then.
+     *
+     * @param list<array{site: string, finding: string, component: string, fixed: bool}> $mailed
+     */
+    public function told(array $mailed): void
+    {
+        $keys = [];
+        foreach ($mailed as $record) {
+            $keys["{$record['site']}|{$record['finding']}|{$record['component']}"] = $record['fixed'];
+        }
+        $this->change(function (array $stored) use ($keys): array {
+            $records = [];
+            foreach ($this->records() as $record) {
+                $key = "{$record['site']}|{$record['finding']}|{$record['component']}";
+                if (isset($keys[$key])) {
+                    $record['told'] = true;
+                    $record['toldFix'] = $keys[$key] || ($record['toldFix'] ?? false);
+                }
+                $records[] = $record;
+            }
+
+            return ['records' => $records] + $stored;
+        });
     }
 
     /** Matches again if anything has changed since the last time. */
@@ -74,7 +121,8 @@ final class Ledger
             foreach ($affected as $site => $found) {
                 foreach ($found as $match) {
                     $key = "$site|{$match->finding->id}|{$match->component->id}";
-                    $records[$key] = self::record((string) $site, $match, $before[$key]['first'] ?? $now, $before[$key]['hidden'] ?? false);
+                    $records[$key] = self::record((string) $site, $match, $before[$key]['first'] ?? $now, $before[$key]['hidden'] ?? false)
+                        + array_intersect_key($before[$key] ?? [], ['told' => true, 'toldFix' => true]);
                 }
             }
             foreach ($before as $key => $record) {

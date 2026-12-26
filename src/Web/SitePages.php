@@ -44,7 +44,7 @@ final class SitePages
         unset($session['flash']);
 
         if ($page === '') {
-            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing, $this->newer, $this->ledger()?->counts() ?? []);
+            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing, $this->newer, $this->ledger()?->counts() ?? [], $this->ledger());
 
             return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash) . ($this->vulnerabilityPage()?->block() ?? '') . ($this->activityPage?->block() ?? ''), action: $overview->actions());
         }
@@ -95,7 +95,7 @@ final class SitePages
             return $this->page('Updates', $all->render($flash), nav: 'pending', refresh: $this->request->query('follow') === '1' && $all->running() ? 8 : 0);
         }
         if ($page === 'schedule') {
-            $schedule = new SchedulePage($this->store, $this->updates->runs, $this->updates->timing, $this->cron, $this->request, $this->csrf);
+            $schedule = new SchedulePage($this->store, $this->updates->runs, $this->updates->timing, $this->cron, $this->request, $this->csrf, $this->ledger());
             if ($post) {
                 $session['flash'] = $schedule->apply();
 

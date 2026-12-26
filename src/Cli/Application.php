@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Cli;
 
+use ThreadCare\Security\Ledger;
+use ThreadCare\Security\Vulnerabilities;
 use ThreadCare\Activity\Activity;
 use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Activity\NullActivity;
@@ -600,7 +602,7 @@ final class Application
             return $this->fail("Mail is not set up: see the page \"Mail\" of the web interface.\n");
         }
         try {
-            Notifier::mailer($settings, 30)->send(...(new Notifier($data, $this->store, Notifier::mailer(...), new RunStore($data)))->summary(time()));
+            Notifier::mailer($settings, 30)->send(...(new Notifier($data, $this->store, Notifier::mailer(...), new RunStore($data), new Ledger($data, $this->store, Vulnerabilities::sources())))->summary(time()));
         } catch (MailFailed $e) {
             $this->line(self::clean($e->getMessage()));
 

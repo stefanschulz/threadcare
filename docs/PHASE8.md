@@ -88,6 +88,8 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 
 **Package 4:** `Ledger` keeps the findings of the sites in `data/security.json` (since when, over, set aside) and matches again only when a reading or a source has changed; `VulnerabilityPage` is the page *Security* (`?page=vulnerabilities`) and the list below the tiles. A finding that is over stays listed for 30 days. A tile with findings says *Vulnerable* where it would have said *Up to date*.
 
+**Package 5:** `Notifier` sends the mail of 6.3 once every source has been read through, and notes on each finding what it told. `Rules::securityNow` lets `Planner` take an update that ends a known vulnerability without the waiting days; the window, the day's pause after a run, the backup and the choice of kinds hold as before. The mail goes out with the next call of the cron address after the finding appears.
+
 ## 7. Risks
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.

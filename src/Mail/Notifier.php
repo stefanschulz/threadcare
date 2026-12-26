@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Mail;
 
 use Closure;
+use ThreadCare\Security\Ledger;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
@@ -29,6 +30,7 @@ final class Notifier
         private readonly SiteStore $store,
         private readonly Closure $mailer,
         private readonly ?RunStore $runs = null,
+        private readonly ?Ledger $ledger = null,
     ) {
     }
 
@@ -78,6 +80,10 @@ final class Notifier
             // noted only after the mail went out, so that a failed one is tried again
             $state['failing'] = $failing;
 
+            if ($this->vulnerabilities($mailer)) {
+                $result = 'sent';
+            }
+
             if ($complete && $now - $state['summaryAt'] >= self::EVERY[$settings->summary]) {
                 $mailer->send(...$this->summary($now));
                 $state['summaryAt'] = $now;
@@ -94,6 +100,42 @@ final class Notifier
     }
 
     /**
+     * One mail, at once, for what concerns a site for the first time and for what an update is now offered for.
+     *
+     * @throws MailFailed
+     */
+    private function vulnerabilities(Mailer $mailer): bool
+    {
+        // while a source is first read, every call would find more: the first mail tells all of it
+        if ($this->ledger === null || !$this->ledger->complete()) {
+            return false;
+        }
+        $new = $lines = [];
+        foreach ($this->ledger->records() as $record) {
+            if ($record['gone'] !== null || $record['hidden'] || (($record['told'] ?? false) && (!$record['fixed'] || ($record['toldFix'] ?? false)))) {
+                continue;
+            }
+            $new[] = $record;
+            $state = match (true) {
+                $record['fixed'] => "update to {$record['offered']} ends it",
+                $record['offered'] !== null => "the offered {$record['offered']} does not end it",
+                default => 'no update offered',
+            };
+            $score = $record['score'] === null ? 'not rated' : 'score ' . number_format($record['score'], 1);
+            $lines[] = self::clean($this->store->find($record['site'])->name ?? $record['site']) . ': ' . self::clean($record['name']) . ' ' . self::clean($record['installed'])
+                . ", {$record['finding']}, $score" . ($record['sure'] ? '' : ', unsure') . "\n    $state\n    " . self::clean($record['links'][0]['url'] ?? '') . ' (' . self::clean($record['links'][0]['source'] ?? '') . ')';
+        }
+        if ($new === []) {
+            return false;
+        }
+        $count = count($new);
+        $mailer->send('ThreadCare: ' . ($count === 1 ? '1 known vulnerability' : "$count known vulnerabilities") . ' to look at', implode("\n\n", $lines) . "\n");
+        $this->ledger->told($new);
+
+        return true;
+    }
+
+    /**
      * @param int|null $since what was installed after this time is told; by default since the last summary
      * @return array{string, string} subject and text
      */
@@ -105,6 +147,7 @@ final class Notifier
             $since = $last > 0 ? $last : $now - $every;
         }
         $lines = [];
+        $known = $this->ledger?->counts() ?? [];
         $updates = 0;
         $unread = 0;
         $installed = 0;
@@ -112,7 +155,8 @@ final class Notifier
             $reading = $this->store->reading($site->id);
             $done = $this->done($site, $since);
             $installed += $done['count'];
-            $lines[] = $this->line($site, $reading, $now) . $done['text'];
+            $vulnerable = $known[$site->id] ?? 0;
+            $lines[] = $this->line($site, $reading, $now) . ($vulnerable === 0 ? '' : ', ' . ($vulnerable === 1 ? '1 known vulnerability' : "$vulnerable known vulnerabilities")) . $done['text'];
             if ($reading->state($now) !== SiteState::Fresh) {
                 $unread++;
             } elseif (Pending::summary($reading, $now) !== 'up to date') {

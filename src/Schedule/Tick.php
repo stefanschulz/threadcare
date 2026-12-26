@@ -41,14 +41,16 @@ final class Tick
         $activity = new ActivityLog($this->data . '/activity.log');
         $round = new Round($store, $this->transport, static fn (): float => microtime(true), $activity);
         $runs = new RunStore($this->data);
-        $notifier = new Notifier($this->data, $store, Notifier::mailer(...), $runs);
+        $ledger = new Ledger($this->data, $store, Vulnerabilities::sources());
+        $notifier = new Notifier($this->data, $store, Notifier::mailer(...), $runs, $ledger);
         // updates nobody is watching; a step may take longer than a reading
         $slow = ($this->transport)(max(30, $budget));
         $runner = new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow), $activity);
         $watcher = new Watcher($store, $runs, $runner, new FailureMail($this->data, $runs, Notifier::mailer(...)));
-        $autopilot = new Autopilot($store, $runs, $runner, new TimingStore($this->data));
+        $autopilot = new Autopilot($store, $runs, $runner, new TimingStore($this->data), $ledger);
 
         $start = microtime(true);
+        $ledger->update(time());
         $started = $autopilot->run(time());
         $steps = $watcher->run($budget, time());
         $result = $round->run(max(2, $budget - (int) (microtime(true) - $start)));
@@ -61,6 +63,8 @@ final class Tick
                 (new NewestRelease($this->data))->refresh(time());
             }
         }
+        // what was just read, before it is mailed
+        $ledger->update(time());
         // mail only while there is time for it; otherwise a later call with less to read sends it
         $remaining = $budget - (microtime(true) - $start);
         if ($remaining >= $budget / 2) {
@@ -71,7 +75,7 @@ final class Tick
         $remaining = $budget - (microtime(true) - $start);
         if ($remaining >= $budget / 2) {
             (new Vulnerabilities($this->data, Vulnerabilities::sources()))->refresh(time(), min(20.0, $remaining / 2));
-            (new Ledger($this->data, $store, Vulnerabilities::sources()))->update(time());
+            $ledger->update(time());
         }
 
         return "$answer\n";

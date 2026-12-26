@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Mail;
 
+use ThreadCare\Protocol\Component;
+use ThreadCare\Security\Entry;
+use ThreadCare\Security\Ledger;
+use ThreadCare\Security\Source;
+use ThreadCare\Security\Vulnerabilities;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -192,6 +197,56 @@ final class MailTest extends TestCase implements Mailer
         fwrite($pair[1], $answers);
 
         return [$pair[0], $pair[1]];
+    }
+
+    public function testAVulnerabilityIsMailedAtOnceAndAgainOnceAnUpdateEndsIt(): void
+    {
+        $source = new class () implements Source {
+            public function key(): string
+            {
+                return 'test';
+            }
+
+            public function name(): string
+            {
+                return 'Test source';
+            }
+
+            public function system(): string
+            {
+                return 'joomla';
+            }
+
+            public function page(int $page, ?int $since): array
+            {
+                return ['entries' => [new Entry('A', 'CVE-2026-1', [['vendor' => 'example.org', 'name' => 'Example Forms', 'versions' => '1.0-2.0']], 9.8, 1, 1, 'Title', 'https://example.org/A')], 'more' => false];
+            }
+        };
+        $ledger = new Ledger($this->data, $this->store, [$source]);
+        $notifier = new Notifier($this->data, $this->store, fn (MailSettings $s, int $t): Mailer => $this, null, $ledger);
+        $read = function (int $at, ?string $offered) use ($ledger): void {
+            $component = new Component('extension', 'component::com_exampleforms:1', 'Example Forms', '1.5', $offered, true);
+            $this->store->saveReading('a', new Reading($at, null, '', $at, new Inventory('0.1.0', 'joomla', '6.0.0', '8.3.0', -1, 0, [$component], 1, [])));
+            $ledger->update($at);
+        };
+
+        $read(self::NOW, null);
+        $notifier->run(self::NOW, false, 5);
+        self::assertSame([], $this->sent, 'the source has not been read through');
+
+        (new Vulnerabilities($this->data, [$source]))->refresh(self::NOW, 5);
+        $read(self::NOW + 1, null);
+        self::assertSame('sent', $notifier->run(self::NOW + 1, false, 5));
+        self::assertSame('ThreadCare: 1 known vulnerability to look at', $this->sent[0][0]);
+        self::assertStringContainsString('Site A: Example Forms 1.5, CVE-2026-1, score 9.8', $this->sent[0][1]);
+        self::assertStringContainsString('no update offered', $this->sent[0][1]);
+        self::assertNull($notifier->run(self::NOW + 2, false, 5));
+        self::assertStringContainsString('1 known vulnerability', $notifier->summary(self::NOW + 2)[1]);
+
+        $read(self::NOW + 3, '2.1');
+        self::assertSame('sent', $notifier->run(self::NOW + 3, false, 5));
+        self::assertStringContainsString('update to 2.1 ends it', $this->sent[1][1]);
+        self::assertNull($notifier->run(self::NOW + 4, false, 5));
     }
 
     private function read(int $at, ?SiteState $failure): void

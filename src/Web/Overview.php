@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Rules\TimingStore;
+use ThreadCare\Security\Ledger;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
@@ -34,7 +35,7 @@ final class Overview
     private const SYSTEMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress'];
 
     /** @param array<string, int> $vulnerable known vulnerabilities by site */
-    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null, private readonly ?string $newer = null, private readonly array $vulnerable = [])
+    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null, private readonly ?string $newer = null, private readonly array $vulnerable = [], private readonly ?Ledger $ledger = null)
     {
     }
 
@@ -280,7 +281,7 @@ final class Overview
             return '';
         }
         $timing = $this->timing->load();
-        $next = NextRun::of($site, $rules, $this->store, $timing, $this->runs->of($site->id), $this->runs->blocking($site->id) !== null, $now);
+        $next = NextRun::of($site, $rules, $this->store, $timing, $this->runs->of($site->id), $this->runs->blocking($site->id) !== null, $now, $this->ledger?->fixes($site->id) ?? []);
         if ($next->pending === 0) {
             return '';
         }

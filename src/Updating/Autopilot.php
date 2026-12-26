@@ -8,6 +8,7 @@ use RuntimeException;
 use ThreadCare\Rules\Planner;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Rules\Verdict;
+use ThreadCare\Security\Ledger;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 
@@ -25,6 +26,7 @@ final class Autopilot
         private readonly RunStore $runs,
         private readonly Runner $runner,
         private readonly TimingStore $timing,
+        private readonly ?Ledger $ledger = null,
     ) {
     }
 
@@ -44,7 +46,7 @@ final class Autopilot
                 continue;
             }
             $take = [];
-            foreach (Planner::plan($reading->inventory, $rules, $this->sites->seen($site->id), $this->sites->refused($site->id), $now, $site) as $planned) {
+            foreach (Planner::plan($reading->inventory, $rules, $this->sites->seen($site->id), $this->sites->refused($site->id), $now, $site, $this->ledger?->fixes($site->id) ?? []) as $planned) {
                 $c = $planned->component;
                 if ($planned->verdict === Verdict::Take && $c->offered !== null) {
                     $take[] = Planner::version($c->kind, $c->id, $c->offered);

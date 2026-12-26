@@ -24,8 +24,11 @@ final readonly class NextRun
     {
     }
 
-    /** @param list<Run> $runs those of the site */
-    public static function of(Site $site, Rules $rules, SiteStore $sites, Timing $timing, array $runs, bool $blocked, int $now): self
+    /**
+     * @param list<Run> $runs those of the site
+     * @param array<string, string> $fixes component id => the version that ends a known vulnerability
+     */
+    public static function of(Site $site, Rules $rules, SiteStore $sites, Timing $timing, array $runs, bool $blocked, int $now, array $fixes = []): self
     {
         $reading = $sites->reading($site->id);
         $hold = Planner::hold($site, $rules, $reading, $blocked, $now);
@@ -40,7 +43,7 @@ final readonly class NextRun
         $ready = 0;
         $taken = 0;
         $from = PHP_INT_MAX;
-        foreach ($reading->inventory === null ? [] : Planner::plan($reading->inventory, $rules, $sites->seen($site->id), $sites->refused($site->id), $now, $site) as $planned) {
+        foreach ($reading->inventory === null ? [] : Planner::plan($reading->inventory, $rules, $sites->seen($site->id), $sites->refused($site->id), $now, $site, $fixes) as $planned) {
             $pending++;
             if ($planned->verdict === Verdict::Take) {
                 $ready++;
