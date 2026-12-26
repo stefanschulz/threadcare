@@ -15,6 +15,7 @@
 - Known vulnerabilities: a version is no longer taken for another because of a zero at its end (*2.9.0* and *2.9* are one version). Vulnerabilities could be missed, or shown for a version that no longer has them.
 - A site that sends its answer drop by drop no longer holds ThreadCare for hours. The time limit of a call counts until the answer is complete, not only while nothing arrives; the cron address, with all other sites and the mails, waited as long as such an answer went on.
 - Ticking off a failed update is no longer undone by the failure mail: sending can take many seconds, and the mail then saved the run as it was before.
+- Two starts of the same site at the same moment, by a double click or by hand while the rules start, no longer make two runs.
 
 ## [1.8.0]
 

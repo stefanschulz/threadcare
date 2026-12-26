@@ -64,6 +64,15 @@ final class Runner
      */
     public function create(Site $site, array $ids, int $now, bool $byRules = false, bool $together = false, string $user = 'admin', string $address = '', bool $confirmed = false): Run
     {
+        // looking for a run that is in the way and storing the new one belong together: else two starts at the same
+        // moment make two runs
+        return $this->runs->alone($site->id, fn (): Run => $this->createHere($site, $ids, $now, $byRules, $together, $user, $address, $confirmed))
+            ?? throw new RuntimeException('An update of this site is running.');
+    }
+
+    /** @param list<string> $ids */
+    private function createHere(Site $site, array $ids, int $now, bool $byRules, bool $together, string $user, string $address, bool $confirmed): Run
+    {
         if ($site->backup === '') {
             throw new RuntimeException('No backup source is chosen for this site.');
         }

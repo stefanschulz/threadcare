@@ -440,6 +440,72 @@ final class RunnerTest extends TestCase
         self::assertNull($this->runs->blocking('a'));
     }
 
+    public function testAStartIsRefusedWhileSomebodyElseIsAtTheSite(): void
+    {
+        $refused = $this->runs->alone('a', function (): string {
+            try {
+                $this->runner->create($this->site, ['extension one'], 2000);
+            } catch (RuntimeException $e) {
+                return $e->getMessage();
+            }
+
+            return 'started';
+        });
+
+        self::assertSame('An update of this site is running.', $refused);
+        self::assertSame([], $this->runs->of('a'));
+    }
+
+    /** Four processes that start an update of one site at the same moment, round after round. */
+    public function testStartsAtTheSameMomentMakeOneRun(): void
+    {
+        $workers = [];
+        for ($i = 0; $i < 4; $i++) {
+            $process = proc_open([PHP_BINARY, '-r', self::STARTER, dirname(__DIR__, 3) . '/vendor/autoload.php', $this->directory], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+            self::assertIsResource($process);
+            $workers[] = [$process, $pipes];
+        }
+        foreach ($workers as [, $pipes]) {
+            self::assertSame("ready\n", fgets($pipes[1]));
+        }
+        $open = [];
+        for ($round = 0; $round < 50; $round++) {
+            array_map(unlink(...), glob("$this->directory/runs/a/*.json") ?: []);
+            foreach ($workers as [, $pipes]) {
+                fwrite($pipes[0], "start\n");
+            }
+            foreach ($workers as [, $pipes]) {
+                self::assertContains(fgets($pipes[1]), ["started\n", "An update of this site is running.\n"]);
+            }
+            $open[] = count((new RunStore($this->directory))->of('a'));
+        }
+        foreach ($workers as [$process, $pipes]) {
+            fclose($pipes[0]);
+            proc_close($process);
+        }
+
+        self::assertSame(array_fill(0, 50, 1), $open);
+    }
+
+    private const STARTER = <<<'PHP'
+        require $argv[1];
+        $data = $argv[2];
+        $transport = new ThreadCare\Remote\StreamTransport(1);
+        $sites = new ThreadCare\Site\SiteStore($data);
+        $runner = new ThreadCare\Updating\Runner($sites, new ThreadCare\Updating\RunStore($data), $transport,
+            new ThreadCare\Updating\SiteCheck($transport), new ThreadCare\Updating\NoBackup(), new ThreadCare\Activity\ActivityLog("$data/activity.log"));
+        $site = $sites->find('a');
+        echo "ready\n";
+        while (fgets(STDIN) !== false) {
+            try {
+                $runner->create($site, ['extension one'], 2000);
+                echo "started\n";
+            } catch (RuntimeException $e) {
+                echo $e->getMessage(), "\n";
+            }
+        }
+        PHP;
+
     /** A run of the first extension, checked, read and backed up: the next step starts the update. */
     private function toTheUpdate(): Run
     {

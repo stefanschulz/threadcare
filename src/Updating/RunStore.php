@@ -154,7 +154,8 @@ final class RunStore
             throw new RuntimeException('Not a site id.');
         }
         $directory = "$this->directory/runs/$site";
-        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+        // two processes may make it at once, the second is told that it exists
+        if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
             throw new RuntimeException("Cannot make $directory.");
         }
 
