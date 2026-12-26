@@ -84,7 +84,7 @@ final class UpdatesPageTest extends TestCase
         self::assertSame(200, $status);
         self::assertStringContainsString('action="?page=startall"', $body);
         self::assertStringContainsString('Site a', $body);
-        self::assertStringContainsString('name="u0" value="a|extension small"', $body);
+        self::assertStringContainsString('name="u0" value="a|extension small 1.1"', $body);
         self::assertStringNotContainsString('extension big', $body);
         self::assertStringNotContainsString('Site b', $body);
         self::assertSame(1, substr_count($body, 'name="u'));
@@ -97,7 +97,7 @@ final class UpdatesPageTest extends TestCase
 
     public function testOneRunIsStartedForEverySiteThatHasSomethingChosenAndTheOthersAreNamed(): void
     {
-        $said = $this->page(['u0' => 'a|extension patch', 'u1' => 'a|extension big', 'u2' => 'b|extension patch', 'u3' => 'c|extension patch'])->start();
+        $said = $this->page(['u0' => 'a|extension patch 1.0.1', 'u1' => 'a|extension big 2.0', 'u2' => 'b|extension patch 1.0.1', 'u3' => 'c|extension patch 1.0.1'])->start();
 
         self::assertStringContainsString('1 run was started.', $said);
         // b is running already, c has no backup choice: named, and nothing is started for them
@@ -113,8 +113,32 @@ final class UpdatesPageTest extends TestCase
 
         self::assertSame('Nothing was started.', $this->page([])->start());
         // a second start finds the site busy
-        self::assertStringContainsString('Site a: nothing of what was chosen', $this->page(['u0' => 'a|extension patch'])->start());
+        self::assertStringContainsString('Site a: nothing of what was chosen', $this->page(['u0' => 'a|extension patch 1.0.1'])->start());
         self::assertTrue($this->page()->running());
+    }
+
+    public function testASiteWhoseOfferChangedSinceTheReviewIsNamedAndNothingIsStartedForIt(): void
+    {
+        $this->store->save(new Site('e', 'Site e', 'https://e.example/index.php?threadcare=1', str_repeat('c', 64), 'none'));
+        $this->offer('e', '1.1');
+        // the site is read again between the review and "Update now": a major version now
+        $this->offer('a', '2.0');
+
+        $said = $this->page(['u0' => 'a|extension patch 1.0.1', 'u1' => 'a|extension small 1.1', 'u2' => 'e|extension small 1.1'])->start();
+
+        self::assertStringContainsString('1 run was started.', $said);
+        self::assertStringContainsString('Site a: ', $said);
+        self::assertStringContainsString('Small was confirmed as 1.1 and is now offered as 2.0', $said);
+        self::assertSame([], (new RunStore($this->directory))->of('a'));
+        self::assertSame('1.1', (new RunStore($this->directory))->of('e')[0]->items[0]->to);
+    }
+
+    private function offer(string $site, string $small): void
+    {
+        $this->store->saveReading($site, new Reading(2000, null, '', 2000, new Inventory('0.3.0', 'joomla', '5.4.0', '8.3.0', -1, 0, [
+            new Component('extension', 'patch', 'Patch', '1.0.0', '1.0.1', true),
+            new Component('extension', 'small', 'Small', '1.0', $small, true),
+        ], 2000, [], null, 'small')));
     }
 
     /** @param array<string, string> $post */

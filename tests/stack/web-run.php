@@ -46,6 +46,13 @@ $csrf = static function (string $page): string {
     return $match[1] ?? '';
 };
 
+// what a confirmation page sends on: every chosen component with the version it showed
+$confirmed = static function (string $page): array {
+    preg_match_all('/<input type="hidden" name="([cu]\d+)" value="([^"]*)">/', $page, $fields);
+
+    return array_combine($fields[1], array_map('html_entity_decode', $fields[2]));
+};
+
 $password = 'test-' . bin2hex(random_bytes(12));
 $call('');
 preg_match('/[0-9a-f]{64}/', (string) file_get_contents("$data/setup-key.php"), $key);
@@ -73,10 +80,15 @@ $expect('a major update is not to be had', preg_match('#value="plugin tcmajor/tc
 
 $chosen = ['csrf' => $token, 'c0' => 'plugin tcpatch/tcpatch.php', 'c1' => 'theme tctheme'];
 $page = $call('?page=confirm&id=wp', $chosen)[1];
+$confirm = $page;
 file_put_contents("$data/confirm.html", $page);
 $expect('the confirmation names the backup', str_contains($page, 'First ThreadSafe backs up the profile') && str_contains($page, 'tctheme'), $page);
 [$status, $page] = $call('?page=start&id=wp', ['c0' => $chosen['c0']]);
 $expect('without the token nothing starts', $status === 403, "$status");
+$call('?page=start&id=wp', ['csrf' => $token, 'c0' => 'plugin tcpatch/tcpatch.php 0.9']);
+$answer = $call('?page=updates&id=wp')[1];
+$expect('an offer that is not the confirmed one starts nothing', str_contains($answer, 'was confirmed as 0.9'), $answer);
+$chosen = ['csrf' => $token] + $confirmed($confirm);
 [$status, $page, $where] = $call('?page=start&id=wp', $chosen);
 $expect('the run starts', $status === 303 && str_starts_with($where, '?page=run&id=wp&run='), "$status $where $page");
 $expect('the overview shows it', str_contains($call('')[1], '>Updating</span>'));
@@ -118,7 +130,8 @@ $call('?page=edit&id=wp', ['csrf' => $token, 'part' => 'rules', 'wait' => '3']);
 $expect('the history lists it', str_contains($call('?page=updates&id=wp')[1], '2 of 2 updated'));
 
 // follows a run to its end and returns its page
-$follow = static function (string $site, array $form) use ($call, $token): string {
+$follow = static function (string $site, array $form) use ($call, $token, $confirmed): string {
+    $form = ['csrf' => $token] + $confirmed($call("?page=confirm&id=$site", $form)[1]);
     $where = $call("?page=start&id=$site", $form)[2];
     $page = $call($where)[1];
     for ($i = 0; $i < 300 && str_contains($page, 'data-auto'); $i++) {
@@ -151,7 +164,7 @@ $together = ['csrf' => $token, 'u0' => 'wp|plugin tcminor/tcminor.php', 'u1' => 
 $expect('both have a box to choose', str_contains($all, 'value="wp|plugin tcminor/tcminor.php"') && str_contains($all, 'value="joomla|extension plugin:content:tcbroken:0"'), $all);
 $reviewed = $call('?page=review', $together)[1];
 $expect('the review names both', str_contains($reviewed, '<h2>wp</h2>') && str_contains($reviewed, '<h2>joomla</h2>') && str_contains($reviewed, 'Update now'), $reviewed);
-$expect('Update now starts them and follows them', $call('?page=startall', $together)[2] === '?page=pending&follow=1');
+$expect('Update now starts them and follows them', $call('?page=startall', ['csrf' => $token] + $confirmed($reviewed))[2] === '?page=pending&follow=1');
 $page = $call('?page=pending&follow=1')[1];
 file_put_contents("$data/pending-running.html", $page);
 $expect('the page says a run is going and renews itself', str_contains($page, 'is running') && str_contains($page, 'http-equiv="refresh"'), $page);

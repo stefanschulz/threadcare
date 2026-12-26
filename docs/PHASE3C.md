@@ -18,7 +18,7 @@ A page *Updates* in the menu lists every site with pending updates and, under it
 ### 2.2 Confirming and starting
 
 - *Review* leads to one confirmation page that lists, per site, the components, the versions and the backup before it: the same statements as the single page, repeated for each site. *Update now* starts one run per site with `Runner::create`, the same call as the single page.
-- A site that cannot be started (it changed meanwhile: a run began, the backup source was removed) is named at the top of the following page; the other runs have started. Nothing is started for a site without a backup choice.
+- A site that cannot be started (it changed meanwhile: a run began, the backup source was removed, another version is offered than the confirmation showed) is named at the top of the following page; the other runs have started. Nothing is started for a site without a backup choice.
 - No new run type: runs, steps, checks, blocks and mails are those of [PHASE2.md](PHASE2.md).
 
 ### 2.3 Going on without the page (decided)

@@ -6,6 +6,7 @@ namespace ThreadCare\Updating;
 
 use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Update\Classifier;
@@ -53,10 +54,41 @@ final readonly class Choice
         return $this->hindrance !== null ? 0 : count(array_filter($this->options, static fn (Option $o): bool => $o->allowed));
     }
 
+    /**
+     * What a person confirmed, "kind id offered" each, and the site no longer offers like that: a sentence that names it,
+     * or null where everything is as it was confirmed.
+     *
+     * @param list<string> $confirmed
+     */
+    public static function changed(?Inventory $inventory, array $confirmed): ?string
+    {
+        $changed = [];
+        foreach ($confirmed as $key) {
+            $found = null;
+            foreach ($inventory->components ?? [] as $c) {
+                // an id may hold a space: the longest that fits is the component
+                if (str_starts_with($key, "$c->kind $c->id ") && ($found === null || strlen($c->id) > strlen($found->id))) {
+                    $found = $c;
+                }
+            }
+            if ($found === null) {
+                $changed[] = "\"$key\" is not offered like that any more";
+                continue;
+            }
+            $was = substr($key, strlen("$found->kind $found->id "));
+            if ($was !== $found->offered) {
+                $changed[] = "$found->name was confirmed as $was and is " . ($found->offered === null ? 'no longer offered' : "now offered as $found->offered");
+            }
+        }
+
+        return $changed === [] ? null : 'The offer changed since you confirmed it, so nothing was started: ' . implode('; ', $changed) . '.';
+    }
+
+    /** @param string $key a component, with or without the offered version */
     public function has(string $key): bool
     {
         foreach ($this->options as $option) {
-            if ($option->key() === $key) {
+            if ($option->key() === $key || $option->version() === $key) {
                 return $this->hindrance === null && $option->allowed;
             }
         }

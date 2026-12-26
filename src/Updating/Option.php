@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Updating;
 
 use ThreadCare\Protocol\Component;
+use ThreadCare\Rules\Planner;
 
 /** One pending update of a site, and whether the site lets it be chosen. */
 final readonly class Option
@@ -21,5 +22,11 @@ final readonly class Option
     public function key(): string
     {
         return $this->component->kind . ' ' . $this->component->id;
+    }
+
+    /** The component with the version that is offered, as a confirmation carries it. */
+    public function version(): string
+    {
+        return Planner::version($this->component->kind, $this->component->id, (string) $this->component->offered);
     }
 }

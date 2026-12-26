@@ -58,9 +58,11 @@ final class Runner
      * @param bool $together started with the runs of other sites from the page of all updates
      * @param string $user who started it in the activity (`admin`, `cli`; the rules say `rules` themselves)
      * @param string $address of the person, if there is one
+     * @param bool $confirmed every id carries the version a person saw and confirmed: where one is not offered like that
+     * any more, nothing is started
      * @throws RuntimeException why no run can be started
      */
-    public function create(Site $site, array $ids, int $now, bool $byRules = false, bool $together = false, string $user = 'admin', string $address = ''): Run
+    public function create(Site $site, array $ids, int $now, bool $byRules = false, bool $together = false, string $user = 'admin', string $address = '', bool $confirmed = false): Run
     {
         if ($site->backup === '') {
             throw new RuntimeException('No backup source is chosen for this site.');
@@ -72,6 +74,10 @@ final class Runner
                 : 'A failed update of this site has not been ticked off.');
         }
         $inventory = $this->sites->reading($site->id)->inventory;
+        $changed = $confirmed ? Choice::changed($inventory, $ids) : null;
+        if ($changed !== null) {
+            throw new RuntimeException($changed);
+        }
         $items = [];
         foreach ($inventory->components ?? [] as $c) {
             if ($c->offered !== null && (in_array("$c->kind $c->id", $ids, true) || in_array(Planner::version($c->kind, $c->id, $c->offered), $ids, true))) {

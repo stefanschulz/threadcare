@@ -58,6 +58,35 @@ final class RunPagesTest extends TestCase
         self::assertStringContainsString('other.example', $pages->backupWarning($site->withBackup('threadsafe:ts/other')));
     }
 
+    public function testAConfirmationStartsOnlyTheVersionsItShowed(): void
+    {
+        $directory = $this->tempDirectory();
+        $store = new SiteStore($directory);
+        $site = new Site('a', 'A', 'https://a.example/index.php?threadcare=1', str_repeat('c', 64), 'none');
+        $store->save($site);
+        $offer = static fn (string $small) => $store->saveReading('a', new Reading(1000, null, '', 1000, new Inventory('0.3.0', 'joomla', '5.4.0', '8.3.0', -1, 0, [
+            new Component('extension', 'small', 'Small', '1.0', $small, true),
+        ], 1000, [], null, 'everything')));
+        $offer('1.1');
+        $runs = new RunStore($directory);
+        $pages = static fn (array $post): RunPages => new RunPages($store, $runs, $directory, static fn (int $t): StreamTransport => new StreamTransport($t), Notifier::mailer(...), new Request('POST', [], $post), 'token');
+
+        $session = [];
+        $confirm = $pages(['c0' => 'extension small'])->handle('confirm', $site, $session);
+        self::assertStringContainsString('name="c0" value="extension small 1.1"', $confirm->body ?? '');
+
+        // the site is read again before "Update now"
+        $offer('2.0');
+        $pages(['c0' => 'extension small 1.1'])->handle('start', $site, $session);
+
+        self::assertSame([], $runs->of('a'));
+        self::assertStringContainsString('Small was confirmed as 1.1 and is now offered as 2.0', $session['flash'] ?? '');
+
+        // confirmed anew, it starts
+        $pages(['c0' => 'extension small 2.0'])->handle('start', $site, $session);
+        self::assertSame('2.0', (new RunStore($directory))->of('a')[0]->items[0]->to);
+    }
+
     public function testTheRulesAreSetAndSayWhatTheyWillDo(): void
     {
         $directory = $this->tempDirectory();

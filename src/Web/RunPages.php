@@ -127,7 +127,7 @@ final class RunPages
         }
         if ($page === 'start' && $post) {
             try {
-                $run = $this->runner()->create($site, $this->chosen(), time(), address: $this->request->remoteAddress);
+                $run = $this->runner()->create($site, $this->chosen(), time(), address: $this->request->remoteAddress, confirmed: true);
             } catch (RuntimeException $e) {
                 $session['flash'] = $e->getMessage();
 
@@ -171,7 +171,7 @@ final class RunPages
         foreach ($inventory->components ?? [] as $c) {
             if ($inventory !== null && $c->offered !== null && in_array("$c->kind $c->id", $chosen, true)) {
                 $rows .= '<li>' . self::component($inventory, $c) . '</li>';
-                $hidden .= '<input type="hidden" name="c' . substr_count($hidden, '<input') . '" value="' . Html::e("$c->kind $c->id") . '">';
+                $hidden .= '<input type="hidden" name="c' . substr_count($hidden, '<input') . '" value="' . Html::e(Planner::version($c->kind, $c->id, $c->offered)) . '">';
             }
         }
         $id = Html::e($site->id);

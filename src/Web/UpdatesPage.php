@@ -77,7 +77,7 @@ final class UpdatesPage
                 $inventory = $this->store->reading($site->id)->inventory;
                 if ($inventory !== null && in_array($option->key(), $selected[$site->id] ?? [], true) && $choice->has($option->key())) {
                     $list .= '<li>' . RunPages::component($inventory, $option->component) . '</li>';
-                    $hidden .= '<input type="hidden" name="u' . $n++ . '" value="' . Html::e($site->id . '|' . $option->key()) . '">';
+                    $hidden .= '<input type="hidden" name="u' . $n++ . '" value="' . Html::e($site->id . '|' . $option->version()) . '">';
                 }
             }
             if ($list !== '') {
@@ -104,7 +104,13 @@ final class UpdatesPage
         $problems = [];
         foreach ($this->selected() as $id => $keys) {
             [$site, $choice] = $sites[$id] ?? [null, null];
-            $name = ($site ?? $this->store->find($id))->name ?? 'A site';
+            $found = $site ?? $this->store->find($id);
+            $name = $found->name ?? 'A site';
+            $changed = $found === null ? null : Choice::changed($this->store->reading($found->id)->inventory, $keys);
+            if ($changed !== null) {
+                $problems[] = "$name: $changed";
+                continue;
+            }
             $keys = $choice === null ? [] : array_values(array_filter($keys, static fn (string $k): bool => $choice->has($k)));
             if ($site === null || $keys === []) {
                 // it changed since the page of confirmation
@@ -112,7 +118,7 @@ final class UpdatesPage
                 continue;
             }
             try {
-                $this->updates->runner()->create($site, $keys, time(), together: true, address: $this->request->remoteAddress);
+                $this->updates->runner()->create($site, $keys, time(), together: true, address: $this->request->remoteAddress, confirmed: true);
                 $started++;
             } catch (RuntimeException $e) {
                 $problems[] = "$name: " . $e->getMessage();

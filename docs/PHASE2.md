@@ -110,7 +110,7 @@ One job per site and time: the chosen components, the backup, and the result of 
 ### 3.5 Web interface
 
 - On the site page: a box per pending update, *Update selected*, and why one cannot be chosen (not allowed, connector too old, no backup chosen, blocked).
-- A confirmation that names components, versions and the backup, or says that there is none.
+- A confirmation that names components, versions and the backup, or says that there is none. It binds the versions: the form carries each component with the version shown, and where that is not offered any more no run is started.
 - The job page, the history of the site, and on the overview a mark for *running* and *needs you*.
 - Settings per site: backup source, check text.
 
