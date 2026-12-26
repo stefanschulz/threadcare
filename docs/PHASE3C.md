@@ -42,7 +42,7 @@ No window and no waiting time: this is by hand, now. No selection by rule across
 
 | Risk | What holds |
 |---|---|
-| Ten backups at once load the backup host | A run waits for its backup like any other; the watcher advances runs in turn within its time budget, so at most as many steps as one cron call allows |
+| Ten backups at once load the backup host | A run waits for its backup like any other. The watcher gives every open run one step after the other within its time budget and asks one that waits for its backup again only after two seconds. ThreadSafe makes one backup at a time: the others wait there for their turn, for which a run has six hours ([PHASE2.md](PHASE2.md) 3.3) |
 | A selection made on an old reading | The confirmation page and the start check again; a site that changed is named and skipped |
 | One failing site hides in a long page | Failed and blocked sites come first on the page and in the overview, as they do there |
 | The cron address is not called | The page says so as the updates page does: runs left alone for two minutes wait for it; the run pages still step by hand |

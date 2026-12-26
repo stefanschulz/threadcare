@@ -85,7 +85,7 @@ final class ThreadSafeBackups implements BackupSource
         if ($state !== 'done' || $name === '') {
             $progress = is_string($job['progress'] ?? null) ? $job['progress'] : 'working';
 
-            return new Backup(Backup::RUNNING, "ThreadSafe backs up: $progress", $handle);
+            return new Backup($state === 'queued' ? Backup::QUEUED : Backup::RUNNING, "ThreadSafe backs up: $progress", $handle);
         }
         $time = is_string($backup['time'] ?? null) ? str_replace(['T', 'Z'], [' ', ' UTC'], $backup['time']) : '';
         $warnings = is_int($backup['warnings'] ?? null) ? $backup['warnings'] : 0;

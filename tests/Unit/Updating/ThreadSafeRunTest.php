@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Updating;
 
+use Error;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Protocol\Component;
@@ -104,6 +105,73 @@ final class ThreadSafeRunTest extends TestCase
         self::assertSame(['hold shop_1', 'release shop_1'], $this->api->held);
     }
 
+    /** A run can be old when its backup is asked for: the one behind the runs of other sites. */
+    public function testTheTimeOfABackupCountsFromItsRequest(): void
+    {
+        $this->api->answers = [['state' => 'running', 'progress' => 'files']];
+        $run = $this->at($this->toTheBackup(), 2000 + 3660);
+
+        self::assertSame(Run::RUNNING, $run->state);
+        self::assertSame('backup', $run->step);
+        self::assertSame(5660, $run->backupAsked);
+    }
+
+    public function testAQueuedBackupWaitsSixHours(): void
+    {
+        $this->api->answers = [['state' => 'queued', 'progress' => 'waiting for its turn']];
+        $run = $this->at($this->toTheBackup(), 3000);
+
+        $run = $this->at($run, 3000 + 5 * 3600);
+        self::assertSame(Run::RUNNING, $run->state);
+        $run = $this->at($run, 3000 + 6 * 3600);
+        self::assertSame(Run::RUNNING, $run->state);
+        $run = $this->at($run, 3000 + 6 * 3600 + 1);
+        self::assertSame(Run::REFUSED, $run->state);
+        self::assertStringContainsString('took too long', implode(' ', $run->messages));
+    }
+
+    public function testARunningBackupHasAnHourHoweverLongItWasQueued(): void
+    {
+        $this->api->answers = [['state' => 'queued', 'progress' => 'waiting'], ['state' => 'running', 'progress' => 'files']];
+        $run = $this->at($this->toTheBackup(), 3000);
+        $began = 3000 + 4 * 3600;
+        $run = $this->at($run, $began);
+
+        $run = $this->at($run, $began + 3600);
+        self::assertSame(Run::RUNNING, $run->state);
+        $run = $this->at($run, $began + 3601);
+        self::assertSame(Run::REFUSED, $run->state);
+        self::assertStringContainsString('took too long', implode(' ', $run->messages));
+    }
+
+    public function testARunFromBeforeCountsFromTheNextCall(): void
+    {
+        $this->api->answers = [['state' => 'queued', 'progress' => 'waiting']];
+        $run = $this->at($this->toTheBackup(), 3000);
+        // as a version before this field wrote it
+        $run->backupAsked = null;
+        $this->runs->save($run);
+
+        $later = 3000 + 7 * 3600;
+        $run = $this->at($run, $later);
+
+        self::assertSame(Run::RUNNING, $run->state);
+        self::assertSame($later, $run->backupAsked);
+    }
+
+    public function testTheRequestIsNotedBeforeTheCall(): void
+    {
+        $run = $this->toTheBackup();
+        $this->api->dies = true;
+        try {
+            $this->at($run, 3000);
+            self::fail('the step was not killed');
+        } catch (Error) {
+        }
+
+        self::assertSame(3000, $this->runs->find('a', $run->id)?->backupAsked);
+    }
+
     public function testSomethingElseIsNoPairingString(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -118,13 +186,27 @@ final class ThreadSafeRunTest extends TestCase
     private function steps(Run $run, int $n): Run
     {
         for ($i = 0; $i < $n; $i++) {
-            $run = $this->runner->advance($this->site, $run->id, 2000 + $i) ?? $run;
+            $run = $this->at($run, 2000 + $i);
         }
 
         return $run;
     }
 
-    private static function pairing(): string
+    private function at(Run $run, int $now): Run
+    {
+        return $this->runner->advance($this->site, $run->id, $now) ?? $run;
+    }
+
+    /** Checked and read: the next step asks for the backup. */
+    private function toTheBackup(): Run
+    {
+        $run = $this->steps($this->startRun(), 2);
+        self::assertSame('backup', $run->step);
+
+        return $run;
+    }
+
+    public static function pairing(): string
     {
         return 'tsc1:' . rtrim(strtr(base64_encode((string) json_encode([
             'v' => 1, 'url' => 'https://backup.example/', 'client' => 'threadcare', 'secret' => str_repeat('a', 64), 'fp' => '0123456789abcdef',
@@ -144,9 +226,14 @@ final class FakeThreadSafe implements ApiTransport
     public array $requestIds = [];
     /** @var list<string> */
     public array $held = [];
+    /** ThreadCare is killed while it calls. */
+    public bool $dies = false;
 
     public function call(string $method, string $url, array $headers, string $body = ''): array
     {
+        if ($this->dies) {
+            throw new Error('killed');
+        }
         $parts = parse_url($url);
         $path = ($parts['path'] ?? '') . (isset($parts['query']) ? '?' . $parts['query'] : '');
         $signed = implode("\n", ['TS1', $method, $path, $headers['X-ThreadSafe-Time'], $headers['X-ThreadSafe-Nonce'], hash('sha256', $body)]);

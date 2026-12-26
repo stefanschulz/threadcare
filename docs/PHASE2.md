@@ -72,7 +72,7 @@ ThreadSafe's `docs/API.md` is the reference for the calls (`profiles`, `request`
 - `request` takes a `requestId` chosen by the client; sending the same one again answers the same job. It has to be saved with the run **before** the call, so that a call without an answer can be repeated. `start` gets only the site today.
 - A new job is usually `queued` and has no `backup` yet, but `Runner::backUp` calls `describe` right after `start`, and calls `start` again while `$run->backup` is empty. A second request with another `requestId` is refused (`open-request`).
 - `hold` and `release` take the profile and the **backup name**, not the job id. An ended job is forgotten after 30 days, and `hold` needs the job: hold within that time, and keep the name, or a backup ticked off late cannot be released.
-- `queued` is `running` for ThreadCare. Refusals carry `error`, `message` and sometimes `retryAfter` (`too-soon`: one backup an hour on request; `open-request`; `hold-limit`): a person has to see why nothing was updated.
+- `queued` and `running` both mean *not done yet* for ThreadCare; they differ in how long they may take (below). Refusals carry `error`, `message` and sometimes `retryAfter` (`too-soon`: one backup an hour on request; `open-request`; `hold-limit`): a person has to see why nothing was updated.
 - Where the host of ThreadSafe cannot start a worker, each `status` call does one step of the backup: keep asking, and allow such a call much longer than an ordinary one.
 - `done` covers the statuses `ok`, `ok-with-warnings` and `unverified`. A request that has not started after a day, or that nobody asked about for a day, is dropped.
 - The clocks of the two hosts may differ by 120 seconds at most.
@@ -83,7 +83,7 @@ ThreadSafe's `docs/API.md` is the reference for the calls (`profiles`, `request`
 - `BackupSource` is `start(site, requestId, reason)`, `status(site, job)`, `hold(site, name)`, `release(site, name)`; `describe` is part of what `start` and `status` answer. The request id comes from the run, so a call without an answer is repeated safely.
 - The profiles are read when pairing and on *Read profiles again*, not on every page. A remote profile whose address has another host than the site is warned about; a local profile names a path, which cannot be compared.
 
-A refusal that waiting can cure (`open-request`, `too-soon`) and silence are retried, the latter three times, all within an hour; then nothing is updated and a mail goes out. A backup that cannot be held or released is said in the run and does not change its outcome.
+A refusal that waiting can cure (`open-request`, `too-soon`) and silence are retried, the latter three times, all within an hour of the request; then nothing is updated and a mail goes out. A backup that ThreadSafe has accepted may wait for its turn (`queued`) six hours from the request; once it is being made (`running`) it has an hour. The run notes both times (`backupAsked`, `backupBegan`), so they count from there and not from the start of the run, which may be long ago for a site behind others. A backup that cannot be held or released is said in the run and does not change its outcome.
 
 ### 3.4 A job in ThreadCare
 

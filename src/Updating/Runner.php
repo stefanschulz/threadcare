@@ -29,8 +29,10 @@ use ThreadCare\Update\Classifier;
  */
 final class Runner
 {
-    /** Seconds after which a job without an end has failed. */
+    /** Seconds after which a job without an end has failed, and a backup that is being made is given up. */
     private const PATIENCE = 3600;
+    /** Seconds from the request a backup may wait for its turn at the source. */
+    private const QUEUE_PATIENCE = 21600;
     /** How often in a row a site may give no usable answer while a job runs. */
     private const SILENT = 3;
     /** What a download that did not work says; nothing was changed then, and the next component follows. */
@@ -261,14 +263,18 @@ final class Runner
     {
         // the source of the run, also if the setting of the site changes meanwhile
         $site = $site->withBackup($run->source);
-        $late = $now - $run->created >= self::PATIENCE;
+        if ($run->backupAsked === null) {
+            $run->backupAsked = $now;
+            // kept before the call: a step that is killed there does not start the time anew
+            $this->runs->save($run);
+        }
         try {
             $backup = $run->backupHandle === ''
                 // the same id again if no answer came: the source then answers with the same job
                 ? $this->backup->start($site, "threadcare-$run->id", self::reason($run))
                 : $this->backup->status($site, $run->backupHandle);
         } catch (BackupRefused $e) {
-            if (!$e->wait || $late) {
+            if (!$e->wait || self::late($run, $now)) {
                 $this->noBackup($run, $now, $e->getMessage());
             } else {
                 $run->backup = "Waiting. {$e->getMessage()}";
@@ -276,7 +282,7 @@ final class Runner
 
             return;
         } catch (ReadFailed $e) {
-            if (++$run->backupSilent >= self::SILENT || $late) {
+            if (++$run->backupSilent >= self::SILENT || self::late($run, $now)) {
                 $this->noBackup($run, $now, $e->getMessage());
             } else {
                 $run->backup = "Waiting. {$e->getMessage()}";
@@ -288,11 +294,27 @@ final class Runner
         $run->backup = $backup->text;
         $run->backupHandle = $backup->handle;
         $run->backupName = $backup->name;
+        if ($backup->state === Backup::RUNNING) {
+            $run->backupBegan ??= $now;
+        }
         if ($backup->state === Backup::DONE) {
             $run->step = 'update';
-        } elseif ($backup->state === Backup::FAILED || $late) {
+        } elseif ($backup->state === Backup::FAILED || self::late($run, $now)) {
             $this->noBackup($run, $now, $backup->state === Backup::FAILED ? $backup->text : 'The backup took too long.');
         }
+    }
+
+    /**
+     * Whether the backup has had its time. One that is being made has an hour; one that waits for its turn at the
+     * source six hours from the request; what the source does not even accept, or answer, an hour from the request.
+     */
+    private static function late(Run $run, int $now): bool
+    {
+        if ($run->backupBegan !== null) {
+            return $now - $run->backupBegan > self::PATIENCE;
+        }
+
+        return $now - (int) $run->backupAsked > ($run->backupHandle === '' ? self::PATIENCE : self::QUEUE_PATIENCE);
     }
 
     private function noBackup(Run $run, int $now, string $why): void

@@ -7,6 +7,8 @@ namespace ThreadCare\Updating;
 /** Where a backup stands: what a source answers. */
 final readonly class Backup
 {
+    /** Waits for its turn at the source. */
+    public const QUEUED = 'queued';
     public const RUNNING = 'running';
     public const DONE = 'done';
     public const FAILED = 'failed';

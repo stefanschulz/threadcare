@@ -30,6 +30,10 @@ final class Run
     public string $backupName = '';
     /** calls to the source in a row that got no answer */
     public int $backupSilent = 0;
+    /** When the backup was first asked for; null before, and in runs from before this was noted. */
+    public ?int $backupAsked = null;
+    /** When the source first said that it is making the backup, after it may have waited for its turn. */
+    public ?int $backupBegan = null;
     public string $system = '';
     /** @var array<string, int> the status of the pages before the update */
     public array $pages = [];
@@ -98,6 +102,8 @@ final class Run
         $run->backup = self::text($data, 'backup');
         $run->backupName = self::text($data, 'backupName');
         $run->backupSilent = self::number($data, 'backupSilent') ?? 0;
+        $run->backupAsked = self::number($data, 'backupAsked');
+        $run->backupBegan = self::number($data, 'backupBegan');
         $run->system = self::text($data, 'system');
         foreach ((array) ($data['pages'] ?? []) as $page => $status) {
             $run->pages[(string) $page] = is_int($status) ? $status : 0;

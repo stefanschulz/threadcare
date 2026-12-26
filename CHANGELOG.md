@@ -5,6 +5,7 @@
 ### Fixes
 
 - *System > Vulnerabilities* shows the notice the NVD asks for only where the NVD is chosen.
+- Sites updated together: a run is no longer given up as *The backup took too long* because it began long ago while its backup waited behind those of other sites. The time counts from the request for the backup: it may wait for its turn in ThreadSafe for six hours and has one hour once it is being made. The cron address gives all open runs a step in turn instead of staying with the first that waits.
 
 ## [1.8.0]
 
