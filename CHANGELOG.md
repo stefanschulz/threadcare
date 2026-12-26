@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- *Remove* on the page of a site, and other boxes with a tick before their button, have room between their parts.
 - The page of a running update no longer shows *Continue* now and then, which moved the *Stop* button. The button is only there without scripts.
 
 ### Changes

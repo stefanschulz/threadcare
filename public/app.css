@@ -235,6 +235,8 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; width: .8
 .choose li, .steps li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .choose form:has(select[name="transport"] option[value="mail"]:checked) .smtp { display: none; }
 label.check { margin: 0; }
+label.check + button { margin-top: .9rem; }
+.tile.wide > header + form { margin-top: .7rem; }
 .choose small, .steps small { display: block; color: var(--faint); }
 .steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .5rem; align-items: baseline; }
 .steps small { grid-column: 1 / -1; }
