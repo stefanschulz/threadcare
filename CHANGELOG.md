@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changes
+
+- The page *Security* says for each source when it was last read, or how far a first or monthly read is.
+- The activity notes when a source was read through, and when one has not answered for a day.
+
 ## [1.7.0]
 
 ThreadCare knows about known vulnerabilities: it shows what concerns the sites, mails it, and can let the update that ends one go without waiting.

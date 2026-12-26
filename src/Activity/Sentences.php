@@ -60,6 +60,8 @@ final class Sentences
             'self-update.rollback' => 'ThreadCare went back to ' . self::version($v, ''),
             'self-update.failed' => 'Update of ThreadCare failed' . self::why($v),
             'activity.limited' => 'More than the allowed number of ' . self::value($v['of'] ?? 'events') . ' within an hour; the rest is counted, not written',
+            'vulnerabilities.read' => 'Vulnerabilities read in full from ' . ($v['source'] ?? 'a source') . ': ' . ($v['entries'] ?? 0) . ' entries, ' . ($v['removed'] ?? 0) . ' removed',
+            'vulnerabilities.failed' => 'No answer for a day about vulnerabilities from ' . ($v['source'] ?? 'a source'),
             default => $entry->event,
         };
     }

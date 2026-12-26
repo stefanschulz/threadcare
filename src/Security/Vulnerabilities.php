@@ -19,6 +19,8 @@ final class Vulnerabilities
     private const RETRY = 3600;
     /** in the middle of a read: the source now and then does not answer a page, and a first read has well over a hundred */
     private const RETRY_GOING = 300;
+    /** how long a source does not answer before that is worth telling */
+    private const DOWN = 86400;
     private const FULL_AGE = 30 * 86400;
     /** a full read that misses more than this share of what is kept is not believed, and removes nothing */
     private const MOST_GONE = 0.1;
@@ -43,9 +45,15 @@ final class Vulnerabilities
         return [new EuvdSource('Joomla', 'joomla'), new EuvdSource('Wordfence', 'wordpress')];
     }
 
-    /** Asks the sources that are due, as long as there is time. */
-    public function refresh(int $now, float $seconds): void
+    /**
+     * Asks the sources that are due, as long as there is time.
+     *
+     * @return list<array{event: string, data: array<string, string|int>}> what is worth a line in the activity: a source was
+     *     read through, or has not answered for a day (told once)
+     */
+    public function refresh(int $now, float $seconds): array
     {
+        $events = [];
         $end = ($this->clock)() + $seconds;
         $due = [];
         foreach ($this->sources as $source) {
@@ -58,14 +66,37 @@ final class Vulnerabilities
         usort($due, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
         foreach ($due as [, $source]) {
             if (($this->clock)() >= $end) {
-                return;
+                break;
             }
-            $this->read($source, $now, $end);
+            array_push($events, ...$this->read($source, $now, $end));
         }
+
+        return $events;
     }
 
-    private function read(Source $source, int $now, float $end): void
+    /**
+     * Where a source stands, for the page: when it was last read through, and how far a running full read is.
+     *
+     * @return array{name: string, readAt: int, full: bool, page: int, pages: int, down: int}
+     */
+    public function status(Source $source): array
     {
+        $state = $this->state($source);
+
+        return [
+            'name' => $source->name(),
+            'readAt' => $state['readAt'],
+            'full' => $state['startedAt'] > 0 && $state['since'] === null,
+            'page' => $state['page'],
+            'pages' => $state['pages'],
+            'down' => $state['failedAt'] > 0 ? $state['downSince'] : 0,
+        ];
+    }
+
+    /** @return list<array{event: string, data: array<string, string|int>}> */
+    private function read(Source $source, int $now, float $end): array
+    {
+        $events = [];
         $state = $this->state($source);
         $entries = [];
         if ($state['startedAt'] === 0) {
@@ -81,14 +112,18 @@ final class Vulnerabilities
         for ($n = 0; $n < self::PAGES && ($this->clock)() < $end; $n++) {
             $page = $source->page($state['page'], $state['since']);
             if ($page === null) {
-                $state = ['failedAt' => $now] + $state;
+                $state = ['failedAt' => $now, 'downSince' => $state['downSince'] ?: $now] + $state;
+                if (!$state['told'] && $now - $state['downSince'] >= self::DOWN) {
+                    $state = ['told' => 1] + $state;
+                    $events[] = ['event' => 'vulnerabilities.failed', 'data' => ['source' => $source->name()]];
+                }
                 break;
             }
             foreach ($page['entries'] as $entry) {
                 $entries[$entry->id] = $entry;
                 $seen[] = $entry->id;
             }
-            $state = ['page' => $state['page'] + 1, 'failedAt' => 0] + $state;
+            $state = ['page' => $state['page'] + 1, 'failedAt' => 0, 'downSince' => 0, 'told' => 0, 'pages' => $page['pages'] ?? 0] + $state;
             if (!$page['more']) {
                 if ($full) {
                     $keep = array_fill_keys([...$this->seen($source), ...$seen], true);
@@ -98,13 +133,18 @@ final class Vulnerabilities
                 break;
             }
         }
-        $this->write($source, $state, $entries, $keep);
+        $removed = $this->write($source, $state, $entries, $keep);
+        if ($full && $state['startedAt'] === 0) {
+            $events[] = ['event' => 'vulnerabilities.read', 'data' => ['source' => $source->name(), 'entries' => iterator_count($this->lines($source)), 'removed' => $removed]];
+        }
         if ($keep !== null) {
             $this->forgetSeen($source);
         } elseif ($full && $seen !== []) {
             // what a full read has come across, so that its end knows what is missing
             file_put_contents($this->file($source, 'seen'), implode("\n", $seen) . "\n", FILE_APPEND | LOCK_EX);
         }
+
+        return $events;
     }
 
     /** @return list<string> */
@@ -195,7 +235,7 @@ final class Vulnerabilities
         }
     }
 
-    /** @return array{readAt: int, fullAt: int, triedAt: int, failedAt: int, startedAt: int, since: int|null, page: int} */
+    /** @return array{readAt: int, fullAt: int, triedAt: int, failedAt: int, startedAt: int, since: int|null, page: int, pages: int, downSince: int, told: int} */
     private function state(Source $source): array
     {
         $file = $this->file($source, 'json');
@@ -210,6 +250,9 @@ final class Vulnerabilities
             'startedAt' => $int('startedAt'),
             'since' => $int('since') ?: null,
             'page' => $int('page'),
+            'pages' => $int('pages'),
+            'downSince' => $int('downSince'),
+            'told' => $int('told'),
         ];
     }
 
@@ -217,15 +260,17 @@ final class Vulnerabilities
      * @param array<string, mixed> $state
      * @param array<string, Entry>     $new  replace what is kept under the same id
      * @param array<string, true>|null $keep after a full read: the ids the source still has
+     * @return int how many were removed
      */
-    private function write(Source $source, array $state, array $new, ?array $keep): void
+    private function write(Source $source, array $state, array $new, ?array $keep): int
     {
         $file = $this->file($source, 'jsonl');
         if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0o700, true) && !is_dir(dirname($file))) {
             throw new RuntimeException('Cannot create the directory of the vulnerabilities.');
         }
+        $gone = 0;
         if ($keep !== null) {
-            $kept = $gone = 0;
+            $kept = 0;
             foreach ($this->lines($source) as $line) {
                 $kept++;
                 $gone += preg_match('/^\{"id":"([^"]+)"/', $line, $m) === 1 && !isset($keep[$m[1]]) ? 1 : 0;
@@ -250,6 +295,8 @@ final class Vulnerabilities
             rename("$file.new", $file);
         }
         file_put_contents($this->file($source, 'json'), json_encode($state, JSON_THROW_ON_ERROR), LOCK_EX);
+
+        return $keep === null ? 0 : $gone;
     }
 
     private function file(Source $source, string $type): string

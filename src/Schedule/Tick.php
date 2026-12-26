@@ -74,7 +74,9 @@ final class Tick
         // the known vulnerabilities, with what is left; a first read goes on over many calls
         $remaining = $budget - (microtime(true) - $start);
         if ($remaining >= $budget / 2) {
-            (new Vulnerabilities($this->data, Vulnerabilities::sources()))->refresh(time(), min(20.0, $remaining / 2));
+            foreach ((new Vulnerabilities($this->data, Vulnerabilities::sources()))->refresh(time(), min(20.0, $remaining / 2)) as $event) {
+                $activity->record($event['event'], '-', '', $event['data']);
+            }
             $ledger->update(time());
         }
 

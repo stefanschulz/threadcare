@@ -87,6 +87,21 @@ final class VulnerabilitiesTest extends TestCase
         self::assertCount(29, $vulnerabilities->findings('joomla', self::all()));
     }
 
+    public function testWhatIsWorthALineInTheActivity(): void
+    {
+        $source = new ListSource('one', [[self::entry('A', 'CVE-1')]]);
+        $vulnerabilities = new Vulnerabilities($this->tempDirectory(), [$source]);
+
+        self::assertSame([['event' => 'vulnerabilities.read', 'data' => ['source' => 'one', 'entries' => 1, 'removed' => 0]]], $vulnerabilities->refresh(self::NOW, 5));
+        self::assertSame([], $vulnerabilities->refresh(self::NOW + 6 * 3600, 5), 'a read of the changes says nothing');
+
+        $source->pages = [null];
+        self::assertSame([], $vulnerabilities->refresh(self::NOW + 12 * 3600, 5));
+        self::assertSame(self::NOW + 12 * 3600, $vulnerabilities->status($source)['down']);
+        self::assertSame([['event' => 'vulnerabilities.failed', 'data' => ['source' => 'one']]], $vulnerabilities->refresh(self::NOW + 36 * 3600, 5));
+        self::assertSame([], $vulnerabilities->refresh(self::NOW + 38 * 3600, 5), 'told once');
+    }
+
     public function testSeveralSourcesGiveOneFindingForOneCveAndNameThemselves(): void
     {
         $one = new ListSource('one', [[self::entry('A', 'CVE-1', 5.0), self::entry('C', null)]]);

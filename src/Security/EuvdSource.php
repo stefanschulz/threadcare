@@ -52,7 +52,11 @@ final class EuvdSource implements Source
             }
         }
 
-        return ['entries' => $entries, 'more' => $data['items'] !== [] && ($page + 1) * self::SIZE < $data['total']];
+        return [
+            'entries' => $entries,
+            'more' => $data['items'] !== [] && ($page + 1) * self::SIZE < $data['total'],
+            'pages' => (int) ceil($data['total'] / self::SIZE),
+        ];
     }
 
     /** @param array<mixed> $item */

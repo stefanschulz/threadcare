@@ -23,7 +23,7 @@ interface Source
      * One page, counted from 0, of all entries, or of those changed since $since. Null if the source did not answer as it
      * should; an empty list once there is nothing more.
      *
-     * @return array{entries: list<Entry>, more: bool}|null
+     * @return array{entries: list<Entry>, more: bool, pages?: int}|null pages: how many there are, where the source says
      */
     public function page(int $page, ?int $since): ?array;
 }
