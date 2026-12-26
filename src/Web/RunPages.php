@@ -222,7 +222,7 @@ final class RunPages
             $body .= '<p>ThreadCare ' . ($doing[$run->step] ?? 'works') . '. Leave this page open, or come back: the cron address goes on with it.</p>';
             // app.css hides this form where the script takes the steps by itself
             if (!$busy) {
-                $body .= '<form method="post" data-auto="' . ($run->waitsForBackup() ? 5000 : 1500) . '" action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
+                $body .= '<form method="post" data-auto="' . ($run->waitsForBackup() || $run->unanswered() ? 5000 : 1500) . '" action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
             }
         } elseif ($run->state === Run::FAILED && $run->ticked === null) {
             $body .= '<p class="notice">The update failed. This site is not updated again until you tick it off. Look at the site first: often it is '

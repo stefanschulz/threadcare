@@ -77,7 +77,7 @@ Then *Read now*, choose in the box *Update* on the page of the site, confirm, an
 
 Good to know:
 
-- A step of a run can take a while. The host should allow PHP to run for some minutes, or at least not end a script at 30 seconds; a step that is cut off is asked about again.
+- A step of a run can take a while. The host should allow PHP to run for some minutes, or at least not end a script at 30 seconds; a step that is cut off is asked about again. An update is given up only when the site has given no answer for ten minutes (a WordPress site in maintenance mode says 503 meanwhile), at the latest an hour after it began.
 - Sites updated together are backed up one after the other, as ThreadSafe makes one backup at a time. A backup may wait six hours for its turn and has one hour once it is being made; both count from there, not from the start of the run.
 - Switch off other programs that update the same site by themselves (Joomla's automated core update, WordPress auto-updates, plugins such as Easy Updates Manager).
 

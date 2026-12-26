@@ -33,8 +33,10 @@ final class Runner
     private const PATIENCE = 3600;
     /** Seconds from the request a backup may wait for its turn at the source. */
     private const QUEUE_PATIENCE = 21600;
-    /** How often in a row a site may give no usable answer while a job runs. */
+    /** How often in a row a site or a backup source may give no usable answer. */
     private const SILENT = 3;
+    /** Seconds a site has to be silent, on top of that, before its update counts as failed: in maintenance it says 503. */
+    private const SILENCE = 600;
     /** What a download that did not work says; nothing was changed then, and the next component follows. */
     private const DOWNLOAD = '/download (failed|error)|failed to download|could not be downloaded|download package|package not available/i';
 
@@ -352,10 +354,14 @@ final class Runner
                 (new JoomlaExtraction($this->transport))->run($site->url, $job->handover['password']);
             }
             $item->silent = 0;
+            $item->silentSince = null;
         } catch (ReadFailed | RuntimeException | InvalidArgumentException $e) {
-            // the site may still be at it: it is asked again
-            if (++$item->silent >= self::SILENT) {
-                $this->fail($site, $run, $item, $now, "The connector does not answer any more: {$e->getMessage()}");
+            // the site may still be at it, and it says 503 to everyone while it is in maintenance: it is asked again
+            $item->silent++;
+            $item->silentSince ??= $now;
+            $gone = $item->silent >= self::SILENT && $now - $item->silentSince >= self::SILENCE;
+            if ($gone || $now - $item->started >= self::PATIENCE) {
+                $this->fail($site, $run, $item, $now, "The connector does not answer any more: {$e->getMessage()}" . $this->installedNow($site, $item, $now));
             }
 
             return;
@@ -408,6 +414,17 @@ final class Runner
                 $item->end(Item::DONE, 'Installed along with another update.');
             }
         }
+    }
+
+    /** A last look before silence counts as failed: the site may show the new version, and a person should know. */
+    private function installedNow(Site $site, Item $item, int $now): string
+    {
+        $reading = $this->fresh($site, $now);
+        $installed = $reading->failure === null ? self::component($reading, $item)?->installed : null;
+
+        return $installed !== null && version_compare($installed, $item->to, '>=')
+            ? " The site shows $installed as installed: look at it before you tick the run off."
+            : '';
     }
 
     private function fail(Site $site, Run $run, Item $item, int $now, string $reason): void

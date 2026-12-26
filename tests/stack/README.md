@@ -53,6 +53,8 @@ Inside the stack the sites are reached as `http://joomla6/`, `http://wordpress7/
 
 `tests/stack/web-run-test.sh` is the proof of stage 2 (and, at its end, of the activity of stage 6: what the run did is on *System > Activity*, narrowed to a site, with the link to the run): it walks through the web pages of a new instance inside the tools container, with a run on the WordPress 7 site behind a backup by ThreadSafe, one on Joomla 5 without, Joomla 6 on *report only*, and a failed update with its mail. It needs the ThreadSafe repository next to this one (or `THREADSAFE_DIR`), with its `vendor/` (`composer install` there); the service `threadsafe` runs it from that source, read only.
 
+`tests/stack/slow-test.sh`, after `pair-wordpress.sh`, puts a gateway (`gateway.php`, a container of its own for the run) before the WordPress 7 site that gives up after six seconds with 504, and lets the download of an active plugin take longer (`fixtures/wordpress-slow.php`, there for the run only). The run must end as done although the site answers 503 meanwhile.
+
 ## Vulnerabilities
 
 `tests/stack/security-test.sh` is the proof of stage 8: a WordPress 7 site with an empty stand-in plugin under the name and an old version of a real one, and the Joomla 6 site, are read by a new instance that fetches the vulnerabilities from the real database. They are mailed once, listed, set aside and brought back, and the site's rule for security updates is saved. It needs the internet and takes a few minutes.

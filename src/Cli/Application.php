@@ -289,7 +289,7 @@ final class Application
                 return $this->fail("Somebody else is at this site.\n");
             }
             $run = $next;
-            if ($run->waitsForBackup()) {
+            if ($run->waitsForBackup() || $run->unanswered()) {
                 sleep(5);
             }
         }

@@ -6,6 +6,7 @@
 
 - *System > Vulnerabilities* shows the notice the NVD asks for only where the NVD is chosen.
 - Sites updated together: a run is no longer given up as *The backup took too long* because it began long ago while its backup waited behind those of other sites. The time counts from the request for the backup: it may wait for its turn in ThreadSafe for six hours and has one hour once it is being made. The cron address gives all open runs a step in turn instead of staying with the first that waits.
+- A slow update is no longer reported as failed within seconds: if the server cuts the request off while the site goes on, and the site answers 503 meanwhile, ThreadCare asks again until the site has been silent for ten minutes, at the latest an hour after the update began. A failure for silence says if the site shows the new version after all.
 
 ## [1.8.0]
 

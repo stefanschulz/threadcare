@@ -248,13 +248,64 @@ final class RunnerTest extends TestCase
         self::assertSame(Run::FAILED, $this->finish(['extension one', 'extension two'])->state);
     }
 
-    public function testAConnectorThatFallsSilent(): void
+    public function testAConnectorThatStaysSilentIsGivenUpAfterTenMinutes(): void
     {
         $this->fake->silent = true;
-        $run = $this->finish(['extension one']);
+        $run = $this->toTheUpdate();
+        foreach ([3000, 3001, 3002] as $now) {
+            $run = $this->at($run, $now);
+        }
+        self::assertSame(Run::RUNNING, $run->state);
+        self::assertTrue($run->unanswered());
+        $run = $this->at($run, 3599);
+        self::assertSame(Run::RUNNING, $run->state);
+
+        $run = $this->at($run, 3600);
 
         self::assertSame(Run::FAILED, $run->state);
         self::assertStringContainsString('does not answer', $run->items[0]->messages[0]);
+    }
+
+    public function testTenMinutesOfSilenceAreNotEnoughWithoutThreeTries(): void
+    {
+        $this->fake->silent = true;
+        $run = $this->at($this->toTheUpdate(), 3000);
+        $run = $this->at($run, 3700);
+        self::assertSame(Run::RUNNING, $run->state);
+
+        self::assertSame(Run::FAILED, $this->at($run, 3701)->state);
+    }
+
+    public function testSilenceEndsAnHourAfterTheUpdateBeganAtTheLatest(): void
+    {
+        $this->fake->silent = true;
+        $run = $this->at($this->toTheUpdate(), 3000);
+
+        self::assertSame(Run::FAILED, $this->at($run, 6600)->state);
+    }
+
+    /** WordPress answers every request with 503 while it updates, the connector's too. */
+    public function testASiteInMaintenanceIsAskedUntilItAnswers(): void
+    {
+        $this->fake->statuses = [504, 503, 503, 503];
+        $run = $this->finish(['extension one']);
+
+        self::assertSame(Run::DONE, $run->state);
+        self::assertSame(Item::DONE, $run->items[0]->state);
+        self::assertSame(['one'], $this->fake->updated);
+        self::assertFalse($run->unanswered());
+    }
+
+    public function testARunThatEndsInSilenceSaysWhatTheSiteShows(): void
+    {
+        $this->fake->statuses = array_fill(0, 10, 503);
+        $run = $this->toTheUpdate();
+        foreach ([3000, 3001, 3002, 3600] as $now) {
+            $run = $this->at($run, $now);
+        }
+
+        self::assertSame(Run::FAILED, $run->state);
+        self::assertStringContainsString('shows 1.1 as installed', $run->items[0]->messages[0]);
     }
 
     public function testWhatTheSiteDoesNotAllowIsNotAsked(): void
@@ -293,6 +344,23 @@ final class RunnerTest extends TestCase
         self::assertSame(['one'], $this->fake->updated);
     }
 
+    /** A run of the first extension, checked, read and backed up: the next step starts the update. */
+    private function toTheUpdate(): Run
+    {
+        $run = $this->runner->create($this->site, ['extension one'], 2000);
+        foreach ([2000, 2001, 2002] as $now) {
+            $run = $this->at($run, $now);
+        }
+        self::assertSame('update', $run->step);
+
+        return $run;
+    }
+
+    private function at(Run $run, int $now): Run
+    {
+        return $this->runner->advance($this->site, $run->id, $now) ?? $run;
+    }
+
     /** @param list<string> $ids */
     private function finish(array $ids, bool $create = true): Run
     {
@@ -321,6 +389,10 @@ final class FakeSite implements Transport, Browser
     /** @var list<string> offered, but the package cannot be had */
     public array $without = [];
     public bool $silent = false;
+    /** @var list<int> what the next calls about a job get instead of their answer; the site does the job all the same */
+    public array $statuses = [];
+    /** how often the site was asked about a job */
+    public int $asked = 0;
     /** Once: the site does the update, but ThreadCare is killed before it reads the answer. */
     public bool $dies = false;
     private ?Job $last = null;
@@ -344,11 +416,12 @@ final class FakeSite implements Transport, Browser
 
             return [200, (new Inventory('0.2.0', 'joomla', '5.4.0', '8.3.0', -1, 0, $components, 1, [], null, $this->allows))->toJson()];
         }
+        $this->asked++;
         if ($this->silent) {
             return [502, ''];
         }
         if ($call->job === null && $this->last !== null) {
-            return [200, $this->last->toJson()];
+            return $this->answer($this->last);
         }
         $job = $call->job ?? new Job((string) $call->jobId, 'extension', 'x', '', '');
         if (isset($this->fails[$job->component])) {
@@ -367,6 +440,14 @@ final class FakeSite implements Transport, Browser
             throw new Error('killed');
         }
 
-        return [200, $job->toJson()];
+        return $this->answer($job);
+    }
+
+    /** @return array{int, string} */
+    private function answer(Job $job): array
+    {
+        $status = array_shift($this->statuses);
+
+        return $status === null ? [200, $job->toJson()] : [$status, ''];
     }
 }

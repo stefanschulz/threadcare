@@ -9,12 +9,14 @@ use PHPUnit\Framework\TestCase;
 use ThreadCare\Mail\Mailer;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
+use ThreadCare\Remote\Checker;
 use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Tests\Support\TempDirectory;
 use ThreadCare\Updating\Backups;
 use ThreadCare\Updating\FailureMail;
+use ThreadCare\Updating\NoBackup;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\Runner;
 use ThreadCare\Updating\RunStore;
@@ -33,6 +35,27 @@ final class WatcherTest extends TestCase
     protected function tearDown(): void
     {
         $this->cleanUpTempDirectories();
+    }
+
+    public function testASiteThatDoesNotAnswerIsNotAskedAgainAtOnce(): void
+    {
+        $directory = $this->tempDirectory();
+        $sites = new SiteStore($directory);
+        $runs = new RunStore($directory);
+        $fake = new FakeSite();
+        $fake->silent = true;
+        $runner = new Runner($sites, $runs, $fake, new SiteCheck($fake), new NoBackup());
+        $now = time();
+        $site = new Site('a', 'A', 'https://a.example/index.php?threadcare=1', str_repeat('c', 64), NoBackup::NAME);
+        $sites->save($site);
+        (new Checker($sites, $fake))->check($site, $now);
+        $id = $runner->create($site, ['extension one'], $now, together: true)->id;
+        $mail = new FailureMail($directory, $runs, static fn (): Mailer => throw new LogicException('no mail is due'));
+
+        (new Watcher($sites, $runs, $runner, $mail))->run(4, $now);
+
+        self::assertSame(1, $fake->asked);
+        self::assertSame(Run::RUNNING, $runs->find('a', $id)?->state);
     }
 
     public function testOneCallMovesAllRunsWhileTheFirstBackupStillRuns(): void

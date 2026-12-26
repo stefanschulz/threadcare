@@ -21,6 +21,8 @@ final class Item
     public int $started = 0;
     /** how often in a row the site gave no usable answer */
     public int $silent = 0;
+    /** when the first of those silent answers came */
+    public ?int $silentSince = null;
     /** @var list<string> */
     public array $messages = [];
 

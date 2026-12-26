@@ -63,6 +63,12 @@ final class Run
         return $this->state === self::RUNNING && $this->step === 'backup' && $this->backup !== '';
     }
 
+    /** The site gave no usable answer about the update going on: it is not asked again at once. */
+    public function unanswered(): bool
+    {
+        return $this->state === self::RUNNING && array_any($this->items, static fn (Item $i): bool => $i->state === Item::RUNNING && $i->silent > 0);
+    }
+
     /** Nobody is expected to watch it: the cron address moves it on without the pause meant for abandoned runs. */
     public function unattended(): bool
     {
@@ -87,6 +93,7 @@ final class Run
             $item->job = self::text($row, 'job');
             $item->started = self::number($row, 'started') ?? 0;
             $item->silent = self::number($row, 'silent') ?? 0;
+            $item->silentSince = self::number($row, 'silentSince');
             $item->messages = self::texts($row['messages'] ?? []);
             $items[] = $item;
         }

@@ -14,6 +14,8 @@ final class Watcher
     public const UNWATCHED = 120;
     /** Seconds before a run that waits for its backup is asked again. */
     private const PAUSE = 2;
+    /** The same for a run whose site gave no answer: a site in maintenance has nothing new to say for a while. */
+    private const PAUSE_UNANSWERED = 5;
 
     public function __construct(
         private readonly SiteStore $sites,
@@ -31,7 +33,7 @@ final class Watcher
      */
     public function run(int $budget, int $now): int
     {
-        $start = time();
+        $end = microtime(true) + $budget / 2;
         $steps = 0;
         /** @var list<array{Site, Run}> $open */
         $open = [];
@@ -47,9 +49,9 @@ final class Watcher
         }
         /** @var array<int, float> $notBefore when a run that waits is asked again */
         $notBefore = [];
-        while ($open !== [] && time() - $start < $budget / 2) {
+        while ($open !== [] && microtime(true) < $end) {
             foreach ($open as $key => [$site, $run]) {
-                if (($notBefore[$key] ?? 0.0) > microtime(true) || time() - $start >= $budget / 2) {
+                if (($notBefore[$key] ?? 0.0) > microtime(true) || microtime(true) >= $end) {
                     continue;
                 }
                 $next = $this->runner->advance($site, $run->id, time());
@@ -65,13 +67,24 @@ final class Watcher
                     continue;
                 }
                 $open[$key] = [$site, $next];
-                $notBefore[$key] = $next->waitsForBackup() ? microtime(true) + self::PAUSE : 0.0;
+                $pause = match (true) {
+                    $next->waitsForBackup() => self::PAUSE,
+                    $next->unanswered() => self::PAUSE_UNANSWERED,
+                    default => 0,
+                };
+                $notBefore[$key] = $pause === 0 ? 0.0 : microtime(true) + $pause;
             }
-            // sleeps only while every run that is left waits
-            $soonest = $open === [] ? 0.0 : min(array_map(static fn (int $key): float => $notBefore[$key] ?? 0.0, array_keys($open)));
-            $pause = $soonest - microtime(true);
-            if ($pause > 0 && time() - $start < $budget / 2) {
-                usleep((int) ($pause * 1_000_000));
+            if ($open === []) {
+                break;
+            }
+            // sleeps only while every run that is left waits, and not at all if none is asked again within this call
+            $soonest = min(array_map(static fn (int $key): float => $notBefore[$key] ?? 0.0, array_keys($open)));
+            if ($soonest >= $end) {
+                break;
+            }
+            $wait = $soonest - microtime(true);
+            if ($wait > 0) {
+                usleep((int) ($wait * 1_000_000));
             }
         }
 
