@@ -10,6 +10,7 @@ use ThreadCare\Auth\CoseKey;
 use ThreadCare\Auth\PasskeyStore;
 use ThreadCare\Auth\Passkeys;
 use ThreadCare\Tests\Support\SoftwareAuthenticator;
+use ThreadCare\Tests\Support\TempDirectory;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Cli\Application;
 use ThreadCare\Protocol\Component;
@@ -21,16 +22,21 @@ use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteState;
 use ThreadCare\Site\SiteStore;
+use ThreadCare\Updating\Item;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\RunStore;
 
 final class ApplicationTest extends TestCase implements Transport
 {
+    use TempDirectory;
+
     private string $directory;
     /** @var array{int, string}|null null for no answer */
     private ?array $answer;
 
     protected function setUp(): void
     {
-        $this->directory = sys_get_temp_dir() . '/tc-cli-' . bin2hex(random_bytes(6));
+        $this->directory = $this->tempDirectory();
         $inventory = new Inventory('0.1.0', 'joomla', '5.4.10', '8.3.0', -1, 0, [
             new Component('core', 'joomla', "Joomla\x1b[2J", '5.4.10', '5.4.12', true),
         ], 1, []);
@@ -39,13 +45,7 @@ final class ApplicationTest extends TestCase implements Transport
 
     protected function tearDown(): void
     {
-        foreach (glob($this->directory . '/*/*') ?: [] as $file) {
-            unlink($file);
-        }
-        foreach (glob($this->directory . '/*') ?: [] as $sub) {
-            rmdir($sub);
-        }
-        @rmdir($this->directory);
+        $this->cleanUpTempDirectories();
     }
 
     public function post(string $url, array $headers, string $body): array
@@ -65,6 +65,25 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertStringContainsString('fresh', $this->command(['site', 'list'])[1]);
         self::assertStringNotContainsString("\x1b", $this->command(['site', 'show', 'my-site'])[1]);
         self::assertStringContainsString('my-site-2', $this->command(['site', 'add', 'My Site'], "$pairing\n")[1]);
+    }
+
+    public function testASiteIsNotRemovedWhileAnUpdateRuns(): void
+    {
+        $this->command(['site', 'add', 'a'], Pairing::encode('https://example.org/', str_repeat('c', 64)));
+        $runs = new RunStore($this->directory);
+        $run = new Run('r1', 'a', 'none', 1000, [new Item('core', 'joomla', '5.4.10', '5.4.12')]);
+        $runs->save($run);
+
+        [$code, $out] = $this->command(['site', 'remove', 'a'], '', $this->directory);
+
+        self::assertSame(2, $code, $out);
+        self::assertStringContainsString('An update of this site is running', $out);
+        self::assertNotNull((new SiteStore($this->directory))->find('a'));
+
+        $run->state = Run::DONE;
+        $runs->save($run);
+        self::assertSame(0, $this->command(['site', 'remove', 'a'], '', $this->directory)[0]);
+        self::assertDirectoryDoesNotExist($this->directory . '/runs/a');
     }
 
     public function testASiteThatDoesNotAnswerKeepsItsOldListButIsNotUpToDate(): void

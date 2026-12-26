@@ -55,6 +55,9 @@ final class Round
             if ($done > 0 && $remaining < $budget / 2) {
                 break;
             }
+            if ($this->store->find($site->id) === null) {
+                continue;
+            }
             // noted before the attempt: a site at which the server kills this call must not be first again and again
             $last = $this->store->reading($site->id);
             $this->store->saveReading($site->id, new Reading((int) $now, $last->failure, $last->error, $last->readAt, $last->inventory));

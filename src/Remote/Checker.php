@@ -32,6 +32,10 @@ final class Checker
             // what was read before stays, and the state says that it is not current
             $reading = new Reading($now, $e->state, $e->getMessage(), $last->readAt, $last->inventory);
         }
+        if ($this->store->find($site->id) === null) {
+            // removed while it was read: nothing is kept of it
+            return $reading;
+        }
         $this->store->saveReading($site->id, $reading);
         // only a change is an event: a site that keeps failing, or answering, says nothing more
         if (($last->failure === null) !== ($reading->failure === null)) {

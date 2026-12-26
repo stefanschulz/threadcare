@@ -18,15 +18,16 @@ final class SiteStore
     {
     }
 
-    /** An id made from the name, not yet taken. */
+    /** An id made from the name, not yet taken. What an earlier site of that id left behind is thrown away. */
     public function freeId(string $name): string
     {
         $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
         $base = substr($base === '' ? 'site' : $base, 0, 50);
         $id = $base;
-        for ($n = 2; $this->find($id) !== null; $n++) {
+        for ($n = 2; is_file($this->file('sites', $id)); $n++) {
             $id = "$base-$n";
         }
+        $this->remove($id);
 
         return $id;
     }
@@ -68,6 +69,7 @@ final class SiteStore
         return $sites;
     }
 
+    /** Everything that is kept about a site, the history of its updates with it. */
     public function remove(string $id): void
     {
         foreach (['sites', 'readings', 'rules', 'sightings'] as $kind) {
@@ -75,6 +77,13 @@ final class SiteStore
             if (is_file($file)) {
                 unlink($file);
             }
+        }
+        $history = "$this->directory/runs/$id";
+        if (is_dir($history)) {
+            foreach (array_diff(scandir($history) ?: [], ['.', '..']) as $name) {
+                unlink("$history/$name");
+            }
+            rmdir($history);
         }
     }
 

@@ -16,6 +16,8 @@ use ThreadCare\Release\SelfUpdate;
 use ThreadCare\Release\ZipWriter;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Updating\RunStore;
+use ThreadCare\Site\Site;
+use ThreadCare\Site\SiteStore;
 
 final class SelfUpdateTest extends TestCase
 {
@@ -164,6 +166,7 @@ final class SelfUpdateTest extends TestCase
 
     public function testNotWhileARunOfASiteIsGoing(): void
     {
+        (new SiteStore($this->data))->save(new Site('one', 'One', 'https://one.example/?threadcare=1', str_repeat('c', 64)));
         mkdir($this->data . '/runs/one', 0700, true);
         file_put_contents($this->data . '/runs/one/20261217-abc.json', json_encode(['id' => '20261217-abc', 'site' => 'one', 'state' => 'running', 'kind' => 'plugin', 'component' => 'x', 'created' => 1]));
         self::assertCount(1, (new RunStore($this->data))->of('one'));
@@ -173,6 +176,18 @@ final class SelfUpdateTest extends TestCase
         $this->unpack($update);
 
         $this->refused(fn () => $update->apply(), 'update of a site is going on');
+    }
+
+    public function testARunOfASiteThatIsGoneHoldsNothingUp(): void
+    {
+        mkdir($this->data . '/runs/gone', 0700, true);
+        file_put_contents($this->data . '/runs/gone/20261217-abc.json', json_encode(['id' => '20261217-abc', 'site' => 'gone', 'state' => 'running', 'kind' => 'plugin', 'component' => 'x', 'created' => 1]));
+        $update = $this->update();
+        [$file, $sum] = $this->package('1.1.0');
+        $update->prepare($file, $sum);
+        $this->unpack($update);
+
+        self::assertSame('1.1.0', $update->apply());
     }
 
     public function testNotWhileTheCronIsAtWorkAndACronCallDuringTheSwitchLeaves(): void

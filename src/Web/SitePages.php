@@ -136,6 +136,11 @@ final class SitePages
 
                 return Response::redirect('?page=site&id=' . $site->id);
             }
+            $running = $this->updates->runs->running($site->id);
+            if ($running !== null) {
+                return $this->page('Remove', '<p class="notice warning" role="alert">An update of this site is running, so it cannot be removed now. '
+                    . '<a href="?page=run&amp;id=' . Html::e($site->id) . '&amp;run=' . Html::e($running->id) . '">Follow it, or stop it there</a>.</p>', 409);
+            }
             $this->store->remove($site->id);
             $this->note('site.remove', $site);
             $session['flash'] = "Removed \"$site->name\". Switch pairing off on the site too.";

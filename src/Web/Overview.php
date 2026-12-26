@@ -150,7 +150,7 @@ final class Overview
             . '<label>New pairing string<textarea name="pairing" rows="4" required autocomplete="off" spellcheck="false"></textarea></label>', $this->csrf);
 
         return $body . '<section class="tile wide"><header><h2>Remove</h2></header><form method="post" action="?page=remove&amp;id=' . Html::e($site->id) . '">'
-            . Html::token($this->csrf) . '<label class="check"><input type="checkbox" name="sure" value="1"> Forget this site and its secret</label>'
+            . Html::token($this->csrf) . '<label class="check"><input type="checkbox" name="sure" value="1"> Forget this site, its secret and the history of its updates</label>'
             . '<button class="danger">Remove the site</button></form></section>';
     }
 

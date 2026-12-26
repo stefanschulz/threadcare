@@ -6,7 +6,7 @@ namespace ThreadCare\Release;
 
 use Closure;
 use ThreadCare\Core\Version;
-use ThreadCare\Updating\Run;
+use ThreadCare\Site\SiteStore;
 use ThreadCare\Updating\RunStore;
 use Throwable;
 
@@ -225,11 +225,10 @@ final class SelfUpdate
         }
         try {
             $runs = new RunStore($this->data);
-            foreach (glob($this->data . '/runs/*', GLOB_ONLYDIR) ?: [] as $directory) {
-                foreach ($runs->of(basename($directory)) as $run) {
-                    if ($run->state === Run::RUNNING) {
-                        throw new PackageException('An update of a site is going on. ThreadCare is not replaced under it; try again when it has ended.');
-                    }
+            // the sites there are: what a removed one left behind holds nothing up
+            foreach ((new SiteStore($this->data))->all() as $site) {
+                if ($runs->running($site->id) !== null) {
+                    throw new PackageException('An update of a site is going on. ThreadCare is not replaced under it; try again when it has ended.');
                 }
             }
             $backup = $this->data . '/' . self::BACKUPS . '/' . $from . '-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(2));

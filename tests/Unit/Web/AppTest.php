@@ -19,6 +19,10 @@ use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Remote\Transport;
+use ThreadCare\Site\SiteStore;
+use ThreadCare\Updating\Item;
+use ThreadCare\Updating\Run;
+use ThreadCare\Updating\RunStore;
 use ThreadCare\Tests\Support\SoftwareAuthenticator;
 use ThreadCare\Tests\Support\TempDirectory;
 use ThreadCare\Web\App;
@@ -345,6 +349,34 @@ final class AppTest extends TestCase implements Transport
 
         self::assertNull($this->during, 'the site was asked');
         self::assertSame(303, $this->call('GET', 'add')->status, 'and it stays ended');
+    }
+
+    public function testASiteIsNotRemovedWhileAnUpdateRunsAndItsHistoryGoesWithIt(): void
+    {
+        $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+        $this->call('POST', 'add', ['csrf' => $csrf, 'name' => 'x', 'pairing' => $this->pairing()]);
+        $runs = new RunStore($this->data);
+        $run = new Run('r1', 'x', 'none', 1000, [new Item('extension', 'x', '1.0.0', '1.0.1')]);
+        $runs->save($run);
+        (new ActivityLog($this->data . '/activity.log'))->record('run.start', 'admin', '', ['site' => 'x', 'name' => 'x', 'run' => 'r1']);
+        self::assertStringContainsString('run=r1">Details', $this->call('GET', '')->body);
+
+        $refused = $this->call('POST', 'remove', ['csrf' => $csrf, 'sure' => '1'], query: ['id' => 'x']);
+
+        self::assertSame(409, $refused->status);
+        self::assertStringContainsString('href="?page=run&amp;id=x&amp;run=r1"', $refused->body);
+        self::assertNotNull((new SiteStore($this->data))->find('x'));
+
+        $run->state = Run::DONE;
+        $runs->save($run);
+        self::assertSame(303, $this->call('POST', 'remove', ['csrf' => $csrf, 'sure' => '1'], query: ['id' => 'x'])->status);
+        self::assertDirectoryDoesNotExist($this->data . '/runs/x');
+        // the activity keeps what was done, without a way to what is gone
+        $this->call('POST', 'add', ['csrf' => $csrf, 'name' => 'x', 'pairing' => $this->pairing()]);
+        $overview = $this->call('GET', '')->body;
+        self::assertStringContainsString('Update run started', $overview);
+        self::assertStringNotContainsString('run=r1', $overview);
     }
 
     private function logIn(): string

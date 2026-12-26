@@ -22,6 +22,7 @@ final class CheckerTest extends TestCase implements Transport
     private ?string $garbage = null;
     /** @var list<string> */
     private array $asked = [];
+    private ?SiteStore $removed = null;
 
     protected function tearDown(): void
     {
@@ -31,6 +32,7 @@ final class CheckerTest extends TestCase implements Transport
     public function post(string $url, array $headers, string $body): array
     {
         $this->asked[] = $url;
+        $this->removed?->remove('a');
         if ($this->closed && str_contains($url, 'admin-ajax')) {
             return [403, ''];
         }
@@ -67,6 +69,20 @@ final class CheckerTest extends TestCase implements Transport
         }
         // the second time the backend is not tried twice
         self::assertCount(4, $this->asked);
+    }
+
+    public function testNothingIsKeptOfASiteThatWasRemovedWhileItWasRead(): void
+    {
+        $data = $this->tempDirectory();
+        $store = new SiteStore($data);
+        $site = new Site('a', 'a', 'https://a.example:8443/?threadcare=1', str_repeat('c', 64));
+        $store->save($site);
+        $this->removed = $store;
+
+        (new Checker($store, $this))->check($site, 1000);
+
+        self::assertFileDoesNotExist("$data/readings/a.json");
+        self::assertFileDoesNotExist("$data/sightings/a.json");
     }
 
     public function testAnAnswerThatIsNoInventoryShowsItsBeginning(): void

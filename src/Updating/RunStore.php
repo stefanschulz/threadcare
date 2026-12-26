@@ -88,6 +88,18 @@ final class RunStore
         return null;
     }
 
+    /** The run of a site that is going. */
+    public function running(string $site): ?Run
+    {
+        foreach ($this->of($site) as $run) {
+            if ($run->state === Run::RUNNING) {
+                return $run;
+            }
+        }
+
+        return null;
+    }
+
     /** Whether somebody is at a step of this site right now. */
     public function busy(string $site): bool
     {

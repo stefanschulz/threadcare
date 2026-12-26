@@ -49,7 +49,7 @@ One list of checks, used by the installer, the update and `bin/threadcare doctor
 1. **Verify:** the SHA-256 of the file equals the one typed. `release.json` is read; the version must be newer (a downgrade asks for a confirmation); its data format must not be older than the data on the host. Nothing of the package runs before this.
 2. **Unpack** into `releases/X.Y.Z/`, refusing any path that leaves it (`..`, absolute paths, links); check every file against the hashes of `release.json`.
 3. **Preflight** with the requirements of the new version, which it brings itself.
-4. **Switch,** under the lock the cron address takes and only when no run of a site is going (`RunStore`, state *running*): copy the small state files to `data/update-backup/<from>-<time>/`, run the migrations (2.6), rewrite `current.php` atomically.
+4. **Switch,** under the lock the cron address takes and only when no run of a site is going (`RunStore`, state *running*; a site that was removed holds nothing up): copy the small state files to `data/update-backup/<from>-<time>/`, run the migrations (2.6), rewrite `current.php` atomically.
 5. **Health check:** the running version calls its own address with a one-time token and expects the new version to answer. A box *Do not start the new version to check it* lets a host that cannot reach its own address go on. On failure the pointer is put back and the data restored.
 6. The previous release stays for a manual rollback; older ones are removed (two are kept). The result goes to the page and to `data/update-log.json`.
 

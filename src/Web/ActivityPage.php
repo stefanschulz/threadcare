@@ -10,6 +10,7 @@ use ThreadCare\Activity\Entry;
 use ThreadCare\Activity\Sentences;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Site\SiteStore;
+use ThreadCare\Updating\RunStore;
 
 /** What ThreadCare has done (docs/PHASE6.md 3.4): the whole list under System, and the last few entries for the overview. */
 final class ActivityPage
@@ -21,6 +22,7 @@ final class ActivityPage
         private readonly ActivityLog $log,
         private readonly SiteStore $sites,
         private readonly TimingStore $timing,
+        private readonly RunStore $runs,
         private readonly Request $request,
         private readonly string $csrf,
     ) {
@@ -88,7 +90,7 @@ final class ActivityPage
             $bad = str_ends_with($e->event, '.failed') || str_ends_with($e->event, '.refused');
             $text = Html::e(Sentences::of($e));
             $run = $e->run();
-            if ($run !== null && $e->site !== null && $this->sites->find($e->site) !== null) {
+            if ($run !== null && $e->site !== null && $this->sites->find($e->site) !== null && $this->runs->find($e->site, $run) !== null) {
                 $text .= ' <a href="?page=run&amp;id=' . rawurlencode($e->site) . '&amp;run=' . rawurlencode($run) . '">Details</a>';
             }
             $rows .= '<tr><td class="when">' . Html::e($when) . '</td><td>' . Html::e($who) . '</td><td' . ($bad ? ' class="bad"' : '') . '>' . $text . '</td><td>'

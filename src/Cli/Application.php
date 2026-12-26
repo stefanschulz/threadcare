@@ -386,6 +386,9 @@ final class Application
         if ($this->store->find($id) === null) {
             return $this->fail("No such site.\n");
         }
+        if ($this->data !== null && (new RunStore($this->data))->running($id) !== null) {
+            return $this->fail("An update of this site is running. Stop it on its page in the web interface, or wait until it has ended.\n");
+        }
         $this->store->remove($id);
         $this->line("Removed \"$id\". Switch pairing off on the site too.");
 
