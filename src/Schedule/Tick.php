@@ -9,6 +9,7 @@ use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Rules\TimingStore;
+use ThreadCare\Security\Vulnerabilities;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Release\Home;
 use ThreadCare\Update\NewestRelease;
@@ -64,6 +65,11 @@ final class Tick
         if ($remaining >= $budget / 2) {
             $mail = $notifier->run(time(), $result['left'] === 0, max(2, (int) $remaining - 1));
             $answer .= $mail === null ? '' : ", mail $mail";
+        }
+        // the known vulnerabilities, with what is left; a first read goes on over many calls
+        $remaining = $budget - (microtime(true) - $start);
+        if ($remaining >= $budget / 2) {
+            (new Vulnerabilities($this->data, Vulnerabilities::sources()))->refresh(time(), min(20.0, $remaining / 2));
         }
 
         return "$answer\n";

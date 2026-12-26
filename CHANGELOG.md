@@ -4,6 +4,7 @@
 
 ### Changes
 
+- The cron address fetches the known vulnerabilities of Joomla and WordPress from the European Vulnerability Database (ENISA). Nothing about the sites is sent. They are not shown yet.
 - A confirmation such as *Read 7 sites* can be closed, and fades by itself after a while. Warnings and errors stay.
 
 ## [1.6.2]

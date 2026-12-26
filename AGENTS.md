@@ -22,7 +22,7 @@ A PHP web application for the update management of remote Joomla and WordPress s
 | stage 5 | login with a passkey ([docs/PHASE5.md](docs/PHASE5.md)) | built (all 7 packages); installed on a real host, login with the computer's own passkey tried there |
 | stage 6 | the activity: what was done and what became of it ([docs/PHASE6.md](docs/PHASE6.md)) | built (all 6 packages); tried on a real host, an update run shows in the activity |
 | stage 7 | updates whose package cannot be had ([docs/PHASE7.md](docs/PHASE7.md)) | built (all 5 packages); not yet tried on a real site |
-| stage 8 | security updates ([docs/PHASE8.md](docs/PHASE8.md)) | planned; the spike (package 1) is begun |
+| stage 8 | security updates ([docs/PHASE8.md](docs/PHASE8.md)) | planned; packages 1 (spike) and 2 (sources) built |
 
 Stage 2 uses ThreadSafe's phase 19 (`../threadsafe/docs/API.md`), released with ThreadSafe 1.5.0; the stack runs ThreadSafe from its source.
 
@@ -57,6 +57,7 @@ The test sites (Joomla, WordPress) are described in [tests/stack/README.md](test
 | `src/` | the application, PSR-4 `ThreadCare\` |
 | `src/Activity/` | the log of what ThreadCare did, `data/activity.log` (stage 6) |
 | `src/Auth/`, `src/Web/` | password, second factor, passkeys and sessions; the web pages |
+| `src/Security/` | known vulnerabilities: the sources and what is kept of them, `data/vulnerabilities/` (stage 8) |
 | `src/Rules/` | rules of automatic updates and what they take (stage 3) |
 | `src/Updating/` | update runs: steps, check of the site, history, failure mail, backup sources |
 | `satellites/` | what is installed on a managed site: the update connectors |

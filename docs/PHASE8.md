@@ -80,6 +80,10 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 5. **Mail and rules.** The mail at once and the findings in the summary; a waiting time of its own for security updates.
 6. **Proof and documentation.** WEB.md, CONNECTOR.md, CHANGELOG.md, AGENTS.md; a try on real sites.
 
+### 6.5 As built
+
+**Package 2** (`src/Security/`): a source gives pages of entries (`Source`), `EuvdSource` reads one issuer, `Vulnerabilities` keeps them in `data/vulnerabilities/`, one entry a line, and merges what several report under one CVE id. The sources are the EUVD with the entries of Joomla and of Wordfence; Patchstack and WPScan are not read, as in the spike. A first read of all 13 374 entries of Wordfence took 14 calls of the cron address; after that a source is asked every six hours for what changed. Its memory stays small: only the entries a caller wants are kept (34 MB at most in the trial).
+
 ## 7. Risks
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.

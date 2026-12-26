@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Security;
+
+use Closure;
+use RuntimeException;
+
+/**
+ * The known vulnerabilities ThreadCare keeps in data/vulnerabilities/. A source is read in full once, over as many calls as
+ * that takes, and after that only what changed. What was fetched stays while a source does not answer. A source can know
+ * tens of thousands, so its entries are a line each and are never all in memory.
+ */
+final class Vulnerabilities
+{
+    private const AGE = 6 * 3600;
+    private const RETRY = 3600;
+    /** pages of one source in one call */
+    private const PAGES = 10;
+
+    /** @var Closure(): float */
+    private readonly Closure $clock;
+
+    /**
+     * @param list<Source>              $sources
+     * @param (Closure(): float)|null   $clock
+     */
+    public function __construct(private readonly string $directory, private readonly array $sources, ?Closure $clock = null)
+    {
+        $this->clock = $clock ?? static fn (): float => microtime(true);
+    }
+
+    /** @return list<Source> the sources used unless others are chosen */
+    public static function sources(): array
+    {
+        return [new EuvdSource('Joomla', 'joomla'), new EuvdSource('Wordfence', 'wordpress')];
+    }
+
+    /** Asks the sources that are due, as long as there is time. */
+    public function refresh(int $now, float $seconds): void
+    {
+        $end = ($this->clock)() + $seconds;
+        $due = [];
+        foreach ($this->sources as $source) {
+            $state = $this->state($source);
+            if ($now - $state['failedAt'] >= self::RETRY && ($state['startedAt'] > 0 || $now - $state['readAt'] >= self::AGE)) {
+                $due[] = [$state['triedAt'], $source];
+            }
+        }
+        // the one waiting longest first, so that a long first read does not hold up the others
+        usort($due, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        foreach ($due as [, $source]) {
+            if (($this->clock)() >= $end) {
+                return;
+            }
+            $this->read($source, $now, $end);
+        }
+    }
+
+    private function read(Source $source, int $now, float $end): void
+    {
+        $state = $this->state($source);
+        $entries = [];
+        if ($state['startedAt'] === 0) {
+            // a day of overlap: the source filters by date, not by time
+            $state = ['startedAt' => $now, 'since' => $state['readAt'] > 0 ? $state['readAt'] - 86400 : null, 'page' => 0] + $state;
+        }
+        $state = ['triedAt' => $now] + $state;
+        for ($n = 0; $n < self::PAGES && ($this->clock)() < $end; $n++) {
+            $page = $source->page($state['page'], $state['since']);
+            if ($page === null) {
+                $state = ['failedAt' => $now] + $state;
+                break;
+            }
+            foreach ($page['entries'] as $entry) {
+                $entries[$entry->id] = $entry;
+            }
+            $state = ['page' => $state['page'] + 1, 'failedAt' => 0] + $state;
+            if (!$page['more']) {
+                $state = ['readAt' => $state['startedAt'], 'startedAt' => 0, 'since' => null, 'page' => 0] + $state;
+                break;
+            }
+        }
+        $this->write($source, $state, $entries);
+    }
+
+    /** When the source was last read through, 0 if never. */
+    public function readAt(Source $source): int
+    {
+        return $this->state($source)['readAt'];
+    }
+
+    /**
+     * What all sources know about one system; reports with the same CVE id are one finding. Only the entries $wanted takes
+     * are kept: all of them would need more memory than a web host gives.
+     *
+     * @param Closure(Entry): bool $wanted
+     * @return list<Finding>
+     */
+    public function findings(string $system, Closure $wanted): array
+    {
+        $reports = [];
+        foreach ($this->sources as $source) {
+            if ($source->system() === $system) {
+                foreach ($this->entries($source) as $entry) {
+                    if ($wanted($entry)) {
+                        $reports[$entry->cve ?? $entry->id][] = ['source' => $source->name(), 'entry' => $entry];
+                    }
+                }
+            }
+        }
+        $findings = [];
+        foreach ($reports as $id => $of) {
+            $findings[] = new Finding((string) $id, $system, $of);
+        }
+
+        return $findings;
+    }
+
+    /** @return iterable<string, Entry> by the source's own id */
+    private function entries(Source $source): iterable
+    {
+        foreach ($this->lines($source) as $line) {
+            $entry = Entry::fromArray(json_decode($line, true));
+            if ($entry !== null) {
+                yield $entry->id => $entry;
+            }
+        }
+    }
+
+    /** @return iterable<string> */
+    private function lines(Source $source): iterable
+    {
+        $file = $this->file($source, 'jsonl');
+        $handle = is_file($file) ? fopen($file, 'r') : false;
+        if ($handle === false) {
+            return;
+        }
+        try {
+            while (($line = fgets($handle)) !== false) {
+                yield $line;
+            }
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /** @return array{readAt: int, triedAt: int, failedAt: int, startedAt: int, since: int|null, page: int} */
+    private function state(Source $source): array
+    {
+        $file = $this->file($source, 'json');
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+        $int = static fn (string $key): int => is_array($data) && is_int($data[$key] ?? null) ? $data[$key] : 0;
+
+        return [
+            'readAt' => $int('readAt'),
+            'triedAt' => $int('triedAt'),
+            'failedAt' => $int('failedAt'),
+            'startedAt' => $int('startedAt'),
+            'since' => $int('since') ?: null,
+            'page' => $int('page'),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     * @param array<string, Entry> $new   replace what is kept under the same id
+     */
+    private function write(Source $source, array $state, array $new): void
+    {
+        $file = $this->file($source, 'jsonl');
+        if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0o700, true) && !is_dir(dirname($file))) {
+            throw new RuntimeException('Cannot create the directory of the vulnerabilities.');
+        }
+        if ($new !== []) {
+            // replaced in one step, so that nobody reads half a file
+            $out = fopen("$file.new", 'w') ?: throw new RuntimeException('Cannot write the vulnerabilities.');
+            foreach ($this->lines($source) as $line) {
+                // every line begins with its id
+                if (preg_match('/^\{"id":"([^"]+)"/', $line, $m) === 1 && !isset($new[$m[1]])) {
+                    fwrite($out, $line);
+                }
+            }
+            foreach ($new as $entry) {
+                fwrite($out, json_encode($entry->toArray(), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
+            }
+            fclose($out);
+            rename("$file.new", $file);
+        }
+        file_put_contents($this->file($source, 'json'), json_encode($state, JSON_THROW_ON_ERROR), LOCK_EX);
+    }
+
+    private function file(Source $source, string $type): string
+    {
+        return "$this->directory/vulnerabilities/{$source->key()}.$type";
+    }
+}
