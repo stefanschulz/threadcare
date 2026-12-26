@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- Text no longer jumps for a moment when a page is loaded again, as a running update does it: the fonts are kept by the browser and asked for early.
 - *Remove* on the page of a site, and other boxes with a tick before their button, have room between their parts.
 - The page of a running update no longer shows *Continue* now and then, which moved the *Stop* button. The button is only there without scripts.
 

@@ -99,9 +99,20 @@ final class Html
 
         return Response::html(
             '<!doctype html><html lang="en"' . (self::$theme === 'auto' ? '' : ' data-theme="' . self::$theme . '"') . (self::$folded ? ' data-nav="collapsed"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' . ($refresh > 0 ? '<meta http-equiv="refresh" content="' . $refresh . '">' : '')
-            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="' . self::asset('app.css') . '"><script src="' . self::asset('app.js') . '" defer></script></head><body>' . $frame . '</body></html>',
+            . '<title>' . self::e($title) . ' · ThreadCare</title><link rel="icon" href="favicon.svg" type="image/svg+xml">' . self::preload() . '<link rel="stylesheet" href="' . self::asset('app.css') . '"><script src="' . self::asset('app.js') . '" defer></script></head><body>' . $frame . '</body></html>',
             $status
         );
+    }
+
+    /**
+     * The fonts nearly every page uses, asked for before the styles name them. Without that, text stands in another
+     * font for a moment and jumps, each time a page renews itself. The addresses are those of app.css.
+     */
+    private const array FONTS = ['sans-latin-400', 'sans-latin-600', 'sans-latin-700', 'mono-latin-400', 'mono-latin-500', 'mono-latin-600'];
+
+    private static function preload(): string
+    {
+        return implode('', array_map(static fn (string $f): string => '<link rel="preload" href="fonts/ibm-plex-' . $f . '-normal.woff2?v=1" as="font" type="font/woff2" crossorigin>', self::FONTS));
     }
 
     /** The parts of the page "System", one at a time. */
