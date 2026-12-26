@@ -101,7 +101,8 @@ The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on ans
 - An update of an extension, plugin or theme is done when the system reports success and at least the offered version is installed: the system asks its update server again when it installs, which may have a newer one by then. The limit of *small updates* is checked against the offered version.
 - A job id runs once. `update` with a known id only answers what became of it.
 - One job runs at a time. A job without an end stays `running`; after an hour it no longer keeps others from starting. ThreadCare counts an update that did not report its end as failed.
-- `status` runs the next step of a job that has several. A `status` for an unknown id is answered as `refused`.
+- `status` runs the next step of a job that has several. A `status` for an unknown id is answered as `refused`, with `id` `unknown`.
+- **The order of `update`:** the job is noted first (`running`, `step` `prepare`), then the site searches for updates, which can take longer than a server lets a request last; asked meanwhile, the site knows the job. After the search the job goes on, or ends as `refused` where something speaks against it. A request that dies during the search leaves the job `refused`: nothing was changed. Joomla connectors before 0.4.2 and WordPress connectors before 0.6.2 note the job only after the search; ThreadCare therefore takes *no such job* for *not yet*, asks for five minutes, and then settles it by what the site shows, after the check that follows every update.
 - **The site sets the limit:** with `small`, only patch and minor updates run; what cannot be classified waits, like a major update. The site classifies with the same code as ThreadCare (`satellites/shared/Classification.php`).
 
 ## 4. What is not protected

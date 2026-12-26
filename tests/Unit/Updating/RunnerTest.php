@@ -344,6 +344,72 @@ final class RunnerTest extends TestCase
         self::assertSame(['one'], $this->fake->updated);
     }
 
+    /** A connector that notes a job only after its search for updates: the call is cut off meanwhile. */
+    public function testAJobTheSiteDoesNotKnowYetIsAskedAboutAgain(): void
+    {
+        $this->fake->script = [504, 'unknown', 'running'];
+        $run = $this->toTheUpdate();
+        $run = $this->at($run, 3000);
+        $run = $this->at($run, 3001);
+        self::assertSame(Item::RUNNING, $run->items[0]->state);
+        self::assertTrue($run->unanswered());
+        $run = $this->at($run, 3006);
+        self::assertSame(Item::RUNNING, $run->items[0]->state);
+        self::assertFalse($run->unanswered());
+
+        $run = $this->at($run, 3007);
+
+        self::assertSame(Item::DONE, $run->items[0]->state);
+        self::assertSame(['one'], $this->fake->updated);
+    }
+
+    public function testAJobThatStaysUnknownIsSettledByWhatTheSiteShowsAndChecked(): void
+    {
+        $this->fake->script = [504, ...array_fill(0, 10, 'unknown')];
+        $run = $this->toTheUpdate();
+        foreach ([3000, 3001, 3002] as $now) {
+            $run = $this->at($run, $now);
+        }
+        // the site did the update all the same, and it broke the front page
+        $this->fake->updated = ['one'];
+        $this->fake->front = [500, ''];
+        $run = $this->at($run, 3299);
+        self::assertSame(Item::RUNNING, $run->items[0]->state);
+
+        $run = $this->at($run, 3300);
+
+        self::assertSame(Run::FAILED, $run->state);
+        self::assertStringContainsString('check', $run->items[0]->messages[0]);
+        self::assertSame('due', $run->mail);
+    }
+
+    public function testAJobThatStaysUnknownIsDoneWhereTheNewVersionIsAndTheSiteIsWell(): void
+    {
+        $this->fake->script = [504, ...array_fill(0, 10, 'unknown')];
+        $run = $this->toTheUpdate();
+        $run = $this->at($run, 3000);
+        $this->fake->updated = ['one'];
+        foreach ([3001, 3002, 3300] as $now) {
+            $run = $this->at($run, $now);
+        }
+
+        self::assertSame(Item::DONE, $run->items[0]->state);
+        self::assertStringContainsString('knows no such job', $run->items[0]->messages[0]);
+    }
+
+    public function testAJobThatStaysUnknownIsLeftOutWhereTheOldVersionStillIs(): void
+    {
+        $this->fake->script = [504, ...array_fill(0, 10, 'unknown')];
+        $run = $this->toTheUpdate();
+        foreach ([3000, 3001, 3002, 3300] as $now) {
+            $run = $this->at($run, $now);
+        }
+
+        self::assertSame(Item::SKIPPED, $run->items[0]->state);
+        self::assertStringContainsString('nothing was changed', $run->items[0]->messages[0]);
+        self::assertSame(Run::DONE, $this->at($this->at($run, 3301), 3302)->state);
+    }
+
     /** A run of the first extension, checked, read and backed up: the next step starts the update. */
     private function toTheUpdate(): Run
     {
@@ -391,6 +457,9 @@ final class FakeSite implements Transport, Browser
     public bool $silent = false;
     /** @var list<int> what the next calls about a job get instead of their answer; the site does the job all the same */
     public array $statuses = [];
+    /** @var list<int|'unknown'|'running'> what the next calls about a job get, while the site does nothing */
+    public array $script = [];
+    private ?Job $taken = null;
     /** how often the site was asked about a job */
     public int $asked = 0;
     /** Once: the site does the update, but ThreadCare is killed before it reads the answer. */
@@ -420,10 +489,26 @@ final class FakeSite implements Transport, Browser
         if ($this->silent) {
             return [502, ''];
         }
+        $this->taken = $call->job ?? $this->taken;
+        $next = array_shift($this->script);
+        if ($next === 'unknown') {
+            // as the connectors answer a status of a job they do not have
+            $job = new Job((string) ($call->jobId ?? $call->job?->id), 'extension', 'unknown', '', '');
+            $job->say('This site knows no such job.');
+            $job->end(Job::REFUSED, 1);
+
+            return [200, $job->toJson()];
+        }
+        if ($next === 'running' && $this->taken !== null) {
+            return [200, $this->taken->toJson()];
+        }
+        if (is_int($next)) {
+            return [$next, ''];
+        }
         if ($call->job === null && $this->last !== null) {
             return $this->answer($this->last);
         }
-        $job = $call->job ?? new Job((string) $call->jobId, 'extension', 'x', '', '');
+        $job = $call->job ?? $this->taken ?? new Job((string) $call->jobId, 'extension', 'x', '', '');
         if (isset($this->fails[$job->component])) {
             $job->say($this->fails[$job->component]);
             $job->end(Job::FAILED, 1, $job->from);

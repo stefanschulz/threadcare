@@ -40,6 +40,16 @@ final class Updater
         if ($known !== null) {
             return $known;
         }
+        // noted before the search for updates, which can take long: whoever asks meanwhile, after a connection that
+        // broke, hears that the job is there
+        $job->step = 'prepare';
+        $started = $this->store->start($job, time());
+        if ($started !== JobStore::STARTED) {
+            $job->step = '';
+
+            return $started === JobStore::KNOWN ? $this->store->find($job->id) ?? $job : $this->refuse($job, 'Another update is running on this site.');
+        }
+        $this->guard($job);
         Collector::forgetSearch();
         $inventory = (new Collector())->collect($this->backend);
         $component = null;
@@ -49,13 +59,15 @@ final class Updater
             }
         }
         $reason = $this->objection($job, $component, $inventory->memoryLimit, $inventory->maxExecutionTime);
+        $job->step = '';
         if ($reason !== null) {
-            return $this->refuse($job, $reason);
+            $this->refuse($job, $reason);
+            $this->busy = false;
+            $this->store->save($job);
+
+            return $job;
         }
-        $started = $this->store->start($job, time());
-        if ($started !== JobStore::STARTED) {
-            return $started === JobStore::KNOWN ? $this->store->find($job->id) ?? $job : $this->refuse($job, 'Another update is running on this site.');
-        }
+        $this->store->save($job);
         $this->run($job);
 
         return $job;
@@ -114,8 +126,19 @@ final class Updater
         register_shutdown_function(function () use ($job): void {
             if ($this->busy && $job->state === Job::RUNNING) {
                 $error = error_get_last();
-                $job->say($error === null ? 'The request ended during the update.' : (string) $error['message']);
-                $job->end(Job::FAILED, time());
+                if ($job->step === 'prepare') {
+                    // nothing was touched yet
+                    $job->say('The request ended before the update began; nothing was changed.');
+                    // only what ended the request: the last error can be a notice from long before
+                    if ($error !== null && ($error['type'] & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR)) !== 0) {
+                        $job->say((string) $error['message']);
+                    }
+                    $job->step = '';
+                    $job->end(Job::REFUSED, time());
+                } else {
+                    $job->say($error === null ? 'The request ended during the update.' : (string) $error['message']);
+                    $job->end(Job::FAILED, time());
+                }
                 $this->store->save($job);
             }
         });
@@ -125,7 +148,6 @@ final class Updater
     {
         require_once ABSPATH . 'wp-admin/includes/admin.php';
         require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-        $this->guard($job);
         $skin = new \Automatic_Upgrader_Skin();
         $result = null;
         try {

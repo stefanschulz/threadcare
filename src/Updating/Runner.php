@@ -37,6 +37,8 @@ final class Runner
     private const SILENT = 3;
     /** Seconds a site has to be silent, on top of that, before its update counts as failed: in maintenance it says 503. */
     private const SILENCE = 600;
+    /** Seconds a job the site says it does not know is asked about, before what the site shows decides. */
+    private const FORGOTTEN = 300;
     /** What a download that did not work says; nothing was changed then, and the next component follows. */
     private const DOWNLOAD = '/download (failed|error)|failed to download|could not be downloaded|download package|package not available/i';
 
@@ -353,8 +355,6 @@ final class Runner
             if ($job->state === Job::RUNNING && $job->step === 'extract' && isset($job->handover['password'])) {
                 (new JoomlaExtraction($this->transport))->run($site->url, $job->handover['password']);
             }
-            $item->silent = 0;
-            $item->silentSince = null;
         } catch (ReadFailed | RuntimeException | InvalidArgumentException $e) {
             // the site may still be at it, and it says 503 to everyone while it is in maintenance: it is asked again
             $item->silent++;
@@ -366,6 +366,19 @@ final class Runner
 
             return;
         }
+        // A connector before Joomla 0.4.2 and WordPress 0.6.2 notes a job only after its search for updates: asked
+        // then, after a connection that broke, it does not know the job yet, and does the update all the same
+        if (!$start && self::isUnknown($job)) {
+            $item->silent++;
+            $item->silentSince ??= $now;
+            if (($item->silent >= self::SILENT && $now - $item->silentSince >= self::FORGOTTEN) || $now - $item->started >= self::PATIENCE) {
+                $this->settleUnknown($site, $run, $item, $now);
+            }
+
+            return;
+        }
+        $item->silent = 0;
+        $item->silentSince = null;
         if ($job->state === Job::RUNNING) {
             if ($now - $item->started >= self::PATIENCE) {
                 $this->fail($site, $run, $item, $now, 'The update did not come to an end.');
@@ -377,7 +390,7 @@ final class Runner
             $item->messages[] = $message;
         }
         if ($job->state === Job::REFUSED) {
-            // a site that does not know the job never got it, and one that refuses changed nothing
+            // a site that refuses changed nothing
             $item->end(Item::SKIPPED);
 
             return;
@@ -413,6 +426,45 @@ final class Runner
             if (($c !== null && version_compare($c->installed, $item->to, '>=') && $c->offered === null) || ($c === null && $item->kind === 'translation')) {
                 $item->end(Item::DONE, 'Installed along with another update.');
             }
+        }
+    }
+
+    /** How a connector answers "status" for a job it does not have. */
+    private static function isUnknown(Job $job): bool
+    {
+        return $job->state === Job::REFUSED && $job->component === 'unknown' && $job->to === '';
+    }
+
+    /**
+     * The site does not know the job, and it may have done it: what it shows decides, after the check that follows
+     * every update.
+     */
+    private function settleUnknown(Site $site, Run $run, Item $item, int $now): void
+    {
+        $result = $this->check->check($site, $run->system, $run->pages);
+        if ($result['problems'] !== []) {
+            $this->fail($site, $run, $item, $now, 'This site knows no such job, and the check afterwards failed: ' . implode(' ', $result['problems']));
+
+            return;
+        }
+        $reading = $this->fresh($site, $now);
+        if ($reading->failure !== null) {
+            $this->fail($site, $run, $item, $now, "This site knows no such job, and it cannot be read: $reading->error");
+
+            return;
+        }
+        $component = self::component($reading, $item);
+        // after a major version of WordPress the entry that offered it is gone: the core says what is installed
+        foreach ($component === null && $item->kind === 'core' ? $reading->inventory->components ?? [] : [] as $c) {
+            $component ??= $c->kind === 'core' ? $c : null;
+        }
+        if (($component === null && $item->kind === 'translation') || ($component !== null && version_compare($component->installed, $item->to, '>=') && $component->offered !== $item->to)) {
+            $item->end(Item::DONE, 'This site knows no such job, but it shows the update as installed and passes the check.');
+            $this->settle($site, $run, $now);
+        } elseif ($component !== null && $component->installed === $item->from) {
+            $item->end(Item::SKIPPED, 'This site knows no such job, and nothing was changed.');
+        } else {
+            $this->fail($site, $run, $item, $now, 'This site knows no such job, and it shows neither the old nor the new version.');
         }
     }
 

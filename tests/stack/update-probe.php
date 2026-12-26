@@ -20,6 +20,10 @@ if ($call === 'extract') {
     echo "extracted\n";
     exit;
 }
+if (($via = getenv('TC_VIA')) !== false) {
+    // through a gateway: the same path on another host
+    $pairing['url'] = $via . substr($pairing['url'], strlen('http://' . parse_url($pairing['url'], PHP_URL_HOST)));
+}
 $body = match ($call) {
     'inventory' => '{"call":"inventory"}',
     'status' => Call::status($argv[3]),
