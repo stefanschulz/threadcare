@@ -109,7 +109,7 @@ final class Overview
             ], '<div><dt>Pairing</dt><dd>' . $pairing . '</dd></div>');
         if ($inventory !== null) {
             $body .= self::facts('Server', [
-                'Connector' => $inventory->connector,
+                'Connector' => Connectors::installed($inventory),
                 'Memory limit' => $inventory->memoryLimit < 0 ? 'none' : intdiv($inventory->memoryLimit, 1048576) . ' MB',
                 'Time limit' => $inventory->maxExecutionTime > 0 ? "$inventory->maxExecutionTime s" : 'none',
             ]);
@@ -240,10 +240,11 @@ final class Overview
             $body .= '<p class="note warning">Last successful read ' . self::ago($now - $reading->readAt) . '.</p>';
         }
 
-        $newer = $inventory === null ? null : Connectors::newer($system, $inventory->connector);
+        $connector = $inventory === null ? '' : Connectors::installed($inventory);
+        $newer = $inventory === null ? null : Connectors::newer($system, $connector);
         if ($newer !== null) {
             // no update of the site: the tile keeps its state and counts
-            $body .= '<p class="note warning">Connector ' . Html::e($inventory->connector) . ' is installed, ' . Html::e($newer) . ' is available: install its archive over it.</p>';
+            $body .= '<p class="note warning">Connector ' . Html::e($connector) . ' is installed, ' . Html::e($newer) . ' is available: install its archive over it.</p>';
         }
 
         $id = Html::e($site->id);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- After a connector was updated through ThreadCare, the hint that it is out of date could stay until the next reading of the site.
+
 ## [1.6.0]
 
 Running updates can be stopped, one run or all of them.
