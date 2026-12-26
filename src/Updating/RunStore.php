@@ -11,6 +11,12 @@ final class RunStore
 {
     private const NAME = '/^[a-z0-9][a-z0-9-]{0,62}$/Di';
 
+    /** How many runs of a site are kept; what still needs somebody, or a mail, stays beyond them. */
+    private const KEPT = 100;
+
+    /** @var array<string, list<Run>> by site, read once for a request; whoever takes the lock of a site reads anew */
+    private array $read = [];
+
     public function __construct(private readonly string $directory)
     {
     }
@@ -23,6 +29,7 @@ final class RunStore
         if (file_put_contents($temporary, $json) !== strlen($json) || !chmod($temporary, 0600) || !rename($temporary, $file)) {
             throw new RuntimeException("Cannot write $file.");
         }
+        unset($this->read[$run->site]);
     }
 
     public function find(string $site, string $id): ?Run
@@ -77,14 +84,40 @@ final class RunStore
             throw new RuntimeException("Cannot lock the runs of $site.");
         }
         try {
+            unset($this->read[$site]);
+
             return $work();
         } finally {
             fclose($lock);
         }
     }
 
+    /** Reads anew from here on: what a long call read at its beginning, others may have changed. */
+    public function forget(): void
+    {
+        $this->read = [];
+    }
+
+    /** Removes the oldest runs of a site beyond the newest ones, none that still needs somebody or a mail. */
+    public function prune(string $site): void
+    {
+        foreach (array_slice($this->of($site), self::KEPT) as $run) {
+            if (!$run->blocks() && $run->mail !== 'due') {
+                $this->clearStop($site, $run->id);
+                @unlink($this->directory($site) . "/$run->id.json");
+            }
+        }
+        unset($this->read[$site]);
+    }
+
     /** @return list<Run> the newest first */
     public function of(string $site): array
+    {
+        return $this->read[$site] ??= $this->readAll($site);
+    }
+
+    /** @return list<Run> the newest first */
+    private function readAll(string $site): array
     {
         $runs = [];
         foreach (glob($this->directory($site) . '/*.json') ?: [] as $file) {
@@ -142,7 +175,12 @@ final class RunStore
             return null;
         }
         try {
-            return flock($lock, LOCK_EX | LOCK_NB) ? $work() : null;
+            if (!flock($lock, LOCK_EX | LOCK_NB)) {
+                return null;
+            }
+            unset($this->read[$site]);
+
+            return $work();
         } finally {
             fclose($lock);
         }

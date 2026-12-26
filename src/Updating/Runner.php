@@ -143,6 +143,7 @@ final class Runner
             $this->runs->save($run);
             if ($run->state !== Run::RUNNING) {
                 $this->runs->clearStop($site->id, $run->id);
+                $this->runs->prune($site->id);
             }
             // a run stopped while its backup was awaited is refused, not a backup that failed
             $this->noteStep($site, $run, $stopped ? '' : $before);

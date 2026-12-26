@@ -24,6 +24,7 @@
 - The summary mail keeps its time of day. It came a cron call later each time a call was a few seconds early, over a month by hours.
 - Cancelling a step back to the release that is kept no longer deletes it, and with it *Go back to …*.
 - Of the copies of the data taken before ThreadCare updates itself, the two newest are kept, without the known vulnerabilities. They piled up, each with the secrets of the sites.
+- Pages no longer grow slower with the history: the runs of a site are read once for a page, and only the newest 100 of a site are kept, besides those still going, failed and not ticked off, or with a mail that has not gone.
 
 ## [1.8.0]
 

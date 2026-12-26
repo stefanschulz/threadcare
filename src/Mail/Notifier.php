@@ -152,6 +152,8 @@ final class Notifier
             $since = $last > 0 ? $last : $now - $every;
         }
         $lines = [];
+        // a run that ended while this call worked belongs to this mail: the next one counts from now on
+        $this->runs?->forget();
         $known = $this->ledger?->counts() ?? [];
         // counted from what was read last, where no source is chosen any more
         $frozen = $this->ledger?->frozenAt();

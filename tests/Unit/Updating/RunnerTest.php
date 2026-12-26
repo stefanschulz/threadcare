@@ -440,6 +440,21 @@ final class RunnerTest extends TestCase
         self::assertNull($this->runs->blocking('a'));
     }
 
+    public function testWhenARunEndsTheOldOnesGo(): void
+    {
+        for ($i = 0; $i < 150; $i++) {
+            $old = new Run(sprintf('r%03d', $i), 'a', 'none', 100 + $i, []);
+            $old->state = Run::DONE;
+            $this->runs->save($old);
+        }
+
+        $run = $this->finish(['extension one']);
+
+        $kept = (new RunStore($this->directory))->of('a');
+        self::assertCount(100, $kept);
+        self::assertSame($run->id, $kept[0]->id);
+    }
+
     public function testAStartIsRefusedWhileSomebodyElseIsAtTheSite(): void
     {
         $refused = $this->runs->alone('a', function (): string {
