@@ -78,6 +78,8 @@ input:not([type=checkbox]), select, textarea { display: block; width: 100%; marg
 button { font: inherit; padding: .45rem 1rem; border: 0; border-radius: 6px; background: var(--fill); color: var(--on-fill); font-weight: 600; cursor: pointer; }
 button.link { background: none; color: var(--accent); padding: 0; text-decoration: underline; }
 button.danger { background: var(--bad); color: var(--on-bad); }
+/* a running update takes its steps by itself; its button is for browsers without scripts */
+@media (scripting: enabled) { form[data-auto] { display: none; } }
 .scroll { overflow-x: auto; }
 table { width: 100%; min-width: 44rem; border-collapse: collapse; background: var(--card); overflow-wrap: normal; }
 th, td { text-align: left; padding: .45rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }

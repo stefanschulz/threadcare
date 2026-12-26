@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- The page of a running update no longer shows *Continue* now and then, which moved the *Stop* button. The button is only there without scripts.
+
 ### Changes
 
 - The page of an update run names the backup above the updates, in the order things happen.

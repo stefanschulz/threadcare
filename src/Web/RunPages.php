@@ -214,12 +214,14 @@ final class RunPages
         // the backup is made first, so it stands first: below the updates it read as their result
         $body = $messages . ($run->backup === '' ? '' : '<p>Before the updates: ' . Html::e($run->backup) . '</p>') . '<ul class="steps">' . $rows . '</ul>';
         $busy = $run->state === Run::RUNNING && $this->runs->busy($site->id);
-        if ($busy) {
-            $body .= '<p>A step is running. This page renews itself; you may also leave it.</p>';
-        } elseif ($run->state === Run::RUNNING) {
+        if ($run->state === Run::RUNNING) {
+            // the same page whether a step is going or not: what renews itself must not move the Stop button
             $doing = ['check' => 'checks the site', 'read' => 'reads the site', 'backup' => 'sees to the backup', 'update' => 'updates', 'close' => 'reads the site again'];
-            $body .= '<p>ThreadCare ' . ($doing[$run->step] ?? 'works') . ' next. Leave this page open, or come back: the cron address goes on with it.</p>'
-                . '<form method="post" data-auto="' . ($run->waitsForBackup() ? 5000 : 1500) . '" action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
+            $body .= '<p>ThreadCare ' . ($doing[$run->step] ?? 'works') . '. Leave this page open, or come back: the cron address goes on with it.</p>';
+            // app.css hides this form where the script takes the steps by itself
+            if (!$busy) {
+                $body .= '<form method="post" data-auto="' . ($run->waitsForBackup() ? 5000 : 1500) . '" action="' . sprintf($action, 'step') . '">' . Html::token($this->csrf) . '<button data-busy="Updating…">Continue</button></form>';
+            }
         } elseif ($run->state === Run::FAILED && $run->ticked === null) {
             $body .= '<p class="notice">The update failed. This site is not updated again until you tick it off. Look at the site first: often it is '
                 . 'enough to switch off the one plugin or extension.</p>'
