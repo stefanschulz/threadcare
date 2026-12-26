@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.6.2]
+
+A calmer web interface: nothing jumps while an update runs.
+
 ### Fixes
 
 - Text no longer jumps for a moment when a page is loaded again, as a running update does it: the fonts are kept by the browser and asked for early.
