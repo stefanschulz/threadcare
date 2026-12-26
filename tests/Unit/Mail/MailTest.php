@@ -72,6 +72,44 @@ final class MailTest extends TestCase implements Mailer
         self::assertStringContainsString('Site A: up to date', $this->sent[0][1]);
     }
 
+    /** @return list<array{int}> how often the cron service calls, in seconds */
+    public static function cronIntervals(): array
+    {
+        return [[600], [3600]];
+    }
+
+    #[DataProvider('cronIntervals')]
+    public function testTheDailySummaryKeepsItsTimeOfDay(int $every): void
+    {
+        $this->read(self::NOW, null);
+        mt_srand(1);
+        $at = [];
+        for ($i = 0; $i * $every < 30 * 86400; $i++) {
+            // a cron service is a few seconds early or late
+            $now = self::NOW + $i * $every + ($i === 0 ? 0 : mt_rand(-5, 5));
+            if ($this->run_($now, true) === 'sent') {
+                $at[] = $now;
+            }
+        }
+
+        self::assertCount(30, $at);
+        foreach ($at as $day => $now) {
+            self::assertEqualsWithDelta(self::NOW + $day * 86400, $now, $every + 5, "mail $day");
+        }
+    }
+
+    public function testAfterALongPauseTheSummaryComesOnceAndThenDaily(): void
+    {
+        $this->read(self::NOW, null);
+        $this->run_(self::NOW, true);
+        $back = self::NOW + 100 * 3600;
+
+        self::assertSame('sent', $this->run_($back, true));
+        self::assertNull($this->run_($back + 600, true));
+        self::assertNull($this->run_($back + 86400 - 600, true));
+        self::assertSame('sent', $this->run_($back + 86400, true));
+    }
+
     public function testASiteThatStopsAnsweringIsMailedOnceAtTheSecondFailure(): void
     {
         $this->read(self::NOW, null);

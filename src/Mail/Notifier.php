@@ -84,9 +84,14 @@ final class Notifier
                 $result = 'sent';
             }
 
-            if ($complete && $now - $state['summaryAt'] >= self::EVERY[$settings->summary]) {
+            $every = self::EVERY[$settings->summary];
+            if ($complete && $now - $state['summaryDue'] >= $every) {
                 $mailer->send(...$this->summary($now));
                 $state['summaryAt'] = $now;
+                // counted on from the time it was due, not from this call: else a call a second early puts the mail off
+                // to the next one, and it wanders through the day. After a long pause it starts anew from here.
+                $next = $state['summaryDue'] + $every;
+                $state['summaryDue'] = $now - $next >= $every ? $now : $next;
                 $result = 'sent';
             }
             $state['error'] = '';
@@ -234,7 +239,11 @@ final class Notifier
         return (string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $text);
     }
 
-    /** @return array{summaryAt: int, error: string, failing: array<string, array{since: int, told: bool}>} */
+    /**
+     * summaryAt is when the last summary went, summaryDue the point of its rhythm that it stood for.
+     *
+     * @return array{summaryAt: int, summaryDue: int, error: string, failing: array<string, array{since: int, told: bool}>}
+     */
     private function state(): array
     {
         $file = "$this->data/mail-state.json";
@@ -246,8 +255,11 @@ final class Notifier
             }
         }
 
+        $at = is_array($data) && is_int($data['summaryAt'] ?? null) ? $data['summaryAt'] : 0;
+
         return [
-            'summaryAt' => is_array($data) && is_int($data['summaryAt'] ?? null) ? $data['summaryAt'] : 0,
+            'summaryAt' => $at,
+            'summaryDue' => is_array($data) && is_int($data['summaryDue'] ?? null) ? $data['summaryDue'] : $at,
             'error' => is_array($data) && is_string($data['error'] ?? null) ? $data['error'] : '',
             'failing' => $failing,
         ];
