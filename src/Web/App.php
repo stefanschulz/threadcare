@@ -116,7 +116,7 @@ final class App
             // no factor yet: nothing else is open until one is set up
             $done = $factor->isOn(AccountStore::DEFAULT_USER) ? $pages->code($csrf) : $pages->enrol($session);
             if ($done === null) {
-                $this->sessions->save($token, $session);
+                $this->sessions->update($token, $session);
 
                 return $pages->response();
             }
@@ -140,7 +140,7 @@ final class App
             $request->query('part') === 'update' => (new UpdatePage($this->data, Home::isInstalled() ? Home::base('') : null, $request, $csrf))->handle(),
             default => (new MailPage($this->data, $this->mailer, $request, $csrf))->handle(),
         };
-        $this->sessions->save($token, $session);
+        $this->sessions->update($token, $session);
 
         return $response;
     }

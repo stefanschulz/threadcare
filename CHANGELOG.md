@@ -10,6 +10,7 @@
 - An update is no longer reported as left out (*This site knows no such job*), and left without the check of the site, when the request was cut off while the connector still searched for updates. The connectors note the job before they search (Joomla 0.4.2, WordPress 0.6.2); for older ones ThreadCare asks again and then settles the job by what the site shows, checking it as after every update.
 - A Joomla 5 site could not be read (*The site answered with an error (500)*) as soon as an extension offered an update: the connector handed Joomla's check for a download key the wrong kind of object (broken since 0.4.1, fixed in Joomla connector 0.4.3). ThreadCare cannot bring the new connector to a site it cannot read: update it in Joomla itself.
 - *Update now* starts only what the confirmation showed. Before, a site that had been read again meanwhile could be updated to another version than the confirmed one, a major version among them; now nothing is started for it, and the page names the component with both versions.
+- A session that ended stays ended. A request that was still running when you logged out, or when the password or the second factor was changed, wrote its session back at its end, and the old cookie was good again.
 
 ## [1.8.0]
 

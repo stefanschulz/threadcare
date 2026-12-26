@@ -11,6 +11,9 @@ use Closure;
  * token in a cookie, and next to it a file with the CSRF token and what the person has chosen so far. The file name is a hash of
  * the token, so a listing of the directory gives no valid cookie. A session ends after two idle hours (or the time given), and,
  * if an absolute lifetime is given, that long after it began however busy it was.
+ *
+ * A request keeps what it changed with update(), which never brings back a session that ended while the request ran:
+ * update(), destroy() and destroyExcept() take turns on a lock.
  */
 final class Sessions
 {
@@ -67,6 +70,23 @@ final class Sessions
     }
 
     /**
+     * Keeps what a request changed in its session, if the session is still there: one that was ended meanwhile, by a
+     * logout or with a change of the password or the second factor, stays ended.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function update(string $token, array $data): void
+    {
+        $this->inTurn(function () use ($token, $data): void {
+            if (is_file($this->path($token))) {
+                $this->save($token, $data);
+            }
+        });
+    }
+
+    /**
+     * Writes a session, whether it is there or not: for a new one only.
+     *
      * @param array<string, mixed> $data
      */
     public function save(string $token, array $data): void
@@ -87,7 +107,9 @@ final class Sessions
     public function destroy(string $token): void
     {
         if (preg_match('/^[0-9a-f]{64}$/', $token) === 1) {
-            @unlink($this->path($token));
+            $this->inTurn(function () use ($token): void {
+                @unlink($this->path($token));
+            });
         }
     }
 
@@ -102,13 +124,35 @@ final class Sessions
     {
         $keep = preg_match('/^[0-9a-f]{64}$/', $token) === 1 ? $this->path($token) : null;
         $ended = 0;
-        foreach (glob($this->directory . '/*.json') ?: [] as $file) {
-            if ($file !== $keep && @unlink($file)) {
-                ++$ended;
+        $this->inTurn(function () use ($keep, &$ended): void {
+            foreach (glob($this->directory . '/*.json') ?: [] as $file) {
+                if ($file !== $keep && @unlink($file)) {
+                    ++$ended;
+                }
             }
-        }
+        });
 
         return $ended;
+    }
+
+    /** @param Closure(): void $work */
+    private function inTurn(Closure $work): void
+    {
+        if (!is_dir($this->directory)) {
+            // no session yet, so there is nothing to take turns about
+            $work();
+
+            return;
+        }
+        $lock = fopen($this->directory . '/lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new \RuntimeException('Cannot lock the session directory "' . $this->directory . '".');
+        }
+        try {
+            $work();
+        } finally {
+            fclose($lock);
+        }
     }
 
     private function path(string $token): string

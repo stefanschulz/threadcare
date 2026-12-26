@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Web;
 
+use Closure;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Activity\Entry;
@@ -22,6 +24,7 @@ use ThreadCare\Tests\Support\TempDirectory;
 use ThreadCare\Web\App;
 use ThreadCare\Web\Request;
 use ThreadCare\Web\Response;
+use ThreadCare\Web\Sessions;
 
 /** Who gets to see and change what. */
 final class AppTest extends TestCase implements Transport
@@ -32,6 +35,8 @@ final class AppTest extends TestCase implements Transport
 
     private string $data;
     private string $cookie = '';
+    /** What happens while the site is being asked, the request that asks it still running. */
+    private ?Closure $during = null;
 
     protected function setUp(): void
     {
@@ -45,6 +50,11 @@ final class AppTest extends TestCase implements Transport
 
     public function post(string $url, array $headers, string $body): array
     {
+        [$during, $this->during] = [$this->during, null];
+        if ($during !== null) {
+            $during();
+        }
+
         return [200, (new Inventory('0.1.0', 'joomla', '5.4.10', '8.3.0', -1, 0, [
             new Component('extension', 'x', '<script>alert(1)</script>', '1.0.0', '1.0.1', true),
         ], 1, []))->toJson()];
@@ -307,6 +317,36 @@ final class AppTest extends TestCase implements Transport
     }
 
     /** @return string the secret of the second factor */
+    /** @return array<string, array{string}> */
+    public static function endsOfASession(): array
+    {
+        return ['logged out in another tab' => ['logout'], 'ended by a new password' => ['password']];
+    }
+
+    /** A request that takes long must not bring back a session that ended while it ran. */
+    #[DataProvider('endsOfASession')]
+    public function testASessionThatEndedWhileARequestRanStaysEnded(string $how): void
+    {
+        $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+        $this->call('POST', 'add', ['csrf' => $csrf, 'name' => 'x', 'pairing' => $this->pairing()]);
+        $cookie = $this->cookie;
+        $this->during = function () use ($how, $csrf, $cookie): void {
+            if ($how === 'logout') {
+                $this->call('POST', 'logout', ['csrf' => $csrf]);
+                $this->cookie = $cookie;
+            } else {
+                (new Sessions($this->data . '/sessions'))->destroyExcept('');
+            }
+            self::assertSame(303, $this->call('GET', 'add')->status, 'ended while the other request runs');
+        };
+
+        $this->call('POST', 'check', ['csrf' => $csrf], query: ['id' => 'x']);
+
+        self::assertNull($this->during, 'the site was asked');
+        self::assertSame(303, $this->call('GET', 'add')->status, 'and it stays ended');
+    }
+
     private function logIn(): string
     {
         (new AccountStore($this->data . '/account.json'))->setPassword(AccountStore::DEFAULT_USER, self::PASSWORD);

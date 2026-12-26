@@ -47,7 +47,7 @@ The command line writes "(old)" after the pending updates of a list that is not 
 
 - One administrator, `admin`. The password is stored as a hash (Argon2id, else bcrypt).
 - The second factor (TOTP, ten recovery codes) is mandatory: with the password alone, nothing else is open. A passkey counts as both factors by itself.
-- A session ends after 2 hours without a request, after 12 hours in any case. Its cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS.
+- A session ends after 2 hours without a request, after 12 hours in any case. One that was ended by logging out, or by a change of the password or the second factor, stays ended, also where a request of it was still running. Its cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS.
 - Every change is a POST that needs the token of the session and must come from a page of ThreadCare.
 - Wrong setup keys, passwords and codes are slowed down (up to 5 minutes between attempts) and noted in `data/auth.log`. The limit is per installation, not per address: somebody who keeps guessing also delays you.
 - Behind a proxy that ends HTTPS, PHP does not see HTTPS: the cookie is then not marked `Secure`, and the pages warn.
