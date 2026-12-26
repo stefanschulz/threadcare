@@ -20,6 +20,7 @@
 - Choosing no source of vulnerabilities no longer moves the open findings to *No longer there*. They stay and count, and say on what day the sources were last read.
 - The text set for a site is found where the page writes it with HTML entities, such as `M&uuml;ller &amp; S&ouml;hne` for *Müller & Söhne*. Such a site was refused before every update.
 - What did not work is no longer shown like success: a site that could not be read, a start that started nothing and *Not saved* are errors and stay on the page; what was done only in part is a warning.
+- The activity no longer misses changes made from the command line: a site added that does not answer yet, a backup connection added or removed, and an update of ThreadCare that failed. A site added there is now found by *only this*.
 
 ## [1.8.0]
 

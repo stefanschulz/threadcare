@@ -11,11 +11,13 @@ use ThreadCare\Auth\PasskeyStore;
 use ThreadCare\Auth\Passkeys;
 use ThreadCare\Tests\Support\SoftwareAuthenticator;
 use ThreadCare\Tests\Support\TempDirectory;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use ThreadCare\Cli\Application;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Pairing;
+use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Site\Reading;
@@ -26,7 +28,7 @@ use ThreadCare\Updating\Item;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\RunStore;
 
-final class ApplicationTest extends TestCase implements Transport
+final class ApplicationTest extends TestCase implements Transport, ApiTransport
 {
     use TempDirectory;
 
@@ -51,6 +53,12 @@ final class ApplicationTest extends TestCase implements Transport
     public function post(string $url, array $headers, string $body): array
     {
         return $this->answer ?? throw new ReadFailed(SiteState::Unreachable, 'No answer.');
+    }
+
+    /** The backup source, asked for its profiles. */
+    public function call(string $method, string $url, array $headers, string $body = ''): array
+    {
+        return [200, '{"api":1,"profiles":[]}'];
     }
 
     public function testASiteIsAddedReadAndListed(): void
@@ -176,6 +184,52 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertSame('nothing', $entries[1]->values['choice']);
     }
 
+    public function testASiteThatDoesNotAnswerIsAddedAllTheSameAndStandsInTheActivity(): void
+    {
+        $data = $this->directory . '/data';
+        mkdir($data, 0700, true);
+        $this->answer = null;
+
+        self::assertSame(1, $this->command(['site', 'add', 'My Site'], Pairing::encode('https://example.org/', str_repeat('c', 64)), $data)[0]);
+
+        $added = array_values(array_filter((new ActivityLog($data . '/activity.log'))->recent(), static fn (Entry $e): bool => $e->event === 'site.add'));
+        self::assertCount(1, $added);
+        self::assertSame(['my-site', 'My Site', 'cli'], [$added[0]->site, $added[0]->name, $added[0]->user]);
+    }
+
+    public function testAConnectionToABackupSourceStandsInTheActivity(): void
+    {
+        $data = $this->directory . '/data';
+        mkdir($data, 0700, true);
+        $pairing = 'tsc1:' . rtrim(strtr(base64_encode((string) json_encode(['v' => 1, 'url' => 'https://safe.example/', 'client' => 'c', 'secret' => str_repeat('a', 64), 'fp' => 'f'])), '+/', '-_'), '=');
+
+        self::assertSame(0, $this->command(['backup', 'add', 'safe'], "$pairing\n", $data)[0]);
+        self::assertSame(0, $this->command(['backup', 'remove', 'safe'], data: $data)[0]);
+        // nothing to take away, nothing to note
+        $this->command(['backup', 'remove', 'safe'], data: $data);
+
+        $entries = (new ActivityLog($data . '/activity.log'))->recent();
+        self::assertSame(
+            [['system.backup-connection', 'removed', 'cli'], ['system.backup-connection', 'paired', 'cli']],
+            array_map(static fn (Entry $e): array => [$e->event, $e->values['action'] ?? null, $e->user], $entries),
+        );
+    }
+
+    #[RunInSeparateProcess]
+    public function testAFailedUpdateOfThreadCareStandsInTheActivity(): void
+    {
+        // the command is only there in an installation, and the constant stays: hence the process of its own
+        define('THREADCARE_HOME', $this->directory);
+        $data = $this->directory . '/data';
+        mkdir($data, 0700, true);
+
+        self::assertSame(2, $this->command(['self-update', $this->directory . '/none.zip', '--sha256=' . str_repeat('0', 64)], data: $data, home: $this->directory)[0]);
+
+        $entries = (new ActivityLog($data . '/activity.log'))->recent();
+        self::assertSame(['self-update.failed'], array_map(static fn (Entry $e): string => $e->event, $entries));
+        self::assertNotSame('', $entries[0]->values['reason'] ?? '');
+    }
+
     public function testADamagedPasskeyFileIsSaidAndCanBeRemoved(): void
     {
         $data = $this->directory . '/data';
@@ -193,7 +247,7 @@ final class ApplicationTest extends TestCase implements Transport
      * @param list<string> $args
      * @return array{int, string}
      */
-    private function command(array $args, string $input = '', ?string $data = null): array
+    private function command(array $args, string $input = '', ?string $data = null, ?string $home = null): array
     {
         $in = fopen('php://memory', 'w+');
         $out = fopen('php://memory', 'w+');
@@ -201,7 +255,7 @@ final class ApplicationTest extends TestCase implements Transport
         self::assertNotFalse($out);
         fwrite($in, $input);
         rewind($in);
-        $code = (new Application(new SiteStore($this->directory), $this, $in, $out, null, $data))->run($args);
+        $code = (new Application(new SiteStore($this->directory), $this, $in, $out, null, $data, $home))->run($args);
 
         return [$code, (string) stream_get_contents($out, -1, 0)];
     }

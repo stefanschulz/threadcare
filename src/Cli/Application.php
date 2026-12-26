@@ -29,6 +29,7 @@ use ThreadCare\Mail\Notifier;
 use ThreadCare\Protocol\Pairing;
 use ThreadCare\Release\Check;
 use ThreadCare\Release\Preflight;
+use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\StreamTransport;
@@ -92,7 +93,7 @@ final class Application
      */
     public function __construct(
         private readonly SiteStore $store,
-        Transport $transport,
+        private readonly Transport $transport,
         private $in,
         private $out,
         private readonly ?Cron $cron = null,
@@ -150,7 +151,8 @@ final class Application
     }
 
     /**
-     * What a command that changed something leaves in the activity (docs/PHASE6.md 3.1); the runs and the readings write theirs themselves.
+     * What a command that changed something leaves in the activity (docs/PHASE6.md 3.1); the runs and the readings write
+     * theirs themselves, and so does a command whose change stands although it ends with an error.
      *
      * @param list<string> $args
      */
@@ -158,7 +160,6 @@ final class Application
     {
         $id = $args[2] ?? '';
         match (true) {
-            array_slice($args, 0, 2) === ['site', 'add'] => $this->activity->record('site.add', 'cli', '', ['name' => $id]),
             array_slice($args, 0, 2) === ['site', 'remove'] => $this->activity->record('site.remove', 'cli', '', ['site' => $id, 'name' => $removed ?? '']),
             array_slice($args, 0, 2) === ['site', 'set'] && (($args[3] ?? '') === 'backup') => $this->activity->record('site.update-choice', 'cli', '', ['site' => $id, 'choice' => ($args[4] ?? '-') === '-' ? 'nothing' : $args[4]]),
             $args === ['admin', 'password'] => $this->activity->record('password.change', 'cli'),
@@ -183,6 +184,8 @@ final class Application
         }
         $site = new Site($this->store->freeId($name), $name, $pairing['url'], $pairing['secret']);
         $this->store->save($site);
+        // noted here: the site is there even if it does not answer and the command ends with an error
+        $this->activity->record('site.add', 'cli', '', ['site' => $site->id, 'name' => $site->name]);
         $this->line("Added \"$site->id\", fingerprint {$pairing['fingerprint']}.");
         if (str_starts_with($site->url, 'http://')) {
             $this->line('Warning: plain HTTP. What the site answers can be read and forged on the way.');
@@ -213,11 +216,13 @@ final class Application
         $connections = new ConnectionStore($data);
         try {
             $connection = Connection::pair($connections->freeId($name), $text);
-            $connection = $connection->withProfiles((new Client($connection, new StreamTransport(30)))->profiles());
+            $transport = $this->transport instanceof ApiTransport ? $this->transport : new StreamTransport(30);
+            $connection = $connection->withProfiles((new Client($connection, $transport))->profiles());
         } catch (InvalidArgumentException | BackupRefused | ReadFailed $e) {
             return $this->fail($e->getMessage() . "\n");
         }
         $connections->save($connection);
+        $this->activity->record('system.backup-connection', 'cli', '', ['action' => 'paired']);
         $this->line("Paired \"$connection->id\", fingerprint $connection->fingerprint.");
         if (str_starts_with($connection->url, 'http://')) {
             $this->line('Warning: plain HTTP.');
@@ -240,7 +245,11 @@ final class Application
 
     private function unpair(string $data, string $id): int
     {
-        (new ConnectionStore($data))->remove($id);
+        $connections = new ConnectionStore($data);
+        if ($connections->find($id) !== null) {
+            $connections->remove($id);
+            $this->activity->record('system.backup-connection', 'cli', '', ['action' => 'removed']);
+        }
 
         return 0;
     }
@@ -571,6 +580,8 @@ final class Application
                 $version = $update->apply($check);
             }
         } catch (PackageException $e) {
+            $this->activity->record('self-update.failed', 'cli', '', ['reason' => $e->getMessage()]);
+
             return $this->fail($e->getMessage() . "\n");
         }
         $this->line("ThreadCare $version is in place.");
