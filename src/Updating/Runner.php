@@ -208,19 +208,38 @@ final class Runner
     /** A person has seen to the failed run: the site may be updated again. */
     public function tick(Site $site, string $id, int $now, string $user = 'admin', string $address = ''): void
     {
-        $run = $this->runs->find($site->id, $id);
-        if ($run !== null && $run->state === Run::FAILED && $run->ticked === null) {
-            $run->ticked = $now;
-            if ($run->backupName !== '') {
-                try {
-                    $this->backup->release($site->withBackup($run->source), $run->backupName);
-                } catch (ReadFailed | BackupRefused $e) {
-                    $run->messages[] = "The backup $run->backupName is still held, release it in ThreadSafe: {$e->getMessage()}";
-                }
+        $run = $this->runs->inTurn($site->id, function () use ($site, $id, $now): ?Run {
+            $run = $this->runs->find($site->id, $id);
+            if ($run === null || $run->state !== Run::FAILED || $run->ticked !== null) {
+                return null;
             }
+            $run->ticked = $now;
             $this->runs->save($run);
-            $this->activity->record('run.ticked', $user, $address, self::about($site) + ['run' => $run->id]);
+
+            return $run;
+        });
+        if ($run === null) {
+            return;
         }
+        if ($run->backupName !== '') {
+            try {
+                $this->backup->release($site->withBackup($run->source), $run->backupName);
+            } catch (ReadFailed | BackupRefused $e) {
+                $this->note($site, $id, "The backup $run->backupName is still held, release it in ThreadSafe: {$e->getMessage()}");
+            }
+        }
+        $this->activity->record('run.ticked', $user, $address, self::about($site) + ['run' => $run->id]);
+    }
+
+    private function note(Site $site, string $id, string $message): void
+    {
+        $this->runs->inTurn($site->id, function () use ($site, $id, $message): void {
+            $run = $this->runs->find($site->id, $id);
+            if ($run !== null) {
+                $run->messages[] = $message;
+                $this->runs->save($run);
+            }
+        });
     }
 
     private function refuse(Run $run, int $now, string $reason): void

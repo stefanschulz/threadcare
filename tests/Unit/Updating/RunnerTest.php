@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace ThreadCare\Tests\Unit\Updating;
 
+use Closure;
 use Error;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Activity\Entry;
+use ThreadCare\Mail\Mailer;
+use ThreadCare\Mail\MailSettings;
 use ThreadCare\Protocol\Call;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
@@ -39,9 +42,11 @@ final class RunnerTest extends TestCase
     private Runner $runner;
     private ActivityLog $activity;
 
+    private string $directory;
+
     protected function setUp(): void
     {
-        $directory = $this->tempDirectory();
+        $directory = $this->directory = $this->tempDirectory();
         $this->sites = new SiteStore($directory);
         $this->runs = new RunStore($directory);
         $this->site = new Site('a', 'A', 'https://a.example/index.php?threadcare=1', str_repeat('c', 64), NoBackup::NAME);
@@ -408,6 +413,31 @@ final class RunnerTest extends TestCase
         self::assertSame(Item::SKIPPED, $run->items[0]->state);
         self::assertStringContainsString('nothing was changed', $run->items[0]->messages[0]);
         self::assertSame(Run::DONE, $this->at($this->at($run, 3301), 3302)->state);
+    }
+
+    public function testARunTickedOffWhileItsMailIsSentStaysTickedOff(): void
+    {
+        $this->fake->breaks = 'one';
+        $run = $this->finish(['extension one']);
+        (new MailSettings('to@example.org', 'from@example.org'))->save($this->directory);
+        // sending can take many seconds: a person ticks the run off meanwhile
+        $mailer = new class (fn () => $this->runner->tick($this->site, $run->id, 5000)) implements Mailer {
+            public function __construct(private readonly Closure $during)
+            {
+            }
+
+            public function send(string $subject, string $text): void
+            {
+                ($this->during)();
+            }
+        };
+
+        self::assertTrue((new FailureMail($this->directory, $this->runs, static fn (): Mailer => $mailer))->send($this->site, $run, 10));
+
+        $kept = $this->runs->find('a', $run->id);
+        self::assertSame(5000, $kept?->ticked);
+        self::assertSame('sent', $kept->mail);
+        self::assertNull($this->runs->blocking('a'));
     }
 
     /** A run of the first extension, checked, read and backed up: the next step starts the update. */

@@ -105,6 +105,20 @@ final class ThreadSafeRunTest extends TestCase
         self::assertSame(['hold shop_1', 'release shop_1'], $this->api->held);
     }
 
+    public function testARunIsTickedOffWhereTheBackupCannotBeReleasedAndSaysSo(): void
+    {
+        $this->fake->breaks = 'one';
+        $this->api->answers = [FakeThreadSafe::DONE];
+        $run = $this->steps($this->startRun(), 8);
+        $this->api->keeps = true;
+
+        $this->runner->tick($this->site, $run->id, 5000);
+
+        $kept = $this->runs->find($this->site->id, $run->id);
+        self::assertSame(5000, $kept?->ticked);
+        self::assertStringContainsString('The backup shop_1 is still held', implode(' ', $kept->messages));
+    }
+
     /** A run can be old when its backup is asked for: the one behind the runs of other sites. */
     public function testTheTimeOfABackupCountsFromItsRequest(): void
     {
@@ -228,6 +242,8 @@ final class FakeThreadSafe implements ApiTransport
     public array $held = [];
     /** ThreadCare is killed while it calls. */
     public bool $dies = false;
+    /** A backup cannot be released. */
+    public bool $keeps = false;
 
     public function call(string $method, string $url, array $headers, string $body = ''): array
     {
@@ -241,6 +257,9 @@ final class FakeThreadSafe implements ApiTransport
         $data = (array) json_decode($body, true);
         if (str_contains($url, 'api/hold') || str_contains($url, 'api/release')) {
             $this->held[] = (str_contains($url, 'api/hold') ? 'hold ' : 'release ') . $data['backup'];
+            if ($this->keeps && str_contains($url, 'api/release')) {
+                return [502, 'gateway'];
+            }
 
             return [200, '{"api":1}'];
         }

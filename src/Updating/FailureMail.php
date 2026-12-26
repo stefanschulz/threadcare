@@ -32,8 +32,15 @@ final class FailureMail
         } catch (MailFailed) {
             return false;
         }
+        // sending takes its time, and the run may have been ticked off meanwhile: only the mail is noted in what is there now
+        $this->runs->inTurn($run->site, function () use ($run): void {
+            $now = $this->runs->find($run->site, $run->id);
+            if ($now !== null) {
+                $now->mail = 'sent';
+                $this->runs->save($now);
+            }
+        });
         $run->mail = 'sent';
-        $this->runs->save($run);
 
         return true;
     }

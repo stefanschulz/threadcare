@@ -61,6 +61,28 @@ final class RunStore
         }
     }
 
+    /**
+     * Does the work when it is this call's turn at the site: waits for whoever is at it. For a short change of a run
+     * that somebody else may change too: load it, change it and save it inside the work. Not from inside alone() or
+     * inTurn() of the same site, which would wait for itself.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public function inTurn(string $site, callable $work): mixed
+    {
+        $lock = fopen($this->directory($site) . '/lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new RuntimeException("Cannot lock the runs of $site.");
+        }
+        try {
+            return $work();
+        } finally {
+            fclose($lock);
+        }
+    }
+
     /** @return list<Run> the newest first */
     public function of(string $site): array
     {
