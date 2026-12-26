@@ -50,7 +50,9 @@ final class SiteCheck
             if (preg_match(self::PHP_ERROR, $body) === 1) {
                 $problems[] = "The $page shows a PHP error.";
             }
-            if ($page === 'front page' && $site->checkText !== '' && !str_contains($body, $site->checkText)) {
+            // as sent, so that markup can be looked for, and as read: a correct page writes "&" as "&amp;"
+            if ($page === 'front page' && $site->checkText !== '' && !str_contains($body, $site->checkText)
+                && !str_contains(html_entity_decode($body, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $site->checkText)) {
                 $problems[] = 'The front page does not show the text set for this site.';
             }
         }
