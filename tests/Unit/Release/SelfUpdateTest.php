@@ -286,6 +286,31 @@ final class SelfUpdateTest extends TestCase
         self::assertFalse(HealthCheck::accepts($this->data, (string) $token, time()));
     }
 
+    /** The release kept for the way back is not the package's to take away. */
+    public function testCancellingAStepBackKeepsTheReleaseThatWasKept(): void
+    {
+        $update = $this->update();
+        [$file, $sum] = $this->package('1.1.0');
+        $update->prepare($file, $sum);
+        $this->unpack($update);
+        $update->apply();
+        self::assertSame('1.0.0', $this->update()->previous());
+        [$file, $sum] = $this->package('1.0.0');
+
+        // cancelled before anything was unpacked, halfway, and when all of it was
+        foreach ([0, 1, 100] as $steps) {
+            $update = $this->update(budget: 0.0);
+            $update->prepare($file, $sum, true);
+            for ($i = 0; $i < $steps && !$update->step(); $i++) {
+            }
+            $update->cancel();
+
+            self::assertSame('1.0.0', $update->previous(), "cancelled after $steps steps");
+            self::assertFileExists($this->home . '/releases/1.0.0/public/index.php');
+            self::assertDirectoryDoesNotExist($this->home . '/releases/1.0.0.partial');
+        }
+    }
+
     /** @param (Closure(): bool)|null $answers */
     private function update(?Closure $answers = null, float $budget = 60.0): SelfUpdate
     {

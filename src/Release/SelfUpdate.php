@@ -52,7 +52,7 @@ final class SelfUpdate
     /**
      * The update that was begun, or null.
      *
-     * @return array{version: string, sha256: string, next: int, total: int}|null
+     * @return array{version: string, sha256: string, next: int, total: int, kept: bool}|null
      */
     public function pending(): ?array
     {
@@ -62,7 +62,7 @@ final class SelfUpdate
             return null;
         }
 
-        return ['version' => $state['version'], 'sha256' => $state['sha256'], 'next' => $state['next'], 'total' => $state['total']];
+        return ['version' => $state['version'], 'sha256' => $state['sha256'], 'next' => $state['next'], 'total' => $state['total'], 'kept' => ($state['kept'] ?? false) === true];
     }
 
     /** Verifies the package and keeps a copy of it for the steps. Returns its version. */
@@ -102,7 +102,7 @@ final class SelfUpdate
                     throw new PackageException("ThreadCare $manifest->version knows the data format $manifest->dataFormat, and your data is of format {$this->dataFormat()}. It could not read it.");
                 }
                 $this->requirements($zip);
-                $this->save($manifest->version, $sha256, 0, count($zip->files()));
+                $this->save($manifest->version, $sha256, 0, count($zip->files()), is_dir(Home::releasePath($this->home, $manifest->version)));
 
                 return $manifest->version;
             } catch (Throwable $e) {
@@ -154,7 +154,7 @@ final class SelfUpdate
                     throw new PackageException("Cannot move the unpacked release into place: $release");
                 }
             }
-            $this->save($state['version'], $state['sha256'], $next, $state['total']);
+            $this->save($state['version'], $state['sha256'], $next, $state['total'], $state['kept']);
 
             return $next === count($names);
         });
@@ -288,9 +288,10 @@ final class SelfUpdate
         return array_values(array_filter($versions, static fn (string $v): bool => Manifest::isVersion($v) && !str_ends_with($v, '.partial')));
     }
 
-    private function save(string $version, string $sha256, int $next, int $total): void
+    /** @param bool $kept whether there was a release of this version already when the update was begun */
+    private function save(string $version, string $sha256, int $next, int $total, bool $kept): void
     {
-        $json = json_encode(['version' => $version, 'sha256' => $sha256, 'next' => $next, 'total' => $total], JSON_THROW_ON_ERROR);
+        $json = json_encode(['version' => $version, 'sha256' => $sha256, 'next' => $next, 'total' => $total, 'kept' => $kept], JSON_THROW_ON_ERROR);
         if (@file_put_contents($this->updates . '/' . self::STATE, $json) !== strlen($json)) {
             throw new PackageException("Cannot write in $this->updates");
         }
@@ -301,7 +302,10 @@ final class SelfUpdate
         $state = $this->pending();
         if ($state !== null && Home::active($this->home) !== $state['version']) {
             self::removeTree(Home::releasePath($this->home, $state['version']) . '.partial');
-            self::removeTree(Home::releasePath($this->home, $state['version']));
+            // a release that was there before, the way back when this is a step back, is not this update's to take away
+            if (!$state['kept']) {
+                self::removeTree(Home::releasePath($this->home, $state['version']));
+            }
         }
         @unlink($this->updates . '/' . self::STATE);
         @unlink($this->updates . '/' . self::COPY);
