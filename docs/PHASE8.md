@@ -52,6 +52,7 @@ A first look, with a handful of requests; no spike yet.
 - **Tile of a site:** a mark with the number of known vulnerabilities of what is installed there; such a site counts as needing attention.
 - **Below the tiles:** the newest findings, as the latest activities are listed.
 - **A page of its own, *Security*:** every finding with its severity, product, affected versions, the sites concerned and where it stands: *update ready*, *no update offered*, or *gone* once no site has an affected version. A link leads to the published record.
+- **Source:** every finding names where it comes from, on the page and in the mail; where several sources report the same, all of them.
 - **Does not apply:** a finding can be hidden for a site, and shown again. A wrong match would otherwise stay for good.
 
 Only what matches something installed is listed, not the database. A finding without an offered update matters most: nothing tells of it today.
@@ -62,6 +63,7 @@ The pages say that nothing found does not mean safe: matching goes by names, and
 
 - The cron address fetches new and changed entries every few hours (six, unless the limits found by the spike ask for less often) and keeps them in `data/`. A request names the issuer and a date, never anything about the sites.
 - When the source does not answer, what was fetched stays, and the page says how old it is.
+- Each source sits behind the same interface and gives entries of one shape. Another one can take its place, or several can be read side by side; what they report under the same CVE id is one finding. Matching, pages and mail do not know which source it was.
 - A match needs the product and an installed version within the affected range. A range that cannot be read is shown as *unsure*, not dropped.
 - Vendor and product names are matched against names of components; where that needs help, a table in the repository maps the one to the other (public names only).
 
@@ -72,7 +74,7 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 ### 6.4 Work packages
 
 1. **Spike.** Sections 4 and 5: match rate on real sites, wrong matches, terms of use and limits of the EUVD and Vulnerability-Lookup, WordPress. Ends with a go, a change of this plan, or a stop.
-2. **Source.** Fetch, store and age of the entries; unit tests with recorded answers.
+2. **Sources.** The interface, the EUVD behind it, several of them merged; fetch, store and age of the entries; unit tests with recorded answers.
 3. **Matching.** Names and version ranges; the connectors send the vendor's address if the spike shows it helps (new connector versions).
 4. **Web.** Mark, list below the tiles, page *Security*, *does not apply*.
 5. **Mail and rules.** The mail at once and the findings in the summary; a waiting time of its own for security updates.
@@ -82,7 +84,7 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.
 - **Missed ones** may be trusted as safety. The pages say what a list cannot promise.
-- **The source** changes or goes away: it sits behind one class, with a second source to take its place.
+- **The source** changes or goes away: it sits behind the interface of 6.2, so another can take its place.
 
 ## 8. Decisions (2026-12-26)
 
@@ -90,3 +92,30 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 2. **Mail:** at once for a new finding and for an update that has become available for one, and named in the summary while it is open.
 3. **Marks:** every severity marks a tile.
 4. **WordPress:** Joomla first, and WordPress after it if the spike finds no good source for it.
+
+## 9. Spike, as far as it went without real sites (2026-12-26)
+
+Code: `tools/spikes/vuln/` (`fetch.php` keeps the entries of an issuer from the EUVD, `match.php` matches the readings of an instance against them).
+
+**Terms and limits**
+
+- **EUVD:** no terms or limits of its own for the interface were found, and its API page did not load. ENISA's [legal notice](https://www.enisa.europa.eu/about-enisa/legal-notice) allows reproduction where the source is named: ThreadCare names it beside every finding.
+- **Vulnerability-Lookup (CIRCL):** 20 requests a minute without a key; asks not to mirror the data set by enumerating, to synchronise with `since=`, and to name a contact in the `User-Agent`. The licence is that of each source (CVE: CC BY 4.0).
+
+**Joomla** (957 entries, all fetched)
+
+- 926 name a product, 295 products of 94 vendors; 84 vendors are a domain.
+- The versions read as `from-to` almost everywhere (9 shapes in all). One entry often has several ranges.
+- `fromDate` narrows a request, so only what is new need be fetched.
+
+**WordPress** is in the EUVD as well, under three issuers: Patchstack (21 419 entries), Wordfence (13 374) and WPScan (6 910). The ranges read as `0 <3.7.2` or `0 ≤4.18.3`. In samples of 500, the references named the plugin's directory in 455 (Wordfence), 211 (Patchstack) and none (WPScan); the rest goes by name. So no second source is needed, and decision 4 can be taken as "both", once matching has been measured. 41 700 entries are too many to take whole: what to fetch at first is open.
+
+**Measured on the sites of one instance** (8 sites, names left out here):
+
+- **Joomla** (4 sites, 343 components without translations): 22 have a record of any version; no installed version lies in an affected range. The matched names were looked through by hand and were right.
+- **The first run had 6 findings, all wrong:** a plugin that connects one product to another carries the other's technical name. So the technical name of a plugin does not count, only that of a component, package, library, module or template, and the one a record names in parentheses, as `(plg_system_...)`. The latter also found a match that had been missed.
+- **WordPress** (4 sites, 80 components), against all 13 374 entries of Wordfence only: 25 have a record of any version; no installed version lies in an affected range. Patchstack and WPScan were left out to keep the fetching small.
+- **The first WordPress run had 7 findings, all wrong:** a theme and a plugin share a name, so a record about a theme matches only themes. A part of a name after ` - ` is often the product an add-on extends, and an add-on's record also links into that product's code: names are not split, and only the plugin directory a record names most counts.
+- **Not measured:** how many vulnerabilities are missed. A search for similar names showed no further one; a product recorded under a quite different name would not show.
+
+**Open:** the go or stop of package 1. Seen so far, matching is good enough to go on: no wrong finding after the rules above, which packages 3 and its tests have to keep.
