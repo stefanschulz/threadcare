@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.6.1]
+
+The hint that a connector is out of date goes away with its update.
+
 ### Fixes
 
 - After a connector was updated through ThreadCare, the hint that it is out of date could stay until the next reading of the site.
