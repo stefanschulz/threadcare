@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.7.0]
+
+ThreadCare knows about known vulnerabilities: it shows what concerns the sites, mails it, and can let the update that ends one go without waiting.
+
 ### Changes
 
 - The cron address fetches the known vulnerabilities of Joomla and WordPress from the European Vulnerability Database (ENISA). Nothing about the sites is sent.
