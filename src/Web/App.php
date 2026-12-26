@@ -129,7 +129,7 @@ final class App
 
         $store = new SiteStore($this->data);
         $updates = new RunPages($store, new RunStore($this->data), $this->data, $this->transport, $this->mailer, $request, $csrf);
-        $sites = new SitePages($store, new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf, $updates, new ActivityPage($updates->activity(), $store, new TimingStore($this->data), $request, $csrf), Home::isInstalled() ? (new NewestRelease($this->data))->newer(Version::CURRENT) : null);
+        $sites = new SitePages($store, new Cron($this->data), new PhpReleases($this->data), $this->transport, $request, $csrf, $updates, new ActivityPage($updates->activity(), $store, new TimingStore($this->data), $request, $csrf), Home::isInstalled() ? (new NewestRelease($this->data))->newer(Version::CURRENT) : null, $this->data);
         $response = match (true) {
             $page !== 'system' || $request->query('part') === 'cron' => $sites->handle($page, $session),
             $request->query('part') === 'automatic' => (new AutomaticPage($store, new TimingStore($this->data), new Cron($this->data), $request, $csrf, $updates->activity()))->handle(),

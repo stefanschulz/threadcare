@@ -33,7 +33,8 @@ final class Overview
     ];
     private const SYSTEMS = ['joomla' => 'Joomla', 'wordpress' => 'WordPress'];
 
-    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null, private readonly ?string $newer = null)
+    /** @param array<string, int> $vulnerable known vulnerabilities by site */
+    public function __construct(private readonly SiteStore $store, private readonly PhpReleases $releases, private readonly string $csrf, private readonly ?RunStore $runs = null, private readonly ?TimingStore $timing = null, private readonly ?string $newer = null, private readonly array $vulnerable = [])
     {
     }
 
@@ -205,6 +206,13 @@ final class Overview
             $without > 0 => ['warning', "$without without package", 2],
             default => ['ok', 'Up to date', 3],
         };
+        $known = $this->vulnerable[$site->id] ?? 0;
+        if ($known > 0) {
+            $attention = true;
+            if ($level === 'ok') {
+                [$level, $word, $rank] = ['warning', 'Vulnerable', 1];
+            }
+        }
         $blocking = $this->runs?->blocking($site->id);
         if ($blocking !== null) {
             [$level, $word, $rank] = $blocking->state === Run::RUNNING ? ['update', 'Updating', 0] : ['problem', 'Needs you', 0];
@@ -238,6 +246,10 @@ final class Overview
         if ($state !== SiteState::Fresh && $reading->readAt !== null) {
             // what stands above is what was true then
             $body .= '<p class="note warning">Last successful read ' . self::ago($now - $reading->readAt) . '.</p>';
+        }
+
+        if ($known > 0) {
+            $body .= '<p class="note problem"><a href="?page=vulnerabilities">' . $known . ($known === 1 ? ' known vulnerability' : ' known vulnerabilities') . '</a></p>';
         }
 
         $connector = $inventory === null ? '' : Connectors::installed($inventory);

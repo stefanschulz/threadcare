@@ -86,6 +86,8 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 
 **Package 3:** `Matcher` matches the inventories of all sites at once, with the keys of `Names` and the versions read by `Range`. It gives the findings for the installed versions, whether they are sure, and whether the offered update leaves the affected versions. On the readings of the spike it found nothing, as the spike did; on made-up outdated versions of Joomla, WordPress and two well-known extensions it found them. One of those was only found after a rule for the short form in parentheses, as `(LPN)`: missed ones are the open risk. Not built: the connectors do not send the vendor's address and there is no table of names, as no case has asked for them yet. No site with an outdated extension was tried; package 6 does that.
 
+**Package 4:** `Ledger` keeps the findings of the sites in `data/security.json` (since when, over, set aside) and matches again only when a reading or a source has changed; `VulnerabilityPage` is the page *Security* (`?page=vulnerabilities`) and the list below the tiles. A finding that is over stays listed for 30 days. A tile with findings says *Vulnerable* where it would have said *Up to date*.
+
 ## 7. Risks
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.

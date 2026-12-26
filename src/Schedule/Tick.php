@@ -9,6 +9,7 @@ use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Mail\Notifier;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Rules\TimingStore;
+use ThreadCare\Security\Ledger;
 use ThreadCare\Security\Vulnerabilities;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Release\Home;
@@ -70,6 +71,7 @@ final class Tick
         $remaining = $budget - (microtime(true) - $start);
         if ($remaining >= $budget / 2) {
             (new Vulnerabilities($this->data, Vulnerabilities::sources()))->refresh(time(), min(20.0, $remaining / 2));
+            (new Ledger($this->data, $store, Vulnerabilities::sources()))->update(time());
         }
 
         return "$answer\n";

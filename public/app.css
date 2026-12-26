@@ -287,3 +287,13 @@ table.activity td.when { white-space: nowrap; color: var(--muted); font-family: 
 table.activity td.bad { color: var(--bad); }
 table.activity small { display: block; color: var(--faint); }
 .filter-links a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
+
+/* known vulnerabilities (stage 8) */
+table.findings { min-width: 44rem; }
+table.findings td { vertical-align: top; }
+table.findings small { display: block; color: var(--faint); }
+table.findings .badge { white-space: nowrap; }
+table.findings ul.where { list-style: none; margin: 0; padding: 0; min-width: 12rem; }
+table.findings ul.where li + li { margin-top: .5rem; }
+table.findings ul.where button.link { font-size: .85em; }
+details.more { margin-top: 1rem; }

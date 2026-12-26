@@ -12,6 +12,8 @@ use ThreadCare\Remote\Checker;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Schedule\Cron;
 use ThreadCare\Schedule\Round;
+use ThreadCare\Security\Ledger;
+use ThreadCare\Security\Vulnerabilities;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Update\PhpReleases;
@@ -30,6 +32,7 @@ final class SitePages
         private readonly RunPages $updates,
         private readonly ?ActivityPage $activityPage = null,
         private readonly ?string $newer = null,
+        private readonly ?string $data = null,
     ) {
     }
 
@@ -41,9 +44,21 @@ final class SitePages
         unset($session['flash']);
 
         if ($page === '') {
-            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing, $this->newer);
+            $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing, $this->newer, $this->ledger()?->counts() ?? []);
 
-            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash) . ($this->activityPage?->block() ?? ''), action: $overview->actions());
+            return $this->page('Sites', $overview->render(time(), $this->cron->lastCall(), $flash) . ($this->vulnerabilityPage()?->block() ?? '') . ($this->activityPage?->block() ?? ''), action: $overview->actions());
+        }
+        if ($page === 'vulnerabilities') {
+            $security = $this->vulnerabilityPage();
+            if ($security !== null) {
+                if ($post) {
+                    $session['flash'] = $security->apply();
+
+                    return Response::redirect('?page=vulnerabilities');
+                }
+
+                return $this->page('Security', $security->render(time(), $flash), nav: 'vulnerabilities');
+            }
         }
         if ($page === 'readall' && $post) {
             $session['flash'] = $this->readAll();
@@ -129,6 +144,25 @@ final class SitePages
         }
 
         return $this->page('Not found', '<p>There is no such page.</p>', 404);
+    }
+
+    /** The findings, matched again if a site was read since. */
+    private function ledger(): ?Ledger
+    {
+        if ($this->data === null) {
+            return null;
+        }
+        $ledger = new Ledger($this->data, $this->store, Vulnerabilities::sources());
+        $ledger->update(time());
+
+        return $ledger;
+    }
+
+    private function vulnerabilityPage(): ?VulnerabilityPage
+    {
+        $ledger = $this->ledger();
+
+        return $ledger === null ? null : new VulnerabilityPage((string) $this->data, $ledger, Vulnerabilities::sources(), $this->store, $this->request, $this->csrf);
     }
 
     /** A line with a button that copies it (app.js does the copying). */

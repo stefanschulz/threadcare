@@ -85,6 +85,17 @@ final class Vulnerabilities
         $this->write($source, $state, $entries);
     }
 
+    /** Changes when what is kept changes. */
+    public function stamp(): string
+    {
+        return implode(';', array_map(function (Source $source): string {
+            $file = $this->file($source, 'jsonl');
+            clearstatcache(false, $file);
+
+            return $this->readAt($source) . ':' . (is_file($file) ? filesize($file) . '@' . filemtime($file) : '');
+        }, $this->sources));
+    }
+
     /** When the source was last read through, 0 if never. */
     public function readAt(Source $source): int
     {
