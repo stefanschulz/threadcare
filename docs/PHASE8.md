@@ -84,6 +84,8 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 
 **Package 2** (`src/Security/`): a source gives pages of entries (`Source`), `EuvdSource` reads one issuer, `Vulnerabilities` keeps them in `data/vulnerabilities/`, one entry a line, and merges what several report under one CVE id. The sources are the EUVD with the entries of Joomla and of Wordfence; Patchstack and WPScan are not read, as in the spike. A first read of all 13 374 entries of Wordfence took 14 calls of the cron address; after that a source is asked every six hours for what changed. Its memory stays small: only the entries a caller wants are kept (34 MB at most in the trial).
 
+**Package 3:** `Matcher` matches the inventories of all sites at once, with the keys of `Names` and the versions read by `Range`. It gives the findings for the installed versions, whether they are sure, and whether the offered update leaves the affected versions. On the readings of the spike it found nothing, as the spike did; on made-up outdated versions of Joomla, WordPress and two well-known extensions it found them. One of those was only found after a rule for the short form in parentheses, as `(LPN)`: missed ones are the open risk. Not built: the connectors do not send the vendor's address and there is no table of names, as no case has asked for them yet. No site with an outdated extension was tried; package 6 does that.
+
 ## 7. Risks
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.

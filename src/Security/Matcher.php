@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Security;
+
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+
+/** Which known vulnerabilities concern what is installed. Nothing about the sites leaves ThreadCare for this. */
+final class Matcher
+{
+    public function __construct(private readonly Vulnerabilities $vulnerabilities)
+    {
+    }
+
+    /**
+     * The sources are read once for all sites together.
+     *
+     * @param array<string, Inventory> $inventories by site
+     * @return array<string, list<Affected>> by site
+     */
+    public function match(array $inventories): array
+    {
+        $wanted = [];
+        foreach ($inventories as $inventory) {
+            foreach ($inventory->components as $component) {
+                foreach (Names::ofComponent($component, $inventory->system) as $key) {
+                    $wanted[$inventory->system][$key] = true;
+                }
+            }
+        }
+        $index = [];
+        foreach ($wanted as $system => $keys) {
+            $concerns = static fn (Entry $entry): bool => array_any(Names::ofEntry($entry, $system), static fn (string $key): bool => isset($keys[$key]));
+            foreach ($this->vulnerabilities->findings($system, $concerns) as $finding) {
+                foreach ($finding->reports as ['entry' => $entry]) {
+                    foreach (Names::ofEntry($entry, $system) as $key) {
+                        $index[$system][$key][$finding->id] = $finding;
+                    }
+                }
+            }
+        }
+        $affected = [];
+        foreach ($inventories as $site => $inventory) {
+            $affected[$site] = [];
+            foreach ($inventory->components as $component) {
+                $found = [];
+                foreach (Names::ofComponent($component, $inventory->system) as $key) {
+                    $found += $index[$inventory->system][$key] ?? [];
+                }
+                foreach ($found as $finding) {
+                    $match = self::check($finding, $component, $inventory->system);
+                    if ($match !== null) {
+                        $affected[$site][] = $match;
+                    }
+                }
+            }
+        }
+
+        return $affected;
+    }
+
+    /** Null if the installed version is not affected, by any report about this component. */
+    private static function check(Finding $finding, Component $component, string $system): ?Affected
+    {
+        $keys = Names::ofComponent($component, $system);
+        $ranges = [];
+        foreach ($finding->reports as ['entry' => $entry]) {
+            // themes and plugins often share a name
+            if ($system === 'wordpress' && $entry->theme !== ($component->kind === 'theme')) {
+                continue;
+            }
+            $bySlug = $entry->slug !== null && in_array("slug:$entry->slug", $keys, true);
+            foreach ($entry->products as $product) {
+                // one record can name several products with versions of their own
+                $one = new Entry($entry->id, $entry->cve, [$product], null, 0, 0, '', '');
+                if ($bySlug || array_intersect(Names::ofEntry($one, $system), $keys) !== []) {
+                    $ranges[] = $product['versions'];
+                }
+            }
+        }
+        $in = array_map(static fn (string $range): ?bool => Range::contains($range, $component->installed), $ranges);
+        if (array_filter($in, static fn (?bool $hit): bool => $hit !== false) === []) {
+            return null;
+        }
+        $offered = $component->offered;
+        $fixed = $offered !== null && array_all($ranges, static fn (string $range): bool => Range::contains($range, $offered) === false);
+
+        return new Affected($finding, $component, in_array(true, $in, true), $fixed);
+    }
+}
