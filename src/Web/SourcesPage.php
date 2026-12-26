@@ -36,7 +36,8 @@ final class SourcesPage
         $body = Html::systemTabs('vulnerabilities') . Html::notice($ok, 'ok')
             . '<p>Where ThreadCare looks up known vulnerabilities. Both carry the same records of Joomla and Wordfence, so one is enough; with both, one bridges the gaps of the other, and a vulnerability is still listed once. Nothing about your sites is sent. With none, nothing is looked up.</p>'
             . '<form method="post" action="?page=system&amp;part=vulnerabilities">' . Html::token($this->csrf) . $boxes . '<button>Save</button></form>'
-            . '<p class="hint">This product uses data from the NVD API but is not endorsed or certified by the NVD.</p>';
+            // the American service asks to be named, where it is used
+            . (in_array('nvd', $chosen, true) ? '<p class="hint">This product uses data from the NVD API but is not endorsed or certified by the NVD.</p>' : '');
 
         return Html::page('System', $body, $this->csrf, $status, true, 'system');
     }

@@ -297,6 +297,7 @@ final class AppTest extends TestCase implements Transport
         $page = $this->call('GET', 'system', query: ['part' => 'vulnerabilities'])->body;
         self::assertStringContainsString('name="euvd" value="1" checked', $page);
         self::assertStringNotContainsString('name="nvd" value="1" checked', $page);
+        self::assertStringNotContainsString('certified by the NVD', $page);
 
         $saved = $this->call('POST', 'system', ['csrf' => $this->csrf($page), 'nvd' => '1'], query: ['part' => 'vulnerabilities'])->body;
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- *System > Vulnerabilities* shows the notice the NVD asks for only where the NVD is chosen.
+
 ## [1.8.0]
 
 The American vulnerability database can be asked too, beside or instead of the European one.
