@@ -26,3 +26,21 @@ The Joomla plugin HTProtect (read on 2026-12-24 from <https://htprotect.org/en/d
 3. Whether vendors mark security releases in their update feeds in a way the connectors can read.
 
 Without a good match rate the simpler way remains: a shorter waiting time for patches than for minor updates.
+
+## 5. Sources looked at (2026-12-26)
+
+A first look, with a handful of requests; no spike yet.
+
+| Source | Run by | Seen |
+|---|---|---|
+| [EUVD](https://euvd.enisa.europa.eu/) | ENISA, European Union | `api/search?assigner=Joomla` on `euvdservices.enisa.europa.eu` gives 957 entries, without a key; an entry names vendor, product and affected versions in fields of their own |
+| [Vulnerability-Lookup](https://vulnerability.circl.lu/) | CIRCL, Luxembourg | answers without a key, by CVE id and by vendor and product; holds the CVE records as published; open source |
+| [NVD](https://nvd.nist.gov/) | NIST, United States | 957 entries for `sourceIdentifier=security@joomla.org`, with the same structured fields |
+| [CVE list](https://github.com/CVEProject/cvelistV5) | CVE programme, on GitHub | complete, but files only, nothing to search |
+| [HTProtect feed](https://htprotect.org/en/joomla-vel-feed.xml) | the maker of HTProtect | 60 entries, reaching back one week; versions only in the text. The owner does not take it as reliable enough |
+
+- **Proposed way:** ThreadCare asks the EUVD, keeps what it got, and matches it itself; Vulnerability-Lookup stands in if the EUVD does not answer. No service of its own is built.
+- **Where the data comes from** stays the CVE programme, which the United States pay for, whichever copy is read. A European copy only makes the fetching independent of an American server.
+- **Joomla:** the entries of the Joomla project give the vendor mostly as a domain and the product by its name (`JoomCCK extension for Joomla`), not the technical name of the extension; the versions are a range in one string (`1.0-6.4.8`). The vendor's address in an extension's manifest could help to match; the connector does not send it today.
+- **WordPress:** no single issuer to filter by. A record of Patchstack named the plugin's slug (`packageName`), one of WPScan only its display name. The EUVD was not looked at for WordPress.
+- **Not checked:** the terms of use of the EUVD and of Vulnerability-Lookup, their limits, and how complete and how quick they are.
