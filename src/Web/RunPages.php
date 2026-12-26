@@ -211,7 +211,8 @@ final class RunPages
         }
         $id = Html::e($site->id);
         $action = '?page=%s&amp;id=' . $id . '&amp;run=' . Html::e($run->id);
-        $body = $messages . '<ul class="steps">' . $rows . '</ul>' . ($run->backup === '' ? '' : '<p>' . Html::e($run->backup) . '</p>');
+        // the backup is made first, so it stands first: below the updates it read as their result
+        $body = $messages . ($run->backup === '' ? '' : '<p>Before the updates: ' . Html::e($run->backup) . '</p>') . '<ul class="steps">' . $rows . '</ul>';
         $busy = $run->state === Run::RUNNING && $this->runs->busy($site->id);
         if ($busy) {
             $body .= '<p>A step is running. This page renews itself; you may also leave it.</p>';

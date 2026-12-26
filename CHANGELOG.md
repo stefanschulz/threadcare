@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The page of an update run names the backup above the updates, in the order things happen.
+
 ## [1.6.1]
 
 The hint that a connector is out of date goes away with its update.
