@@ -13,6 +13,7 @@
 - A session that ended stays ended. A request that was still running when you logged out, or when the password or the second factor was changed, wrote its session back at its end, and the old cookie was good again.
 - Removing a site removes the history of its updates too, and is refused while one of them runs. Before, the history stayed: a new site of the same name took it over, with a run it showed as running, and a running run of a removed site kept ThreadCare from updating itself, with no page to stop it on. Such left-overs hold nothing up any more, and are thrown away when a site of that name is added.
 - Known vulnerabilities: a version is no longer taken for another because of a zero at its end (*2.9.0* and *2.9* are one version). Vulnerabilities could be missed, or shown for a version that no longer has them.
+- A site that sends its answer drop by drop no longer holds ThreadCare for hours. The time limit of a call counts until the answer is complete, not only while nothing arrives; the cron address, with all other sites and the mails, waited as long as such an answer went on.
 
 ## [1.8.0]
 
