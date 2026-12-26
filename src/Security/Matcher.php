@@ -56,9 +56,33 @@ final class Matcher
                     }
                 }
             }
+            $affected[$site] = self::coreOnce($affected[$site]);
         }
 
         return $affected;
+    }
+
+    /**
+     * WordPress lists itself twice, with the update within the installed branch and with the newest release. A
+     * vulnerability of it is one finding all the same, with the smallest update that ends it.
+     *
+     * @param list<Affected> $found
+     * @return list<Affected>
+     */
+    private static function coreOnce(array $found): array
+    {
+        // one that ends it before one that does not, an update before none, then the smaller step
+        $better = static fn (Affected $a, Affected $b): int => [$a->fixed, $a->component->offered !== null] <=> [$b->fixed, $b->component->offered !== null]
+            ?: version_compare((string) $b->component->offered, (string) $a->component->offered);
+        $kept = [];
+        foreach ($found as $i => $match) {
+            $key = $match->component->kind === 'core' ? "core {$match->finding->id}" : $i;
+            if (!isset($kept[$key]) || $better($match, $kept[$key]) > 0) {
+                $kept[$key] = $match;
+            }
+        }
+
+        return array_values($kept);
     }
 
     /** Null if the installed version is not affected, by any report about this component. */

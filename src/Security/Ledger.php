@@ -78,12 +78,12 @@ final class Ledger
     {
         $keys = [];
         foreach ($mailed as $record) {
-            $keys["{$record['site']}|{$record['finding']}|{$record['component']}"] = $record['fixed'];
+            $keys[self::key($record)] = $record['fixed'];
         }
         $this->change(function (array $stored) use ($keys): array {
             $records = [];
             foreach ($this->records() as $record) {
-                $key = "{$record['site']}|{$record['finding']}|{$record['component']}";
+                $key = self::key($record);
                 if (isset($keys[$key])) {
                     $record['told'] = true;
                     $record['toldFix'] = $keys[$key] || ($record['toldFix'] ?? false);
@@ -118,12 +118,23 @@ final class Ledger
         $this->change(function (array $stored) use ($affected, $inventories, $read, $stamp, $now, $complete): array {
             $before = [];
             foreach ($this->records() as $record) {
-                $before["{$record['site']}|{$record['finding']}|{$record['component']}"] = $record;
+                $key = self::key($record);
+                // WordPress itself was kept as two findings before, one for each of its updates
+                if (isset($before[$key])) {
+                    $other = $before[$key];
+                    $record = [
+                        'first' => min($record['first'], $other['first']),
+                        'hidden' => $record['hidden'] || $other['hidden'],
+                        'told' => ($record['told'] ?? false) || ($other['told'] ?? false),
+                        'toldFix' => ($record['toldFix'] ?? false) || ($other['toldFix'] ?? false),
+                    ] + $record;
+                }
+                $before[$key] = $record;
             }
             $records = [];
             foreach ($affected as $site => $found) {
                 foreach ($found as $match) {
-                    $key = "$site|{$match->finding->id}|{$match->component->id}";
+                    $key = self::key(['site' => (string) $site, 'finding' => $match->finding->id, 'component' => $match->component->id]);
                     $records[$key] = self::record((string) $site, $match, $before[$key]['first'] ?? $now, $before[$key]['hidden'] ?? false)
                         + array_intersect_key($before[$key] ?? [], ['told' => true, 'toldFix' => true]);
                 }
@@ -143,6 +154,18 @@ final class Ledger
 
             return ['stamp' => $stamp, 'records' => array_values($records)] + $stored;
         });
+    }
+
+    /** What a finding is about: WordPress itself is one thing, whichever of its updates ends the vulnerability. */
+    public static function product(string $component): string
+    {
+        return $component === 'wordpress-major' ? 'wordpress' : $component;
+    }
+
+    /** @param array{site: string, finding: string, component: string} $record */
+    private static function key(array $record): string
+    {
+        return "{$record['site']}|{$record['finding']}|" . self::product($record['component']);
     }
 
     /** "Does not apply" for one finding on one site, or back again. */
@@ -180,7 +203,7 @@ final class Ledger
             'site' => $site,
             'finding' => $match->finding->id,
             'component' => $match->component->id,
-            'name' => $match->component->name,
+            'name' => $match->component->id === 'wordpress-major' ? 'WordPress' : $match->component->name,
             'installed' => $match->component->installed,
             'offered' => $match->component->offered,
             'versions' => implode(', ', array_unique($versions)),

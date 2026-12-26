@@ -16,6 +16,7 @@
 - A site that sends its answer drop by drop no longer holds ThreadCare for hours. The time limit of a call counts until the answer is complete, not only while nothing arrives; the cron address, with all other sites and the mails, waited as long as such an answer went on.
 - Ticking off a failed update is no longer undone by the failure mail: sending can take many seconds, and the mail then saved the run as it was before.
 - Two starts of the same site at the same moment, by a double click or by hand while the rules start, no longer make two runs.
+- A vulnerability of WordPress itself is listed and mailed once, with the smallest update that ends it. It stood twice, one of them saying that no update is offered.
 
 ## [1.8.0]
 

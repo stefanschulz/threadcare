@@ -88,4 +88,110 @@ final class LedgerTest extends TestCase
         $ledger->update(2000 + 31 * 86400);
         self::assertSame([], $ledger->records());
     }
+
+    /** The connector lists WordPress twice: with the update within its branch and with the newest release. */
+    public function testWordPressItselfIsOneFindingWithTheSmallestUpdateThatEndsIt(): void
+    {
+        [$directory, $sites, $source, $read] = $this->wordPress('6.8-6.8.1');
+        $ledger = new Ledger($directory, $sites, [$source]);
+
+        $read('a', null, '6.9', 100);
+        $ledger->update(1000);
+
+        self::assertCount(1, $ledger->records());
+        self::assertSame(['WordPress', 'wordpress-major', '6.9', true], [$ledger->records()[0]['name'], $ledger->records()[0]['component'], $ledger->records()[0]['offered'], $ledger->records()[0]['fixed']]);
+        self::assertSame(['wordpress-major' => '6.9'], $ledger->fixes('a'));
+        self::assertSame(['a' => 1], $ledger->counts());
+        $html = (new VulnerabilityPage($directory, $ledger, [$source], $sites, new Request(), 'token'))->render(1_800_000_000, '');
+        self::assertStringContainsString('update ready: 6.9', $html);
+        self::assertStringNotContainsString('no update offered', $html);
+
+        // then the branch gets a release that ends it too: the smaller step, the same finding
+        $ledger->told($ledger->records());
+        $read('a', '6.8.2', '6.9', 200);
+        $ledger->update(2000);
+
+        self::assertCount(1, $ledger->records());
+        self::assertSame(['wordpress' => '6.8.2'], $ledger->fixes('a'));
+        self::assertSame(1000, $ledger->records()[0]['first']);
+        self::assertTrue($ledger->records()[0]['told'] ?? false);
+        self::assertNull($ledger->records()[0]['gone']);
+
+        // another site where only the new release ends it stands in the same row of the list
+        $read('b', null, '6.9', 300);
+        $ledger->update(3000);
+        $html = (new VulnerabilityPage($directory, $ledger, [$source], $sites, new Request(), 'token'))->render(1_800_000_000, '');
+        self::assertSame(1, substr_count($html, '<strong>WordPress</strong>'));
+    }
+
+    public function testTheTwoCoreFindingsKeptBeforeBecomeOneAndNothingIsSaidToBeGone(): void
+    {
+        [$directory, $sites, $source, $read] = $this->wordPress('6.8-6.8.1');
+        $read('a', null, '6.9', 100);
+        $old = static fn (string $component, bool $hidden, int $first): array => [
+            'site' => 'a', 'finding' => 'CVE-2026-2', 'component' => $component, 'name' => 'WordPress', 'installed' => '6.8.1', 'offered' => null,
+            'versions' => '6.8-6.8.1', 'score' => 7.5, 'title' => 'Core flaw', 'links' => [], 'sure' => true, 'fixed' => false,
+            'first' => $first, 'published' => 1, 'gone' => null, 'hidden' => $hidden, 'told' => true,
+        ];
+        file_put_contents("$directory/security.json", json_encode(['records' => [$old('wordpress', false, 700), $old('wordpress-major', true, 800)]]));
+        $ledger = new Ledger($directory, $sites, [$source]);
+
+        $ledger->update(1000);
+
+        self::assertCount(1, $ledger->records());
+        $record = $ledger->records()[0];
+        self::assertSame([null, true, 700, true], [$record['gone'], $record['hidden'], $record['first'], $record['told'] ?? false]);
+    }
+
+    /**
+     * Sites with WordPress 6.8.1 and a source that knows one vulnerability of it.
+     *
+     * @return array{string, SiteStore, Source, \Closure(string, ?string, ?string, int): void} the last one reads a site with what it offers
+     */
+    private function wordPress(string $versions): array
+    {
+        $directory = $this->tempDirectory();
+        $sites = new SiteStore($directory);
+        $source = new class ($versions) implements Source {
+            public function __construct(private readonly string $versions)
+            {
+            }
+
+            public function key(): string
+            {
+                return 'test';
+            }
+
+            public function name(): string
+            {
+                return 'Test source';
+            }
+
+            public function pause(): int
+            {
+                return 0;
+            }
+
+            public function system(): string
+            {
+                return 'wordpress';
+            }
+
+            public function page(int $page, ?int $since): array
+            {
+                return ['entries' => [new Entry('A', 'CVE-2026-2', [['vendor' => 'WordPress Foundation', 'name' => 'WordPress', 'versions' => $this->versions]], 7.5, 1, 1, 'Core flaw', 'https://example.org/A')], 'more' => false];
+            }
+        };
+        (new Vulnerabilities($directory, [$source]))->refresh(1_800_000_000, 5);
+        $read = static function (string $id, ?string $minor, ?string $major, int $at) use ($sites): void {
+            $sites->save(new Site($id, "Site $id", "https://$id.example/?threadcare=1", str_repeat('c', 64)));
+            $components = [new Component('core', 'wordpress', 'WordPress', '6.8.1', $minor, true)];
+            if ($major !== null) {
+                $components[] = new Component('core', 'wordpress-major', 'WordPress (new release)', '6.8.1', $major, true);
+            }
+            $sites->saveReading($id, new Reading($at, null, '', $at, new Inventory('1.0.0', 'wordpress', '6.8.1', '8.4.0', -1, 0, $components, null, [])));
+        };
+
+        return [$directory, $sites, $source, $read];
+    }
 }
