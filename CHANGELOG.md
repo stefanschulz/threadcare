@@ -17,6 +17,7 @@
 - Ticking off a failed update is no longer undone by the failure mail: sending can take many seconds, and the mail then saved the run as it was before.
 - Two starts of the same site at the same moment, by a double click or by hand while the rules start, no longer make two runs.
 - A vulnerability of WordPress itself is listed and mailed once, with the smallest update that ends it. It stood twice, one of them saying that no update is offered.
+- Choosing no source of vulnerabilities no longer moves the open findings to *No longer there*. They stay and count, and say on what day the sources were last read.
 
 ## [1.8.0]
 

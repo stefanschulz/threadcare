@@ -148,6 +148,9 @@ final class Notifier
         }
         $lines = [];
         $known = $this->ledger?->counts() ?? [];
+        // counted from what was read last, where no source is chosen any more
+        $frozen = $this->ledger?->frozenAt();
+        $asOf = $frozen ? ' (as of ' . gmdate('Y-m-d', $frozen) . ')' : '';
         $updates = 0;
         $unread = 0;
         $installed = 0;
@@ -156,7 +159,7 @@ final class Notifier
             $done = $this->done($site, $since);
             $installed += $done['count'];
             $vulnerable = $known[$site->id] ?? 0;
-            $lines[] = $this->line($site, $reading, $now) . ($vulnerable === 0 ? '' : ', ' . ($vulnerable === 1 ? '1 known vulnerability' : "$vulnerable known vulnerabilities")) . $done['text'];
+            $lines[] = $this->line($site, $reading, $now) . ($vulnerable === 0 ? '' : ', ' . ($vulnerable === 1 ? '1 known vulnerability' : "$vulnerable known vulnerabilities") . $asOf) . $done['text'];
             if ($reading->state($now) !== SiteState::Fresh) {
                 $unread++;
             } elseif (Pending::summary($reading, $now) !== 'up to date') {

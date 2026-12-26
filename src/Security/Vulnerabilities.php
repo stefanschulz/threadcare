@@ -60,6 +60,20 @@ final class Vulnerabilities
         return $sources;
     }
 
+    /** When any source, chosen or not, was last read through; 0 if never. */
+    public static function lastRead(string $data): int
+    {
+        $last = 0;
+        foreach (glob("$data/vulnerabilities/*.json") ?: [] as $file) {
+            $state = json_decode((string) file_get_contents($file), true);
+            if (is_array($state) && is_int($state['readAt'] ?? null)) {
+                $last = max($last, $state['readAt']);
+            }
+        }
+
+        return $last;
+    }
+
     /**
      * Asks the sources that are due, as long as there is time.
      *

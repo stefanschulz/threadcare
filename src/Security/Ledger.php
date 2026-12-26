@@ -56,6 +56,16 @@ final class Ledger
         return array_all($this->sources, fn (Source $one): bool => array_any($this->sources, static fn (Source $source): bool => $source->system() === $one->system() && $vulnerabilities->readAt($source) > 0));
     }
 
+    /**
+     * With no source chosen nothing is looked up, and what is known stays as it was.
+     *
+     * @return int|null then when the sources were last read, 0 if never; null while one is chosen
+     */
+    public function frozenAt(): ?int
+    {
+        return $this->sources === [] ? Vulnerabilities::lastRead($this->directory) : null;
+    }
+
     /** @return array<string, string> for a site: component id => the offered version that ends a known vulnerability */
     public function fixes(string $site): array
     {
@@ -113,9 +123,10 @@ final class Ledger
             return;
         }
         $affected = (new Matcher($vulnerabilities))->match($inventories);
-        // while a newly chosen source is being read, what it does not show yet is not gone
-        $complete = $this->complete();
-        $this->change(function (array $stored) use ($affected, $inventories, $read, $stamp, $now, $complete): array {
+        // while a newly chosen source is being read, what it does not show yet is not gone; with none chosen, nothing is
+        $frozen = $this->sources === [];
+        $complete = !$frozen && $this->complete();
+        $this->change(function (array $stored) use ($affected, $inventories, $read, $stamp, $now, $complete, $frozen): array {
             $before = [];
             foreach ($this->records() as $record) {
                 $key = self::key($record);
@@ -147,7 +158,7 @@ final class Ledger
                 if ($complete && isset($inventories[$record['site']])) {
                     $record['gone'] ??= $now;
                 }
-                if ($record['gone'] === null || $now - $record['gone'] < self::KEPT) {
+                if ($record['gone'] === null || $frozen || $now - $record['gone'] < self::KEPT) {
                     $records[$key] = $record;
                 }
             }

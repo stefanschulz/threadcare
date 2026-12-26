@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThreadCare\Tests\Unit\Security;
 
 use PHPUnit\Framework\TestCase;
+use ThreadCare\Mail\Notifier;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Security\Entry;
@@ -15,6 +16,8 @@ use ThreadCare\Site\Reading;
 use ThreadCare\Site\Site;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Tests\Support\TempDirectory;
+use ThreadCare\Update\PhpReleases;
+use ThreadCare\Web\Overview;
 use ThreadCare\Web\Request;
 use ThreadCare\Web\VulnerabilityPage;
 
@@ -143,10 +146,45 @@ final class LedgerTest extends TestCase
         self::assertSame([null, true, 700, true], [$record['gone'], $record['hidden'], $record['first'], $record['told'] ?? false]);
     }
 
+    public function testWithNoSourceChosenWhatIsKnownStaysAsItWasAndSaysSince(): void
+    {
+        [$directory, $sites, $source, $read] = $this->wordPress('6.8-6.8.1');
+        $read('a', null, '6.9', 100);
+        $read('b', null, '6.9', 100);
+        $ledger = new Ledger($directory, $sites, [$source]);
+        $ledger->update(1000);
+        $known = $ledger->records();
+        self::assertNull($ledger->frozenAt());
+
+        // nothing is chosen any more, one site is removed, and weeks go by with the other one read
+        $without = new Ledger($directory, $sites, []);
+        $sites->remove('b');
+        $read('a', null, null, 200, '6.9');
+        $without->update(2000);
+        $without->update(2000 + 40 * 86400);
+
+        self::assertSame([$known[0]], $without->records());
+        self::assertSame(['a' => 1], $without->counts());
+        self::assertSame(1_800_000_000, $without->frozenAt());
+        $page = new VulnerabilityPage($directory, $without, [], $sites, new Request(), 'token');
+        self::assertStringContainsString('What is listed stands as on 2027-01-15', $page->render(1_800_000_000, ''));
+        $site = $sites->find('a');
+        self::assertNotNull($site);
+        $tile = (new Overview($sites, new PhpReleases($directory), 'token', vulnerable: $without->counts(), ledger: $without))->detail($site, 200);
+        self::assertStringContainsString('1 known vulnerability, as of 2027-01-15', $tile);
+        [, $summary] = (new Notifier($directory, $sites, Notifier::mailer(...), null, $without))->summary(200);
+        self::assertStringContainsString('1 known vulnerability (as of 2027-01-15)', $summary);
+
+        // chosen again, it goes on with what is installed now
+        $ledger->update(3000);
+        self::assertSame([], $ledger->counts());
+        self::assertSame(3000, $ledger->records()[0]['gone']);
+    }
+
     /**
      * Sites with WordPress 6.8.1 and a source that knows one vulnerability of it.
      *
-     * @return array{string, SiteStore, Source, \Closure(string, ?string, ?string, int): void} the last one reads a site with what it offers
+     * @return array{string, SiteStore, Source, \Closure(string, ?string, ?string, int, string=): void} the last one reads a site with what it offers
      */
     private function wordPress(string $versions): array
     {
@@ -183,13 +221,13 @@ final class LedgerTest extends TestCase
             }
         };
         (new Vulnerabilities($directory, [$source]))->refresh(1_800_000_000, 5);
-        $read = static function (string $id, ?string $minor, ?string $major, int $at) use ($sites): void {
+        $read = static function (string $id, ?string $minor, ?string $major, int $at, string $installed = '6.8.1') use ($sites): void {
             $sites->save(new Site($id, "Site $id", "https://$id.example/?threadcare=1", str_repeat('c', 64)));
-            $components = [new Component('core', 'wordpress', 'WordPress', '6.8.1', $minor, true)];
+            $components = [new Component('core', 'wordpress', 'WordPress', $installed, $minor, true)];
             if ($major !== null) {
-                $components[] = new Component('core', 'wordpress-major', 'WordPress (new release)', '6.8.1', $major, true);
+                $components[] = new Component('core', 'wordpress-major', 'WordPress (new release)', $installed, $major, true);
             }
-            $sites->saveReading($id, new Reading($at, null, '', $at, new Inventory('1.0.0', 'wordpress', '6.8.1', '8.4.0', -1, 0, $components, null, [])));
+            $sites->saveReading($id, new Reading($at, null, '', $at, new Inventory('1.0.0', 'wordpress', $installed, '8.4.0', -1, 0, $components, null, [])));
         };
 
         return [$directory, $sites, $source, $read];

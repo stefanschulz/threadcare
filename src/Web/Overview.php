@@ -250,7 +250,8 @@ final class Overview
         }
 
         if ($known > 0) {
-            $body .= '<p class="note problem"><a href="?page=vulnerabilities">' . $known . ($known === 1 ? ' known vulnerability' : ' known vulnerabilities') . '</a></p>';
+            $frozen = $this->ledger?->frozenAt();
+            $body .= '<p class="note problem"><a href="?page=vulnerabilities">' . $known . ($known === 1 ? ' known vulnerability' : ' known vulnerabilities') . ($frozen ? ', as of ' . gmdate('Y-m-d', $frozen) : '') . '</a></p>';
         }
 
         $connector = $inventory === null ? '' : Connectors::installed($inventory);
