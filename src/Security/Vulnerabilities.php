@@ -16,6 +16,8 @@ final class Vulnerabilities
 {
     private const AGE = 6 * 3600;
     private const RETRY = 3600;
+    /** in the middle of a read: the source now and then does not answer a page, and a first read has well over a hundred */
+    private const RETRY_GOING = 300;
     /** pages of one source in one call */
     private const PAGES = 10;
 
@@ -44,7 +46,7 @@ final class Vulnerabilities
         $due = [];
         foreach ($this->sources as $source) {
             $state = $this->state($source);
-            if ($now - $state['failedAt'] >= self::RETRY && ($state['startedAt'] > 0 || $now - $state['readAt'] >= self::AGE)) {
+            if ($now - $state['failedAt'] >= ($state['startedAt'] > 0 ? self::RETRY_GOING : self::RETRY) && ($state['startedAt'] > 0 || $now - $state['readAt'] >= self::AGE)) {
                 $due[] = [$state['triedAt'], $source];
             }
         }

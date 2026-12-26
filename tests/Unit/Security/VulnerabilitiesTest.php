@@ -51,8 +51,8 @@ final class VulnerabilitiesTest extends TestCase
 
         $source->pages[1] = [self::entry('B', 'CVE-2')];
         $vulnerabilities->refresh(self::NOW + 60, 5);
-        self::assertCount(2, $source->asked, 'not before an hour has passed');
-        $vulnerabilities->refresh(self::NOW + 3600, 5);
+        self::assertCount(2, $source->asked, 'not at once');
+        $vulnerabilities->refresh(self::NOW + 300, 5);
         self::assertSame([1, null], $source->asked[2]);
         self::assertSame(self::NOW, $vulnerabilities->readAt($source), 'as old as the start of the read');
         self::assertCount(2, $vulnerabilities->findings('joomla', self::all()));

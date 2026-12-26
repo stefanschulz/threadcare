@@ -1,6 +1,6 @@
 # Stage 8: security updates
 
-Status: planned (2026-12-26), not started. The decisions of section 8 are taken.
+Status: built (2026-12-26), all six packages; not yet tried on a real site. The decisions of section 8 are taken.
 
 ThreadCare shows the known vulnerabilities of what is installed on the sites, and a security update need not wait as long as any other.
 
@@ -89,6 +89,8 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 **Package 4:** `Ledger` keeps the findings of the sites in `data/security.json` (since when, over, set aside) and matches again only when a reading or a source has changed; `VulnerabilityPage` is the page *Security* (`?page=vulnerabilities`) and the list below the tiles. A finding that is over stays listed for 30 days. A tile with findings says *Vulnerable* where it would have said *Up to date*.
 
 **Package 5:** `Notifier` sends the mail of 6.3 once every source has been read through, and notes on each finding what it told. `Rules::securityNow` lets `Planner` take an update that ends a known vulnerability without the waiting days; the window, the day's pause after a run, the backup and the choice of kinds hold as before. The mail goes out with the next call of the cron address after the finding appears.
+
+**Package 6:** `tests/stack/security-test.sh` walks the whole way on the test sites, with a stand-in plugin instead of a vulnerable one. It showed that the EUVD now and then does not answer a page (about one in 25), so that a first read of over a hundred pages is stopped several times: in the middle of a read it is asked again after 5 minutes, not after an hour. The first read then takes about an hour with a cron call every few minutes, or longer with rarer calls. The connectors and the protocol are unchanged.
 
 ## 7. Risks
 
