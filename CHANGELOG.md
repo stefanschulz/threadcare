@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.7.1]
+
+It can be seen where the sources of known vulnerabilities stand.
+
 ### Changes
 
 - The page *Security* says for each source when it was last read, or how far a first or monthly read is.
