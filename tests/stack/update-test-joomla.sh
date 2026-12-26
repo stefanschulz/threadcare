@@ -27,13 +27,14 @@ for pair in "joomla5 8710" "joomla6 8711" "joomlafloor 8712"; do
     dc cp tests/stack/fixtures/joomla-dummies.php "$service:/tmp/dummies.php" >/dev/null 2>&1
     dc exec -T "$service" chmod a+r /tmp/dummies.php </dev/null
     site php /tmp/dummies.php "$port"
-    for name in tcpatch tcmajor tcbroken tctemplate; do
+    for name in tcpatch tcmajor tcbroken tctemplate tckey; do
         site php /var/www/html/cli/joomla.php extension:install --path="/tmp/$name.zip" >/dev/null
     done
     # forget what was looked up, so that the search is made again now
     site php -r 'require "/var/www/html/configuration.php"; $c = new JConfig(); $d = new mysqli($c->host, $c->user, $c->password, $c->db);
         $d->query("DELETE FROM {$c->dbprefix}updates WHERE element LIKE \x27tc%\x27");
-        $d->query("UPDATE {$c->dbprefix}update_sites SET last_check_timestamp = 0 WHERE name LIKE \x27tc%\x27");'
+        $d->query("UPDATE {$c->dbprefix}update_sites SET last_check_timestamp = 0 WHERE name LIKE \x27tc%\x27");
+        $d->query("UPDATE {$c->dbprefix}update_sites SET extra_query = \x27\x27 WHERE name = \x27tckey\x27");'
 
     patch=(extension plugin:content:tcpatch:0 1.0.0 1.0.1)
     major=(extension plugin:content:tcmajor:0 1.0.0 2.0.0)
@@ -41,6 +42,13 @@ for pair in "joomla5 8710" "joomla6 8711" "joomlafloor 8712"; do
     template=(theme template::tctemplate:0 1.0.0 1.0.1)
 
     setting report
+    # tckey takes a download key; what the inventory says about it, as JSON
+    keyed() { probe inventory | grep -o '{"kind":"extension","id":"plugin:content:tckey:0"[^}]*}' || true; }
+    expect 'the site can be read while updates are offered' '"components"' "$(probe inventory)"
+    expect 'an extension without its download key is marked' '"obtainable":false' "$(keyed)"
+    site php -r 'require "/var/www/html/configuration.php"; $c = new JConfig(); $d = new mysqli($c->host, $c->user, $c->password, $c->db);
+        $d->query("UPDATE {$c->dbprefix}update_sites SET extra_query = \x27dlid=abc\x27 WHERE name = \x27tckey\x27");'
+    expect 'and with a key it is not' '"offered":"1.0.1","enabled":false}' "$(keyed)"
     expect 'the inventory says the setting' '"allows":"report"' "$(probe inventory)"
     expect 'report only refuses' '"state":"refused"' "$(probe update "$(id a)" "${patch[@]}")"
 

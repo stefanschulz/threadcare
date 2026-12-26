@@ -54,7 +54,7 @@ Joomla queues `COM_INSTALLER_PACKAGE_DOWNLOAD_FAILED` with the address filled in
 1. **The flag.** Protocol, store, lists and counts, command line; unit tests, with an inventory from an older connector.
 2. **Runs.** Planner, choice by hand, runner; unit tests.
 3. **WordPress connector.** The flag; a stack test with the plugin of spike 4 without a package.
-4. **Joomla connector.** The flag, and 3.3; stack tests with the extension of spike 4, without a key, with a key, and with the site in German.
+4. **Joomla connector.** The flag, and 3.3; stack tests with the extension of spike 4, without a key, with a key, and with the site in German. It was tried on Joomla 6 only, and on Joomla 5, which asks for another kind of object in that check, the connector failed (0.4.1 and 0.4.2); `tests/stack/update-test-joomla.sh` has the two cases on every Joomla version since 0.4.3.
 5. **Proof and documentation.** WEB.md, CONNECTOR.md, CHANGELOG.md, AGENTS.md; a try on a real site.
 
 Both connectors get a new version and have to reach the sites by their own update.

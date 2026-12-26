@@ -23,6 +23,8 @@ $dummies = [
     'tcmajor' => ['plugin', '2.0.0', true],
     'tcbroken' => ['plugin', '1.0.1', false],
     'tctemplate' => ['template', '1.0.1', true],
+    // takes a download key, as a paid extension does
+    'tckey' => ['plugin', '1.0.1', true],
 ];
 foreach ($dummies as $name => [$type, $offered, $there]) {
     $files = static function (string $version) use ($name, $type, $url): array {
@@ -36,9 +38,11 @@ foreach ($dummies as $name => [$type, $offered, $there]) {
             ];
         }
 
+        $dlid = $name === 'tckey' ? '<dlid prefix="dlid=" suffix=""/>' : '';
+
         return [
             "$name.xml" => "$head<extension type=\"plugin\" group=\"content\" method=\"upgrade\"><name>plg_content_$name</name>"
-                . "<version>$version</version><files><filename plugin=\"$name\">$name.php</filename></files>$server</extension>",
+                . "<version>$version</version><files><filename plugin=\"$name\">$name.php</filename></files>$dlid$server</extension>",
             "$name.php" => "<?php\n\\defined('_JEXEC') or die;\n",
         ];
     };

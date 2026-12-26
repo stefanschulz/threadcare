@@ -7,6 +7,7 @@ namespace ThreadCare\Joomla\Inventory;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Extension\ExtensionHelper;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Object\CMSObject;
 use Joomla\Component\Installer\Administrator\Helper\InstallerHelper;
 use Joomla\Database\DatabaseInterface;
 use ThreadCare\Protocol\Allows;
@@ -16,7 +17,7 @@ use ThreadCare\Protocol\Inventory;
 /** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
 final class Collector
 {
-    private const VERSION = '0.4.2';
+    private const VERSION = '0.4.3';
     /** Seconds for which the result of the last search for updates is good enough. */
     private const CACHE = 3600;
 
@@ -100,7 +101,8 @@ final class Collector
     private function obtainable(object $extension, string $extraQuery): bool
     {
         $extension->extra_query = $extraQuery;
-        $key = InstallerHelper::getDownloadKey($extension);
+        // Joomla 5 asks for a CMSObject here, Joomla 6 for a stdClass; a CMSObject is both
+        $key = InstallerHelper::getDownloadKey(class_exists(CMSObject::class) ? new CMSObject($extension) : $extension);
 
         return !$key['supported'] || $key['valid'];
     }
