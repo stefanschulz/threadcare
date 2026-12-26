@@ -8,8 +8,9 @@ use Closure;
 use RuntimeException;
 
 /**
- * The known vulnerabilities ThreadCare keeps in data/vulnerabilities/. A source is read in full once, over as many calls as
- * that takes, and after that only what changed. What was fetched stays while a source does not answer. A source can know
+ * The known vulnerabilities ThreadCare keeps in data/vulnerabilities/. A source is read in full at first, over as many calls
+ * as that takes, then only what changed, and in full again once a month: what a source has withdrawn is not among the
+ * changes. What was fetched stays while a source does not answer. A source can know
  * tens of thousands, so its entries are a line each and are never all in memory.
  */
 final class Vulnerabilities
@@ -18,6 +19,9 @@ final class Vulnerabilities
     private const RETRY = 3600;
     /** in the middle of a read: the source now and then does not answer a page, and a first read has well over a hundred */
     private const RETRY_GOING = 300;
+    private const FULL_AGE = 30 * 86400;
+    /** a full read that misses more than this share of what is kept is not believed, and removes nothing */
+    private const MOST_GONE = 0.1;
     /** pages of one source in one call */
     private const PAGES = 10;
 
@@ -66,8 +70,13 @@ final class Vulnerabilities
         $entries = [];
         if ($state['startedAt'] === 0) {
             // a day of overlap: the source filters by date, not by time
-            $state = ['startedAt' => $now, 'since' => $state['readAt'] > 0 ? $state['readAt'] - 86400 : null, 'page' => 0] + $state;
+            $full = $state['readAt'] === 0 || $now - $state['fullAt'] >= self::FULL_AGE;
+            $state = ['startedAt' => $now, 'since' => $full ? null : $state['readAt'] - 86400, 'page' => 0] + $state;
+            $this->forgetSeen($source);
         }
+        $full = $state['since'] === null;
+        $seen = [];
+        $keep = null;
         $state = ['triedAt' => $now] + $state;
         for ($n = 0; $n < self::PAGES && ($this->clock)() < $end; $n++) {
             $page = $source->page($state['page'], $state['since']);
@@ -77,14 +86,41 @@ final class Vulnerabilities
             }
             foreach ($page['entries'] as $entry) {
                 $entries[$entry->id] = $entry;
+                $seen[] = $entry->id;
             }
             $state = ['page' => $state['page'] + 1, 'failedAt' => 0] + $state;
             if (!$page['more']) {
+                if ($full) {
+                    $keep = array_fill_keys([...$this->seen($source), ...$seen], true);
+                    $state = ['fullAt' => $state['startedAt']] + $state;
+                }
                 $state = ['readAt' => $state['startedAt'], 'startedAt' => 0, 'since' => null, 'page' => 0] + $state;
                 break;
             }
         }
-        $this->write($source, $state, $entries);
+        $this->write($source, $state, $entries, $keep);
+        if ($keep !== null) {
+            $this->forgetSeen($source);
+        } elseif ($full && $seen !== []) {
+            // what a full read has come across, so that its end knows what is missing
+            file_put_contents($this->file($source, 'seen'), implode("\n", $seen) . "\n", FILE_APPEND | LOCK_EX);
+        }
+    }
+
+    /** @return list<string> */
+    private function seen(Source $source): array
+    {
+        $file = $this->file($source, 'seen');
+
+        return is_file($file) ? (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
+    }
+
+    private function forgetSeen(Source $source): void
+    {
+        $file = $this->file($source, 'seen');
+        if (is_file($file)) {
+            unlink($file);
+        }
     }
 
     /** Changes when what is kept changes. */
@@ -159,7 +195,7 @@ final class Vulnerabilities
         }
     }
 
-    /** @return array{readAt: int, triedAt: int, failedAt: int, startedAt: int, since: int|null, page: int} */
+    /** @return array{readAt: int, fullAt: int, triedAt: int, failedAt: int, startedAt: int, since: int|null, page: int} */
     private function state(Source $source): array
     {
         $file = $this->file($source, 'json');
@@ -168,6 +204,7 @@ final class Vulnerabilities
 
         return [
             'readAt' => $int('readAt'),
+            'fullAt' => $int('fullAt'),
             'triedAt' => $int('triedAt'),
             'failedAt' => $int('failedAt'),
             'startedAt' => $int('startedAt'),
@@ -178,20 +215,31 @@ final class Vulnerabilities
 
     /**
      * @param array<string, mixed> $state
-     * @param array<string, Entry> $new   replace what is kept under the same id
+     * @param array<string, Entry>     $new  replace what is kept under the same id
+     * @param array<string, true>|null $keep after a full read: the ids the source still has
      */
-    private function write(Source $source, array $state, array $new): void
+    private function write(Source $source, array $state, array $new, ?array $keep): void
     {
         $file = $this->file($source, 'jsonl');
         if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0o700, true) && !is_dir(dirname($file))) {
             throw new RuntimeException('Cannot create the directory of the vulnerabilities.');
         }
-        if ($new !== []) {
+        if ($keep !== null) {
+            $kept = $gone = 0;
+            foreach ($this->lines($source) as $line) {
+                $kept++;
+                $gone += preg_match('/^\{"id":"([^"]+)"/', $line, $m) === 1 && !isset($keep[$m[1]]) ? 1 : 0;
+            }
+            if ($gone === 0 || $gone > $kept * self::MOST_GONE) {
+                $keep = null;
+            }
+        }
+        if ($new !== [] || $keep !== null) {
             // replaced in one step, so that nobody reads half a file
             $out = fopen("$file.new", 'w') ?: throw new RuntimeException('Cannot write the vulnerabilities.');
             foreach ($this->lines($source) as $line) {
                 // every line begins with its id
-                if (preg_match('/^\{"id":"([^"]+)"/', $line, $m) === 1 && !isset($new[$m[1]])) {
+                if (preg_match('/^\{"id":"([^"]+)"/', $line, $m) === 1 && !isset($new[$m[1]]) && ($keep === null || isset($keep[$m[1]]))) {
                     fwrite($out, $line);
                 }
             }

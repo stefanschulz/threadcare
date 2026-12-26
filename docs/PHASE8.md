@@ -92,6 +92,8 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 
 **Package 6:** `tests/stack/security-test.sh` walks the whole way on the test sites, with a stand-in plugin instead of a vulnerable one. It showed that the EUVD now and then does not answer a page (about one in 25), so that a first read of over a hundred pages is stopped several times: in the middle of a read it is asked again after 5 minutes, not after an hour. The first read then takes about an hour with a cron call every few minutes, or longer with rarer calls. The connectors and the protocol are unchanged.
 
+**Added after package 6:** what a source withdraws is not among its changes. So once every 30 days a source is read in full again, and what it no longer has is removed. A read that is broken off removes nothing, and one that misses more than a tenth of what is kept is taken as the source's fault. That is some 145 requests a month; the EUVD offered no list of ids alone.
+
 ## 7. Risks
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.

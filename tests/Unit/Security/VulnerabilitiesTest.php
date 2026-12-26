@@ -58,6 +58,35 @@ final class VulnerabilitiesTest extends TestCase
         self::assertCount(2, $vulnerabilities->findings('joomla', self::all()));
     }
 
+    public function testAFullReadOnceAMonthRemovesWhatTheSourceHasWithdrawn(): void
+    {
+        $many = array_map(static fn (int $n): Entry => self::entry("E$n", "CVE-$n"), range(1, 30));
+        $source = new ListSource('one', [$many]);
+        $vulnerabilities = new Vulnerabilities($this->tempDirectory(), [$source]);
+        $vulnerabilities->refresh(self::NOW, 5);
+        $month = self::NOW + 30 * 86400;
+
+        // one is withdrawn: a read of the changes does not show that
+        $source->pages = [array_slice($many, 1, 14), array_slice($many, 15)];
+        $vulnerabilities->refresh($month - 7 * 3600, 5);
+        self::assertCount(30, $vulnerabilities->findings('joomla', self::all()));
+
+        // a full read that is broken off removes nothing
+        $source->pages = [array_slice($many, 1, 14), null];
+        $vulnerabilities->refresh($month, 5);
+        self::assertCount(30, $vulnerabilities->findings('joomla', self::all()));
+
+        $source->pages[1] = array_slice($many, 15);
+        $vulnerabilities->refresh($month + 300, 5);
+        self::assertSame([1, null], $source->asked[count($source->asked) - 1]);
+        self::assertCount(29, $vulnerabilities->findings('joomla', self::all()));
+
+        // most of it missing is taken as the source's fault
+        $source->pages = [[$many[1]]];
+        $vulnerabilities->refresh($month + 31 * 86400, 5);
+        self::assertCount(29, $vulnerabilities->findings('joomla', self::all()));
+    }
+
     public function testSeveralSourcesGiveOneFindingForOneCveAndNameThemselves(): void
     {
         $one = new ListSource('one', [[self::entry('A', 'CVE-1', 5.0), self::entry('C', null)]]);
