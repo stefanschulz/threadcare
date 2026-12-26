@@ -41,7 +41,7 @@ final class Tick
         $activity = new ActivityLog($this->data . '/activity.log');
         $round = new Round($store, $this->transport, static fn (): float => microtime(true), $activity);
         $runs = new RunStore($this->data);
-        $ledger = new Ledger($this->data, $store, Vulnerabilities::sources());
+        $ledger = new Ledger($this->data, $store, Vulnerabilities::sources($this->data));
         $notifier = new Notifier($this->data, $store, Notifier::mailer(...), $runs, $ledger);
         // updates nobody is watching; a step may take longer than a reading
         $slow = ($this->transport)(max(30, $budget));
@@ -74,7 +74,7 @@ final class Tick
         // the known vulnerabilities, with what is left; a first read goes on over many calls
         $remaining = $budget - (microtime(true) - $start);
         if ($remaining >= $budget / 2) {
-            foreach ((new Vulnerabilities($this->data, Vulnerabilities::sources()))->refresh(time(), min(20.0, $remaining / 2)) as $event) {
+            foreach ((new Vulnerabilities($this->data, Vulnerabilities::sources($this->data)))->refresh(time(), min(20.0, $remaining / 2)) as $event) {
                 $activity->record($event['event'], '-', '', $event['data']);
             }
             $ledger->update(time());

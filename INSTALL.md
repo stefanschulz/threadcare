@@ -4,7 +4,7 @@ ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a
 
 ## What you need
 
-- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring`, `openssl` and `zlib`, reachable by HTTPS. Outgoing connections to your sites must be allowed; to www.php.net too, if you want the hints about newer PHP versions, and to euvdservices.enisa.europa.eu for the known vulnerabilities.
+- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring`, `openssl` and `zlib`, reachable by HTTPS. Outgoing connections to your sites must be allowed; to www.php.net too, if you want the hints about newer PHP versions, and to euvdservices.enisa.europa.eu (and services.nvd.nist.gov, if chosen) for the known vulnerabilities.
 - Something that calls one address every few minutes: a cron job of the host or a cron service.
 - Sites with Joomla 5 or 6 on PHP 8.1 or newer, or WordPress 6.0 or newer on PHP 7.4 or newer.
 

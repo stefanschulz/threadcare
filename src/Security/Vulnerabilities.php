@@ -29,20 +29,35 @@ final class Vulnerabilities
 
     /** @var Closure(): float */
     private readonly Closure $clock;
+    /** @var Closure(float): void */
+    private readonly Closure $sleep;
+    /** @var array<class-string<Source>, float> when a service that wants a pause was asked last */
+    private array $asked = [];
 
     /**
      * @param list<Source>              $sources
      * @param (Closure(): float)|null   $clock
+     * @param (Closure(float): void)|null $sleep
      */
-    public function __construct(private readonly string $directory, private readonly array $sources, ?Closure $clock = null)
+    public function __construct(private readonly string $directory, private readonly array $sources, ?Closure $clock = null, ?Closure $sleep = null)
     {
         $this->clock = $clock ?? static fn (): float => microtime(true);
+        $this->sleep = $sleep ?? static function (float $seconds): void {
+            usleep((int) ($seconds * 1e6));
+        };
     }
 
-    /** @return list<Source> the sources used unless others are chosen */
-    public static function sources(): array
+    /** @return list<Source> those of the services chosen for the instance with this data directory */
+    public static function sources(string $data): array
     {
-        return [new EuvdSource('Joomla', 'joomla'), new EuvdSource('Wordfence', 'wordpress')];
+        $sources = [];
+        foreach (SourceChoice::load($data) as $service) {
+            array_push($sources, ...($service === 'nvd'
+                ? [new NvdSource('Joomla', 'security@joomla.org', 'joomla'), new NvdSource('Wordfence', 'security@wordfence.com', 'wordpress')]
+                : [new EuvdSource('Joomla', 'joomla'), new EuvdSource('Wordfence', 'wordpress')]));
+        }
+
+        return $sources;
     }
 
     /**
@@ -110,6 +125,16 @@ final class Vulnerabilities
         $keep = null;
         $state = ['triedAt' => $now] + $state;
         for ($n = 0; $n < self::PAGES && ($this->clock)() < $end; $n++) {
+            if ($source->pause() > 0) {
+                $wait = ($this->asked[$source::class] ?? -1e12) + $source->pause() - ($this->clock)();
+                if ($wait > 0) {
+                    if (($this->clock)() + $wait >= $end) {
+                        break;
+                    }
+                    ($this->sleep)($wait);
+                }
+                $this->asked[$source::class] = ($this->clock)();
+            }
             $page = $source->page($state['page'], $state['since']);
             if ($page === null) {
                 $state = ['failedAt' => $now, 'downSince' => $state['downSince'] ?: $now] + $state;

@@ -102,6 +102,25 @@ final class VulnerabilitiesTest extends TestCase
         self::assertSame([], $vulnerabilities->refresh(self::NOW + 38 * 3600, 5), 'told once');
     }
 
+    public function testAServiceThatWantsAPauseIsNotAskedFaster(): void
+    {
+        $source = new ListSource('one', [[self::entry('A', 'CVE-1')], [self::entry('B', 'CVE-2')], [self::entry('C', 'CVE-3')]]);
+        $source->pause = 6;
+        $time = 0.0;
+        $waited = [];
+        $vulnerabilities = new Vulnerabilities($this->tempDirectory(), [$source], static function () use (&$time): float {
+            return $time;
+        }, static function (float $seconds) use (&$time, &$waited): void {
+            $waited[] = $seconds;
+            $time += $seconds;
+        });
+
+        $vulnerabilities->refresh(self::NOW, 10);
+
+        self::assertSame([6.0], $waited, 'the third page would not fit into the time');
+        self::assertCount(2, $source->asked);
+    }
+
     public function testSeveralSourcesGiveOneFindingForOneCveAndNameThemselves(): void
     {
         $one = new ListSource('one', [[self::entry('A', 'CVE-1', 5.0), self::entry('C', null)]]);
@@ -130,6 +149,13 @@ final class VulnerabilitiesTest extends TestCase
 
 final class ListSource implements Source
 {
+    public int $pause = 0;
+
+    public function pause(): int
+    {
+        return $this->pause;
+    }
+
     /** @var list<array{int, int|null}> */
     public array $asked = [];
 

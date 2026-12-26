@@ -212,6 +212,11 @@ final class MailTest extends TestCase implements Mailer
                 return 'Test source';
             }
 
+            public function pause(): int
+            {
+                return 0;
+            }
+
             public function system(): string
             {
                 return 'joomla';

@@ -94,6 +94,8 @@ A mail goes out at once, not with the next summary, when a finding concerns a si
 
 **Added after package 6:** what a source withdraws is not among its changes. So once every 30 days a source is read in full again, and what it no longer has is removed. A read that is broken off removes nothing, and one that misses more than a tenth of what is kept is taken as the source's fault. That is some 145 requests a month; the EUVD offered no list of ids alone.
 
+**Added later: the NVD as a second service.** *System > Vulnerabilities* chooses one or both (`data/vulnerability-sources.json`, the EUVD until changed). Without a key the NVD allows 5 requests in 30 seconds, so ThreadCare waits 6 seconds between two; pages of 500 entries keep the memory small. It carries the same records of the two issuers, with the affected versions in structured form; in a first read it gave the same entries for the Joomla core as the EUVD, and 13,135 of Wordfence's records against 13,374 there. Entries of both meet by their CVE id. While a newly chosen service is being read, no finding counts as gone. The NVD asks applications to say that they use its API without being endorsed by it.
+
 ## 7. Risks
 
 - **Wrong matches** make the marks worthless after a while. The spike measures them before anything is shown.

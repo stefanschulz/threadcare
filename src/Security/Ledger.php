@@ -52,7 +52,8 @@ final class Ledger
     {
         $vulnerabilities = new Vulnerabilities($this->directory, $this->sources);
 
-        return array_all($this->sources, static fn (Source $source): bool => $vulnerabilities->readAt($source) > 0);
+        // of several sources for a system, one that was read through is enough
+        return array_all($this->sources, fn (Source $one): bool => array_any($this->sources, static fn (Source $source): bool => $source->system() === $one->system() && $vulnerabilities->readAt($source) > 0));
     }
 
     /** @return array<string, string> for a site: component id => the offered version that ends a known vulnerability */
@@ -107,12 +108,14 @@ final class Ledger
                 $inventories[$site->id] = $reading->inventory;
             }
         }
-        $stamp = hash('sha256', (string) json_encode([$read, $vulnerabilities->stamp()]));
+        $stamp = hash('sha256', (string) json_encode([$read, $vulnerabilities->stamp(), array_map(static fn (Source $source): string => $source->key(), $this->sources)]));
         if (($this->stored()['stamp'] ?? null) === $stamp) {
             return;
         }
         $affected = (new Matcher($vulnerabilities))->match($inventories);
-        $this->change(function (array $stored) use ($affected, $inventories, $read, $stamp, $now): array {
+        // while a newly chosen source is being read, what it does not show yet is not gone
+        $complete = $this->complete();
+        $this->change(function (array $stored) use ($affected, $inventories, $read, $stamp, $now, $complete): array {
             $before = [];
             foreach ($this->records() as $record) {
                 $before["{$record['site']}|{$record['finding']}|{$record['component']}"] = $record;
@@ -130,7 +133,7 @@ final class Ledger
                     // still there, or the site is removed
                     continue;
                 }
-                if (isset($inventories[$record['site']])) {
+                if ($complete && isset($inventories[$record['site']])) {
                     $record['gone'] ??= $now;
                 }
                 if ($record['gone'] === null || $now - $record['gone'] < self::KEPT) {

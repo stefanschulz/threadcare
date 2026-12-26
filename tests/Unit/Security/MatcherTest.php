@@ -79,6 +79,11 @@ final class MatcherTest extends TestCase
                 return 'test';
             }
 
+            public function pause(): int
+            {
+                return 0;
+            }
+
             public function system(): string
             {
                 return $this->system;

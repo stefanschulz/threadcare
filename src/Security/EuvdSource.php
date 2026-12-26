@@ -36,6 +36,11 @@ final class EuvdSource implements Source
         return $this->system;
     }
 
+    public function pause(): int
+    {
+        return 0;
+    }
+
     public function page(int $page, ?int $since): ?array
     {
         $query = ['assigner' => $this->issuer, 'size' => self::SIZE, 'page' => $page] + ($since === null ? [] : ['fromUpdatedDate' => gmdate('Y-m-d', $since)]);
@@ -98,7 +103,7 @@ final class EuvdSource implements Source
     }
 
     /** The directory named most: the record of an add-on also links into the code of the plugin it extends. */
-    private static function slug(string $references): ?string
+    public static function slug(string $references): ?string
     {
         preg_match_all('#wordpress\.org/(?:plugins/)?browser/([a-z0-9_-]+)|wordpress\.org/(?:plugins|themes)/([a-z0-9_-]+)|/wordpress/(?:plugin|theme)/([a-z0-9_-]+)#', $references, $found);
         $count = array_count_values(array_filter(array_merge($found[1], $found[2], $found[3])));

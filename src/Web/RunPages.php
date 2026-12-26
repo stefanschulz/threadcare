@@ -391,7 +391,7 @@ final class RunPages
         $rows = '';
         $shown = [];
         $n = 0;
-        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site, (new Ledger($this->data, $this->store, Vulnerabilities::sources()))->fixes($site->id)) as $planned) {
+        foreach (Planner::plan($inventory, $rules, $this->store->seen($site->id), $this->store->refused($site->id), $now, $site, (new Ledger($this->data, $this->store, Vulnerabilities::sources($this->data)))->fixes($site->id)) as $planned) {
             $c = $planned->component;
             $key = "$c->kind $c->id";
             $says = match ($planned->verdict) {

@@ -291,6 +291,20 @@ final class AppTest extends TestCase implements Transport
         self::assertSame('', MailSettings::load($this->data)->password);
     }
 
+    public function testTheSourcesOfVulnerabilitiesAreChosen(): void
+    {
+        $this->logIn();
+        $page = $this->call('GET', 'system', query: ['part' => 'vulnerabilities'])->body;
+        self::assertStringContainsString('name="euvd" value="1" checked', $page);
+        self::assertStringNotContainsString('name="nvd" value="1" checked', $page);
+
+        $saved = $this->call('POST', 'system', ['csrf' => $this->csrf($page), 'nvd' => '1'], query: ['part' => 'vulnerabilities'])->body;
+
+        self::assertStringContainsString('name="nvd" value="1" checked', $saved);
+        self::assertStringNotContainsString('name="euvd" value="1" checked', $saved);
+        self::assertStringContainsString('not endorsed or certified by the NVD', $this->call('GET', 'vulnerabilities')->body);
+    }
+
     /** @return string the secret of the second factor */
     private function logIn(): string
     {

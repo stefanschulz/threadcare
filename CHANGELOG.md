@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The American *National Vulnerability Database* (NIST) can be asked for known vulnerabilities too: *System > Vulnerabilities* chooses the European one, the American one or both. The European one stays the choice until it is changed. A vulnerability both know is listed once.
+
 ## [1.7.1]
 
 It can be seen where the sources of known vulnerabilities stand.

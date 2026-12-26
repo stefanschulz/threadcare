@@ -136,6 +136,7 @@ final class App
             $request->query('part') === 'backup' => (new BackupPage(new ConnectionStore($this->data), new SiteStore($this->data), $this->transport, $request, $csrf, $updates->activity()))->handle(),
             $request->query('part') === 'security' => (new SecurityPage($this->data, $this->sessions, $request, $csrf))->handle($session, $token),
             $request->query('part') === 'activity' => (new ActivityPage($updates->activity(), $store, new TimingStore($this->data), $request, $csrf))->handle(),
+            $request->query('part') === 'vulnerabilities' => (new SourcesPage($this->data, $request, $csrf, $updates->activity()))->handle(),
             $request->query('part') === 'update' => (new UpdatePage($this->data, Home::isInstalled() ? Home::base('') : null, $request, $csrf))->handle(),
             default => (new MailPage($this->data, $this->mailer, $request, $csrf))->handle(),
         };

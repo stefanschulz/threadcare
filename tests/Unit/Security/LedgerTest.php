@@ -39,6 +39,11 @@ final class LedgerTest extends TestCase
                 return 'Test source';
             }
 
+            public function pause(): int
+            {
+                return 0;
+            }
+
             public function system(): string
             {
                 return 'joomla';

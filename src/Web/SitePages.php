@@ -152,7 +152,7 @@ final class SitePages
         if ($this->data === null) {
             return null;
         }
-        $ledger = new Ledger($this->data, $this->store, Vulnerabilities::sources());
+        $ledger = new Ledger($this->data, $this->store, Vulnerabilities::sources($this->data));
         $ledger->update(time());
 
         return $ledger;
@@ -162,7 +162,7 @@ final class SitePages
     {
         $ledger = $this->ledger();
 
-        return $ledger === null ? null : new VulnerabilityPage((string) $this->data, $ledger, Vulnerabilities::sources(), $this->store, $this->request, $this->csrf);
+        return $ledger === null ? null : new VulnerabilityPage((string) $this->data, $ledger, Vulnerabilities::sources((string) $this->data), $this->store, $this->request, $this->csrf);
     }
 
     /** A line with a button that copies it (app.js does the copying). */

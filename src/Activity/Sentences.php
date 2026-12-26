@@ -62,6 +62,7 @@ final class Sentences
             'activity.limited' => 'More than the allowed number of ' . self::value($v['of'] ?? 'events') . ' within an hour; the rest is counted, not written',
             'vulnerabilities.read' => 'Vulnerabilities read in full from ' . ($v['source'] ?? 'a source') . ': ' . ($v['entries'] ?? 0) . ' entries, ' . ($v['removed'] ?? 0) . ' removed',
             'vulnerabilities.failed' => 'No answer for a day about vulnerabilities from ' . ($v['source'] ?? 'a source'),
+            'system.sources' => 'Sources of vulnerabilities set: ' . ($v['sources'] ?? 'none'),
             default => $entry->event,
         };
     }

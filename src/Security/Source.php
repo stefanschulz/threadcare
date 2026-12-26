@@ -16,6 +16,9 @@ interface Source
     /** As it is named beside a finding. */
     public function name(): string;
 
+    /** Seconds the service wants between two requests. */
+    public function pause(): int;
+
     /** "joomla" or "wordpress". */
     public function system(): string;
 
