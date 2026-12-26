@@ -22,6 +22,8 @@ use ThreadCare\Remote\Transport;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Updating\Item;
 use ThreadCare\Updating\Run;
+use ThreadCare\Remote\ReadFailed;
+use ThreadCare\Site\SiteState;
 use ThreadCare\Updating\RunStore;
 use ThreadCare\Tests\Support\SoftwareAuthenticator;
 use ThreadCare\Tests\Support\TempDirectory;
@@ -377,6 +379,35 @@ final class AppTest extends TestCase implements Transport
         $overview = $this->call('GET', '')->body;
         self::assertStringContainsString('Update run started', $overview);
         self::assertStringNotContainsString('run=r1', $overview);
+    }
+
+    /** Success fades on the page; what went wrong has to stay, and to look like it. */
+    public function testWhatWentWrongIsNotShownAsSuccess(): void
+    {
+        $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+        $this->call('POST', 'add', ['csrf' => $csrf, 'name' => 'x', 'pairing' => $this->pairing()]);
+        $id = ['id' => 'x'];
+        $said = function (string $page, array $query, array $post) use ($csrf): string {
+            $answer = $this->call('POST', $post[0], ['csrf' => $csrf] + $post[1], query: $query);
+            self::assertSame(303, $answer->status);
+            preg_match('#<p class="notice (\w+)" role="alert">([^<]*)</p>#', $this->call('GET', $page, query: $query)->body, $notice);
+
+            return ($notice[1] ?? '') . ': ' . ($notice[2] ?? '');
+        };
+
+        self::assertSame('ok: The site was read.', $said('site', $id, ['check', []]));
+        $this->during = static function (): void {
+            throw new ReadFailed(SiteState::Unreachable, 'gone');
+        };
+        self::assertSame('error: The site could not be read.', $said('site', $id, ['check', []]));
+        self::assertStringStartsWith('error: Nothing was started. A site: ', $said('pending', [], ['startall', ['u0' => 'gone|extension x 1.0.1']]));
+        self::assertStringStartsWith('error: Not saved: ', $said('site', $id, ['edit', ['part' => 'window', 'own' => '1']]));
+        self::assertStringStartsWith('error: Not saved: ', $said('site', $id, ['edit', ['part' => 'rules', 'wait' => 'soon']]));
+        self::assertStringStartsWith('error: Not saved: ', $said('schedule', [], ['schedule', ['do' => 'window']]));
+        self::assertSame('warning: Tick the sites first.', $said('schedule', [], ['schedule', ['do' => 'on']]));
+        self::assertStringStartsWith('ok: Saved', $said('site', $id, ['edit', ['part' => 'name', 'name' => 'x']]));
+        self::assertSame('warning: Tick the box to remove the site.', $said('site', $id, ['remove', []]));
     }
 
     private function logIn(): string

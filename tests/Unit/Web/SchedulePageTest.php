@@ -44,8 +44,8 @@ final class SchedulePageTest extends TestCase
 
     public function testTheScheduleSaysWhenWhatStartsAndWhatHoldsItBack(): void
     {
-        self::assertStringContainsString('Tick the sites first.', $this->page([], 'POST', ['do' => 'on'])->apply());
-        $said = $this->page([], 'POST', ['do' => 'on', 's_a' => '1', 's_b' => '1'])->apply();
+        self::assertStringContainsString('Tick the sites first.', $this->page([], 'POST', ['do' => 'on'])->apply()->text);
+        $said = $this->page([], 'POST', ['do' => 'on', 's_a' => '1', 's_b' => '1'])->apply()->text;
         self::assertStringContainsString('Saved for 2 sites.', $said);
         self::assertStringContainsString('1 of them have no backup source', $said);
         // no waiting time: what is offered is taken in the next window
@@ -71,20 +71,20 @@ final class SchedulePageTest extends TestCase
     public function testTheSwitchOfASiteTurnsItsRulesOnAndOff(): void
     {
         self::assertStringContainsString('aria-pressed="false"', $this->page()->render(2000, ''));
-        self::assertSame('Automatic updates of A are on.', $this->page([], 'POST', ['toggle' => 'a'])->apply());
+        self::assertSame('Automatic updates of A are on.', $this->page([], 'POST', ['toggle' => 'a'])->apply()->text);
         self::assertTrue($this->store->rules('a')->on);
         self::assertStringContainsString('aria-pressed="true"', $this->page()->render(2000, ''));
-        self::assertStringContainsString('Nothing is updated by itself until a backup source', $this->page([], 'POST', ['toggle' => 'b'])->apply());
-        self::assertSame('Automatic updates of A are off.', $this->page([], 'POST', ['toggle' => 'a'])->apply());
+        self::assertStringContainsString('Nothing is updated by itself until a backup source', $this->page([], 'POST', ['toggle' => 'b'])->apply()->text);
+        self::assertSame('Automatic updates of A are off.', $this->page([], 'POST', ['toggle' => 'a'])->apply()->text);
         self::assertFalse($this->store->rules('a')->on);
-        self::assertSame('Nothing was done.', $this->page([], 'POST', ['toggle' => 'zz'])->apply());
+        self::assertSame('Nothing was done.', $this->page([], 'POST', ['toggle' => 'zz'])->apply()->text);
         // the pen stands right behind the times
         self::assertMatchesRegularExpression('#02:00 to 05:00 <button[^>]*class="pen"#', $this->page()->render(2000, ''));
     }
 
     public function testTheWindowOfSeveralSitesIsSetTogetherOrGivenUp(): void
     {
-        self::assertStringContainsString('Not saved', $this->page([], 'POST', ['do' => 'window', 's_a' => '1', 'from' => '01:00', 'to' => '02:00'])->apply());
+        self::assertStringContainsString('Not saved', $this->page([], 'POST', ['do' => 'window', 's_a' => '1', 'from' => '01:00', 'to' => '02:00'])->apply()->text);
         self::assertNull($this->daysOf('a'));
 
         $this->page([], 'POST', ['do' => 'window', 's_a' => '1', 's_b' => '1', 'd6' => '1', 'from' => '01:00', 'to' => '02:00'])->apply();
@@ -95,7 +95,7 @@ final class SchedulePageTest extends TestCase
         $this->page([], 'POST', ['do' => 'default', 's_a' => '1'])->apply();
         self::assertNull($this->daysOf('a'));
         self::assertNotNull($this->daysOf('b'));
-        self::assertSame('Nothing was done.', $this->page([], 'POST', ['do' => 'other', 's_a' => '1'])->apply());
+        self::assertSame('Nothing was done.', $this->page([], 'POST', ['do' => 'other', 's_a' => '1'])->apply()->text);
     }
 
     /**

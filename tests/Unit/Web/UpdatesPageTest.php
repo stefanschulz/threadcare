@@ -97,7 +97,7 @@ final class UpdatesPageTest extends TestCase
 
     public function testOneRunIsStartedForEverySiteThatHasSomethingChosenAndTheOthersAreNamed(): void
     {
-        $said = $this->page(['u0' => 'a|extension patch 1.0.1', 'u1' => 'a|extension big 2.0', 'u2' => 'b|extension patch 1.0.1', 'u3' => 'c|extension patch 1.0.1'])->start();
+        $said = $this->page(['u0' => 'a|extension patch 1.0.1', 'u1' => 'a|extension big 2.0', 'u2' => 'b|extension patch 1.0.1', 'u3' => 'c|extension patch 1.0.1'])->start()->text;
 
         self::assertStringContainsString('1 run was started.', $said);
         // b is running already, c has no backup choice: named, and nothing is started for them
@@ -111,9 +111,9 @@ final class UpdatesPageTest extends TestCase
         // the major update was not started: the site does not allow it
         self::assertSame(['patch'], array_map(static fn ($i): string => $i->id, $runs[0]->items));
 
-        self::assertSame('Nothing was started.', $this->page([])->start());
+        self::assertSame('Nothing was started.', $this->page([])->start()->text);
         // a second start finds the site busy
-        self::assertStringContainsString('Site a: nothing of what was chosen', $this->page(['u0' => 'a|extension patch 1.0.1'])->start());
+        self::assertStringContainsString('Site a: nothing of what was chosen', $this->page(['u0' => 'a|extension patch 1.0.1'])->start()->text);
         self::assertTrue($this->page()->running());
     }
 
@@ -124,7 +124,7 @@ final class UpdatesPageTest extends TestCase
         // the site is read again between the review and "Update now": a major version now
         $this->offer('a', '2.0');
 
-        $said = $this->page(['u0' => 'a|extension patch 1.0.1', 'u1' => 'a|extension small 1.1', 'u2' => 'e|extension small 1.1'])->start();
+        $said = $this->page(['u0' => 'a|extension patch 1.0.1', 'u1' => 'a|extension small 1.1', 'u2' => 'e|extension small 1.1'])->start()->text;
 
         self::assertStringContainsString('1 run was started.', $said);
         self::assertStringContainsString('Site a: ', $said);

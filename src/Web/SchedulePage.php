@@ -94,7 +94,7 @@ final class SchedulePage
                 . '<button type="button" class="link" popovertarget="edit-window-all" popovertargetaction="hide">Cancel</button></div></div>';
 
         return AutomaticPage::cronHint($this->store, $this->timing, $this->cron)
-            . ($flash === '' ? '' : Html::notice($flash, 'ok'))
+            . $flash
             . '<p>ThreadCare updates the sites with automatic updates on by itself, each in its window.</p>'
             . '<p>Times in ' . Html::e($zone->zone) . ', as set under <a href="?page=system&amp;part=automatic">System &gt; Automatic</a>. A schedule is a promise: the cron address must be called while a window is open.</p>'
             . '<form method="post" action="?page=schedule">' . Html::token($this->csrf)
@@ -103,7 +103,7 @@ final class SchedulePage
     }
 
     /** Sets the rules or the window of the sites that were ticked; says what it did. */
-    public function apply(): string
+    public function apply(): Notice
     {
         $toggle = (string) $this->request->post('toggle');
         if ($toggle !== '') {
@@ -114,10 +114,10 @@ final class SchedulePage
         if ($do === 'window') {
             $window = WindowForm::read($this->request);
             if ($window === null) {
-                return 'Not saved: a window needs a day and both times.';
+                return Notice::error('Not saved: a window needs a day and both times.');
             }
         } elseif (!in_array($do, ['on', 'off', 'default'], true)) {
-            return 'Nothing was done.';
+            return Notice::warning('Nothing was done.');
         }
         $count = 0;
         $unbacked = 0;
@@ -135,25 +135,29 @@ final class SchedulePage
             $unbacked += $do === 'on' && ($site->backup === '' || $site->backup === 'none') ? 1 : 0;
         }
         if ($count === 0) {
-            return 'Tick the sites first.';
+            return Notice::warning('Tick the sites first.');
         }
 
-        return ($count === 1 ? 'Saved for 1 site.' : "Saved for $count sites.")
-            . ($unbacked > 0 ? " $unbacked of them have no backup source and are not updated by themselves until one is chosen." : '');
+        $saved = $count === 1 ? 'Saved for 1 site.' : "Saved for $count sites.";
+
+        return $unbacked === 0 ? Notice::ok($saved) : Notice::warning("$saved $unbacked of them have no backup source and are not updated by themselves until one is chosen.");
     }
 
     /** Turns the rules of one site on if they are off, and off if they are on. */
-    private function toggle(string $id): string
+    private function toggle(string $id): Notice
     {
         $site = $this->store->find($id);
         if ($site === null) {
-            return 'Nothing was done.';
+            return Notice::warning('Nothing was done.');
         }
         $old = $this->store->rules($id);
         $this->store->saveRules($id, new Rules(!$old->on, $old->minor, $old->waitDays, $old->components, $old->window, $old->securityNow));
 
-        return 'Automatic updates of ' . $site->name . ($old->on ? ' are off.' : ' are on.')
-            . (!$old->on && ($site->backup === '' || $site->backup === 'none') ? ' Nothing is updated by itself until a backup source is chosen.' : '');
+        $said = 'Automatic updates of ' . $site->name . ($old->on ? ' are off.' : ' are on.');
+
+        return !$old->on && ($site->backup === '' || $site->backup === 'none')
+            ? Notice::warning("$said Nothing is updated by itself until a backup source is chosen.")
+            : Notice::ok($said);
     }
 
     /** @return list<array{site: Site, rules: Rules, window: Window, next: int|null, nextText: string, pending: int, taken: int, last: string}> */

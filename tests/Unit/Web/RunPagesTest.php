@@ -80,7 +80,7 @@ final class RunPagesTest extends TestCase
         $pages(['c0' => 'extension small 1.1'])->handle('start', $site, $session);
 
         self::assertSame([], $runs->of('a'));
-        self::assertStringContainsString('Small was confirmed as 1.1 and is now offered as 2.0', $session['flash'] ?? '');
+        self::assertStringContainsString('Small was confirmed as 1.1 and is now offered as 2.0', $session['flash']['text'] ?? '');
 
         // confirmed anew, it starts
         $pages(['c0' => 'extension small 2.0'])->handle('start', $site, $session);
@@ -100,10 +100,10 @@ final class RunPagesTest extends TestCase
         $pages = static fn (array $post): RunPages => new RunPages($store, new RunStore($directory), $directory, static fn (int $t): StreamTransport => new StreamTransport($t), Notifier::mailer(...), new Request('POST', [], $post), 'token');
 
         self::assertStringContainsString('by hand: automatic updates are off', $pages([])->rulesTile($site, 2000));
-        self::assertStringContainsString('Saved', $pages(['on' => '1', 'minor' => '1', 'wait' => '3'])->saveRules($site, 'rules'));
-        self::assertStringContainsString('Not saved', $pages(['wait' => 'x'])->saveRules($site, 'rules'));
-        self::assertStringContainsString('Not saved', $pages(['own' => '1', 'from' => '01:00', 'to' => '02:00'])->saveRules($site, 'window'));
-        self::assertStringContainsString('Saved', $pages(['own' => '1', 'd6' => '1', 'from' => '01:00', 'to' => '02:00'])->saveRules($site, 'window'));
+        self::assertStringContainsString('Saved', $pages(['on' => '1', 'minor' => '1', 'wait' => '3'])->saveRules($site, 'rules')->text);
+        self::assertStringContainsString('Not saved', $pages(['wait' => 'x'])->saveRules($site, 'rules')->text);
+        self::assertStringContainsString('Not saved', $pages(['own' => '1', 'from' => '01:00', 'to' => '02:00'])->saveRules($site, 'window')->text);
+        self::assertStringContainsString('Saved', $pages(['own' => '1', 'd6' => '1', 'from' => '01:00', 'to' => '02:00'])->saveRules($site, 'window')->text);
 
         $tile = $pages([])->rulesTile($site, 2000);
         self::assertStringContainsString('waits, taken from 1970-01-10 01:00', $tile);

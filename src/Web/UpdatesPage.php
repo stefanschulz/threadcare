@@ -44,7 +44,7 @@ final class UpdatesPage
         foreach ($this->sites() as [$site, $choice]) {
             $blocks .= $this->block($site, $choice, $pick, $ticked);
         }
-        $head = ($flash === '' ? '' : Html::notice($flash, 'ok'))
+        $head = $flash
             . ($this->going() === [] ? '' : '<form method="post" action="?page=stopall">' . Html::token($this->csrf) . '<button class="danger">Stop all waiting updates</button></form>');
         if ($blocks === '') {
             return $head . '<p>No site has a pending update.</p>';
@@ -94,7 +94,7 @@ final class UpdatesPage
     }
 
     /** Starts one run for each site that has something chosen; says what came of it. */
-    public function start(): string
+    public function start(): Notice
     {
         $sites = [];
         foreach ($this->sites() as [$site, $choice]) {
@@ -125,19 +125,25 @@ final class UpdatesPage
             }
         }
 
-        return ($started === 0 ? 'Nothing was started.' : ($started === 1 ? '1 run was started.' : "$started runs were started.") . ' The cron address goes on with them; this page follows them.')
+        $said = ($started === 0 ? 'Nothing was started.' : ($started === 1 ? '1 run was started.' : "$started runs were started.") . ' The cron address goes on with them; this page follows them.')
             . ($problems === [] ? '' : ' ' . implode(' ', $problems));
+
+        return match (true) {
+            $started === 0 => Notice::error($said),
+            $problems !== [] => Notice::warning($said),
+            default => Notice::ok($said),
+        };
     }
 
     /** Asks every run that is going to stop; returns what to say about it. */
-    public function stopAll(): string
+    public function stopAll(): Notice
     {
         $going = $this->going();
         foreach ($going as [$site, $run]) {
             $this->updates->runner()->stop($site, $run->id, address: $this->request->remoteAddress);
         }
 
-        return $going === [] ? 'No run is going.' : 'Nothing further is started. What is being updated is finished first.';
+        return $going === [] ? Notice::warning('No run is going.') : Notice::ok('Nothing further is started. What is being updated is finished first.');
     }
 
     /** @return list<array{Site, Run}> the runs going on any site, also on one with nothing else pending */

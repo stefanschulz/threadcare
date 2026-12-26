@@ -40,7 +40,7 @@ final class SitePages
     public function handle(string $page, array &$session): Response
     {
         $post = $this->request->isPost();
-        $flash = is_string($session['flash'] ?? null) ? $session['flash'] : '';
+        $flash = Notice::fromSession($session['flash'] ?? null)->html();
         unset($session['flash']);
 
         if ($page === '') {
@@ -52,7 +52,7 @@ final class SitePages
             $security = $this->vulnerabilityPage();
             if ($security !== null) {
                 if ($post) {
-                    $session['flash'] = $security->apply();
+                    $session['flash'] = $security->apply()->toSession();
 
                     return Response::redirect('?page=vulnerabilities');
                 }
@@ -61,7 +61,7 @@ final class SitePages
             }
         }
         if ($page === 'readall' && $post) {
-            $session['flash'] = $this->readAll();
+            $session['flash'] = $this->readAll()->toSession();
 
             return Response::redirect('./');
         }
@@ -71,12 +71,12 @@ final class SitePages
             return $this->cronPage();
         }
         if ($page === 'stopall' && $post) {
-            $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->stopAll();
+            $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->stopAll()->toSession();
 
             return Response::redirect('?page=pending&follow=1');
         }
         if ($page === 'startall' && $post) {
-            $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->start();
+            $session['flash'] = (new UpdatesPage($this->store, $this->updates->runs, $this->updates, $this->request, $this->csrf))->start()->toSession();
 
             return Response::redirect('?page=pending&follow=1');
         }
@@ -97,7 +97,7 @@ final class SitePages
         if ($page === 'schedule') {
             $schedule = new SchedulePage($this->store, $this->updates->runs, $this->updates->timing, $this->cron, $this->request, $this->csrf, $this->ledger());
             if ($post) {
-                $session['flash'] = $schedule->apply();
+                $session['flash'] = $schedule->apply()->toSession();
 
                 return Response::redirect('?page=schedule');
             }
@@ -125,14 +125,14 @@ final class SitePages
             return $this->edit($site, $session);
         }
         if ($page === 'check' && $post) {
-            $session['flash'] = $this->check($site);
+            $session['flash'] = $this->check($site)->toSession();
             $this->note('read.manual', $site);
 
             return Response::redirect('?page=site&id=' . $site->id);
         }
         if ($page === 'remove' && $post) {
             if ($this->request->post('sure') !== '1') {
-                $session['flash'] = 'Tick the box to remove the site.';
+                $session['flash'] = Notice::warning('Tick the box to remove the site.')->toSession();
 
                 return Response::redirect('?page=site&id=' . $site->id);
             }
@@ -143,7 +143,7 @@ final class SitePages
             }
             $this->store->remove($site->id);
             $this->note('site.remove', $site);
-            $session['flash'] = "Removed \"$site->name\". Switch pairing off on the site too.";
+            $session['flash'] = Notice::ok("Removed \"$site->name\". Switch pairing off on the site too.")->toSession();
 
             return Response::redirect('./');
         }
@@ -201,7 +201,7 @@ final class SitePages
     {
         $overview = new Overview($this->store, $this->releases, $this->csrf, $this->updates->runs, $this->updates->timing, $this->newer);
         // the error of the last attempt stands in the tile
-        $body = Html::notice($flash, 'ok') . Html::notice($error) . $overview->detail($site, time(), $this->updates->settings($site))
+        $body = $flash . Html::notice($error) . $overview->detail($site, time(), $this->updates->settings($site))
             . Html::editor('name', 'Name of the site', '?page=edit&id=' . $site->id,
                 '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>', $this->csrf);
 
@@ -211,7 +211,7 @@ final class SitePages
     private function updatesPage(Site $site, string $flash): Response
     {
         $section = $this->updates->section($site);
-        $body = Html::notice($flash, 'warning') . ($section === '' ? '<p>Nothing to update.</p>' : $section) . $this->updates->rulesTile($site, time()) . $this->updates->history($site)
+        $body = $flash . ($section === '' ? '<p>Nothing to update.</p>' : $section) . $this->updates->rulesTile($site, time()) . $this->updates->history($site)
             . '<p><a href="?page=site&amp;id=' . Html::e($site->id) . '">Back to the site</a></p>';
 
         return $this->page("Updates: $site->name", $body, 200);
@@ -227,8 +227,9 @@ final class SitePages
     {
         $part = $this->request->post('part');
         if ($part === 'rules' || $part === 'window') {
-            $session['flash'] = $this->updates->saveRules($site, $part);
-            if (str_starts_with($session['flash'], 'Saved')) {
+            $said = $this->updates->saveRules($site, $part);
+            $session['flash'] = $said->toSession();
+            if ($said->kind !== 'error') {
                 $this->note('site.rules', $site, ['part' => $part]);
             }
 
@@ -266,12 +267,12 @@ final class SitePages
             'backup' => $this->note('site.update-choice', $changed, ['choice' => $backup === '' ? 'nothing' : $backup]),
             default => null,
         };
-        $flash = 'Saved.' . ($part === 'backup' ? $this->updates->backupWarning($changed) : '');
+        $warning = $part === 'backup' ? $this->updates->backupWarning($changed) : '';
+        $said = $warning === '' ? Notice::ok('Saved.') : Notice::warning("Saved.$warning");
         if ($part === 'pairing') {
-            $warning = str_starts_with($url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
-            $flash = "Paired again, fingerprint $fingerprint. " . $this->check($changed) . $warning;
+            $said = $this->paired("Paired again, fingerprint $fingerprint. ", $changed);
         }
-        $session['flash'] = $flash;
+        $session['flash'] = $said->toSession();
 
         return Response::redirect('?page=site&id=' . $site->id);
     }
@@ -291,8 +292,7 @@ final class SitePages
         $site = new Site($this->store->freeId($name), $name, $pairing['url'], $pairing['secret']);
         $this->store->save($site);
         $this->note('site.add', $site);
-        $warning = str_starts_with($site->url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
-        $session['flash'] = "Added, fingerprint {$pairing['fingerprint']}. " . $this->check($site) . $warning;
+        $session['flash'] = $this->paired("Added, fingerprint {$pairing['fingerprint']}. ", $site)->toSession();
 
         return Response::redirect('?page=site&id=' . $site->id);
     }
@@ -313,21 +313,35 @@ final class SitePages
         $this->updates->activity()->record($event, 'admin', $this->request->remoteAddress, ['site' => $site->id, 'name' => $site->name] + $more);
     }
 
-    private function check(Site $site): string
+    /** Reads a site that was just paired and says how that went. */
+    private function paired(string $done, Site $site): Notice
+    {
+        $read = $this->check($site);
+        $warning = str_starts_with($site->url, 'http://') ? ' Warning: plain HTTP, what the site answers can be read and forged on the way.' : '';
+        $text = $done . $read->text . $warning;
+
+        return match (true) {
+            $read->kind !== 'ok' => Notice::error($text),
+            $warning !== '' => Notice::warning($text),
+            default => Notice::ok($text),
+        };
+    }
+
+    private function check(Site $site): Notice
     {
         $limit = $this->limit();
         $reading = (new Checker($this->store, ($this->transport)(max(2, $limit - 1)), $this->updates->activity()))->check($site, time());
 
-        return $reading->failure === null ? 'The site was read.' : 'The site could not be read.';
+        return $reading->failure === null ? Notice::ok('The site was read.') : Notice::error('The site could not be read.');
     }
 
-    private function readAll(): string
+    private function readAll(): Notice
     {
         $round = (new Round($this->store, $this->transport, static fn (): float => microtime(true), $this->updates->activity()))->run($this->limit(), true);
         $this->updates->activity()->record('read.all', 'admin', $this->request->remoteAddress, ['sites' => $round['done']]);
         $read = 'Read ' . $round['done'] . ($round['done'] === 1 ? ' site.' : ' sites.');
 
-        return $round['left'] === 0 ? $read : "$read {$round['left']} left: press Read all again.";
+        return $round['left'] === 0 ? Notice::ok($read) : Notice::warning("$read {$round['left']} left: press Read all again.");
     }
 
     /** Seconds a request may spend on reading sites. */

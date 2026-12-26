@@ -19,6 +19,7 @@
 - A vulnerability of WordPress itself is listed and mailed once, with the smallest update that ends it. It stood twice, one of them saying that no update is offered.
 - Choosing no source of vulnerabilities no longer moves the open findings to *No longer there*. They stay and count, and say on what day the sources were last read.
 - The text set for a site is found where the page writes it with HTML entities, such as `M&uuml;ller &amp; S&ouml;hne` for *Müller & Söhne*. Such a site was refused before every update.
+- What did not work is no longer shown like success: a site that could not be read, a start that started nothing and *Not saved* are errors and stay on the page; what was done only in part is a warning.
 
 ## [1.8.0]
 

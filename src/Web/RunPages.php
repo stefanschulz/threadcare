@@ -118,7 +118,7 @@ final class RunPages
         $back = Response::redirect('?page=updates&id=' . $site->id);
         if ($page === 'rules' && $post) {
             $this->saveExceptions($site);
-            $session['flash'] = 'Saved.';
+            $session['flash'] = Notice::ok('Saved.')->toSession();
 
             return $back;
         }
@@ -129,7 +129,7 @@ final class RunPages
             try {
                 $run = $this->runner()->create($site, $this->chosen(), time(), address: $this->request->remoteAddress, confirmed: true);
             } catch (RuntimeException $e) {
-                $session['flash'] = $e->getMessage();
+                $session['flash'] = Notice::error($e->getMessage())->toSession();
 
                 return $back;
             }
@@ -338,10 +338,8 @@ final class RunPages
 
     /**
      * The overlays "rules" and "window" of {@see settings()}.
-     *
-     * @return string what to say about it
      */
-    public function saveRules(Site $site, string $part): string
+    public function saveRules(Site $site, string $part): Notice
     {
         $old = $this->store->rules($site->id);
         if ($part === 'window') {
@@ -349,21 +347,23 @@ final class RunPages
             if ($this->request->post('own') === '1') {
                 $window = WindowForm::read($this->request);
                 if ($window === null) {
-                    return 'Not saved: a window needs a day and both times.';
+                    return Notice::error('Not saved: a window needs a day and both times.');
                 }
             }
             $this->store->saveRules($site->id, new Rules($old->on, $old->minor, $old->waitDays, $old->components, $window, $old->securityNow));
 
-            return 'Saved.';
+            return Notice::ok('Saved.');
         }
         $wait = (string) $this->request->post('wait');
         if (preg_match('/^\d{1,3}$/D', $wait) !== 1 || (int) $wait > Rules::MOST_WAIT_DAYS) {
-            return 'Not saved: the days to wait are a number up to ' . Rules::MOST_WAIT_DAYS . '.';
+            return Notice::error('Not saved: the days to wait are a number up to ' . Rules::MOST_WAIT_DAYS . '.');
         }
         $on = $this->request->post('on') === '1';
         $this->store->saveRules($site->id, new Rules($on, $this->request->post('minor') === '1', (int) $wait, $old->components, $old->window, $this->request->post('security') === '1'));
 
-        return 'Saved.' . ($on && ($site->backup === '' || $site->backup === NoBackup::NAME) ? ' Nothing is updated by itself until a backup source is chosen.' : '');
+        return $on && ($site->backup === '' || $site->backup === NoBackup::NAME)
+            ? Notice::warning('Saved. Nothing is updated by itself until a backup source is chosen.')
+            : Notice::ok('Saved.');
     }
 
     /** What the rules will do with the pending updates, and the exceptions for single components. */
