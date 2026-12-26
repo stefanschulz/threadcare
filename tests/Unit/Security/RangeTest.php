@@ -34,6 +34,17 @@ final class RangeTest extends TestCase
             ['all versions & 1.0', '2.0', null],
             ['', '1.0', null],
             ['1.0-2.0', '', null],
+            // zeros at the end of a number name the same version
+            ['0 ≤2.9', '2.9.0', true],
+            ['1.0-6.4', '6.4.0', true],
+            ['1.0.0-2.0', '1.0', true],
+            ['1.2.3', '1.2.3.0', true],
+            ['0 <3.7.0', '3.7', false],
+            // what follows the number counts: a pre-release comes before its version
+            ['<2.0', '2.0-beta1', true],
+            ['<2.0', '2.0.0-beta1', true],
+            ['1.0-2.0.5', '2.0.5.1', false],
+            ['<1.10', '1.1', true],
         ];
     }
 }

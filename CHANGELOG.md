@@ -12,6 +12,7 @@
 - *Update now* starts only what the confirmation showed. Before, a site that had been read again meanwhile could be updated to another version than the confirmed one, a major version among them; now nothing is started for it, and the page names the component with both versions.
 - A session that ended stays ended. A request that was still running when you logged out, or when the password or the second factor was changed, wrote its session back at its end, and the old cookie was good again.
 - Removing a site removes the history of its updates too, and is refused while one of them runs. Before, the history stayed: a new site of the same name took it over, with a run it showed as running, and a running run of a removed site kept ThreadCare from updating itself, with no page to stop it on. Such left-overs hold nothing up any more, and are thrown away when a site of that name is added.
+- Known vulnerabilities: a version is no longer taken for another because of a zero at its end (*2.9.0* and *2.9* are one version). Vulnerabilities could be missed, or shown for a version that no longer has them.
 
 ## [1.8.0]
 
