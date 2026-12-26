@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- A confirmation such as *Read 7 sites* can be closed, and fades by itself after a while. Warnings and errors stay.
+
 ## [1.6.2]
 
 A calmer web interface: nothing jumps while an update runs.

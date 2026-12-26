@@ -77,6 +77,29 @@
     button.setAttribute('aria-busy', 'true');
     button.textContent = button.getAttribute('data-busy');
   });
+  // a confirmation can be closed, and fades by itself after a while; warnings and errors stay. Fading leaves the room it
+  // took, so that nothing below moves under the pointer
+  document.querySelectorAll('p.notice.ok').forEach(function (notice) {
+    var close = document.createElement('button');
+    var timer;
+    var wait = function () {
+      timer = window.setTimeout(function () { notice.classList.add('gone'); }, Math.max(8000, notice.textContent.length * 70));
+    };
+    close.type = 'button';
+    close.className = 'close';
+    close.setAttribute('aria-label', 'Close');
+    close.textContent = '×';
+    close.addEventListener('click', function () {
+      window.clearTimeout(timer);
+      notice.remove();
+    });
+    wait();
+    // not while it is being read
+    notice.addEventListener('mouseenter', function () { window.clearTimeout(timer); });
+    notice.addEventListener('mouseleave', wait);
+    notice.appendChild(close);
+  });
+
   // a running update takes its next step by itself; without this file the button does it
   // The step is asked for in the background: a host that gives up on a long request then costs an answer, not the page
   var auto = document.querySelector('form[data-auto]');

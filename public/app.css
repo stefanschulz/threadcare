@@ -93,7 +93,10 @@ details { margin-top: 1.5rem; }
 summary { cursor: pointer; }
 .notice { border-left: 4px solid var(--bad); background: var(--card); padding: .6rem .9rem; }
 .notice.warning { border-color: var(--warn); }
-.notice.ok { border-color: var(--good); }
+.notice.ok { border-color: var(--good); position: relative; padding-right: 3rem; transition: opacity .6s, visibility .6s; }
+.notice.gone { opacity: 0; visibility: hidden; }
+button.close { position: absolute; top: .35rem; right: .5rem; padding: 0 .45rem; background: none; color: var(--faint); font-size: 1.25rem; line-height: 1.5; }
+button.close:hover, button.close:focus-visible { color: var(--text); }
 .qr { display: block; width: 14rem; height: 14rem; }
 code { font-family: var(--mono); }
 .hint { color: var(--muted); }
