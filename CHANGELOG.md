@@ -23,6 +23,7 @@
 - The activity no longer misses changes made from the command line: a site added that does not answer yet, a backup connection added or removed, and an update of ThreadCare that failed. A site added there is now found by *only this*.
 - The summary mail keeps its time of day. It came a cron call later each time a call was a few seconds early, over a month by hours.
 - Cancelling a step back to the release that is kept no longer deletes it, and with it *Go back to …*.
+- Of the copies of the data taken before ThreadCare updates itself, the two newest are kept, without the known vulnerabilities. They piled up, each with the secrets of the sites.
 
 ## [1.8.0]
 

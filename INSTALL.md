@@ -123,7 +123,7 @@ php <home>/bin/threadcare self-update threadcare-X.Y.Z.zip --sha256=<sum>
 
 ### Going back
 
-*System > Update* offers *Go back to <previous version>*, with the password and a code again, or `php <home>/bin/threadcare self-update --rollback`. It does the same as the switch, towards the previous release, and keeps the data of today. If a new version makes trouble that its page cannot show, change the file `<home>/current.php` by hand: after its first line it holds `{"release":"X.Y.Z"}`; put the name of the previous release there, it lies next to it in `releases/`. Copies of the state files from before each switch are in `<home>/data/update-backup/`.
+*System > Update* offers *Go back to <previous version>*, with the password and a code again, or `php <home>/bin/threadcare self-update --rollback`. It does the same as the switch, towards the previous release, and keeps the data of today. If a new version makes trouble that its page cannot show, change the file `<home>/current.php` by hand: after its first line it holds `{"release":"X.Y.Z"}`; put the name of the previous release there, it lies next to it in `releases/`. Copies of the state files from before the last two switches are in `<home>/data/update-backup/`; older ones are removed, as each holds the secrets of the sites. The known vulnerabilities are not in them: they are read again from their sources.
 
 ### What is not yet known
 

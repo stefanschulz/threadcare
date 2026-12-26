@@ -311,6 +311,40 @@ final class SelfUpdateTest extends TestCase
         }
     }
 
+    /** Each copy holds the secrets of the sites, also of those removed since; what can be read again is not in it. */
+    public function testOnlyTheTwoNewestCopiesOfTheDataAreKept(): void
+    {
+        mkdir($this->data . '/vulnerabilities');
+        file_put_contents($this->data . '/vulnerabilities/source.jsonl', 'known');
+        $update = $this->update();
+        [$file, $sum] = $this->package('1.1.0');
+        $update->prepare($file, $sum);
+        $this->unpack($update);
+        $update->apply();
+        for ($i = 0; $i < 5; $i++) {
+            $this->update()->rollback();
+        }
+
+        $copies = array_values(array_diff(scandir($this->data . '/update-backup') ?: [], ['.', '..']));
+        self::assertCount(2, $copies);
+        self::assertNotSame([], preg_grep('/^1\.1\.0-/', $copies), 'the one of the last switch is among them');
+        foreach ($copies as $copy) {
+            self::assertFileExists("$this->data/update-backup/$copy/sites/one.json");
+            self::assertDirectoryDoesNotExist("$this->data/update-backup/$copy/vulnerabilities");
+        }
+
+        // a switch that fails still goes back, with what was read meanwhile left as it is
+        $broken = $this->update(function (): bool {
+            file_put_contents($this->data . '/sites/one.json', 'damaged');
+            file_put_contents($this->data . '/vulnerabilities/source.jsonl', 'known and more');
+
+            return false;
+        });
+        $this->refused(fn () => $broken->rollback(), 'did not answer');
+        self::assertSame('as it was', file_get_contents($this->data . '/sites/one.json'));
+        self::assertSame('known and more', file_get_contents($this->data . '/vulnerabilities/source.jsonl'));
+    }
+
     /** @param (Closure(): bool)|null $answers */
     private function update(?Closure $answers = null, float $budget = 60.0): SelfUpdate
     {

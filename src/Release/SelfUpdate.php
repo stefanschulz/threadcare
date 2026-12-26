@@ -22,7 +22,8 @@ final class SelfUpdate
     private const string STATE = 'state.json';
     private const string COPY = '.package.zip';
     /** What of data/ is not copied before a switch and not put back after a failed one. */
-    private const array NOT_COPIED = ['sessions', 'runs', self::BACKUPS, self::LOG, 'update-health.json', 'auth.log'];
+    // the vulnerabilities are read again at any time, and a release reads what another one wrote of them
+    private const array NOT_COPIED = ['sessions', 'runs', 'vulnerabilities', self::BACKUPS, self::LOG, 'update-health.json', 'auth.log'];
 
     private readonly string $updates;
 
@@ -251,8 +252,28 @@ final class SelfUpdate
                 throw new PackageException("ThreadCare $to did not answer, so $from is back and your data is as it was. The log of the web server may say why. If this host cannot reach its own address, tick the box that skips the check.");
             }
             $this->log($from, $to, $check ? 'done' : 'done, not checked');
+            $this->prune($backup);
         } finally {
             fclose($cron);
+        }
+    }
+
+    /**
+     * Of the copies of the data taken before a switch, the two newest stay, as two releases do: each holds the secrets of
+     * the sites, also of those removed since.
+     */
+    private function prune(string $newest): void
+    {
+        $all = $this->data . '/' . self::BACKUPS;
+        $older = [];
+        foreach (array_diff(scandir($all) ?: [], ['.', '..']) as $name) {
+            if ("$all/$name" !== $newest && preg_match('/-(\d{8}-\d{6})-[0-9a-f]{4}$/D', $name, $taken) === 1) {
+                $older["$all/$name"] = $taken[1];
+            }
+        }
+        arsort($older, SORT_STRING);
+        foreach (array_slice(array_keys($older), 1) as $old) {
+            self::removeTree($old);
         }
     }
 
