@@ -16,7 +16,7 @@ use ThreadCare\Auth\PasskeyStoreException;
 use ThreadCare\Auth\StoredPasskey;
 
 /**
- * *System > Security*: the passkeys, added, renamed and removed (docs/PHASE5.md 3.3). A passkey is made in two steps that only the script
+ * *System > Sign-in*: the passkeys, added, renamed and removed (docs/PHASE5.md 3.3). A passkey is made in two steps that only the script
  * of the page can do: `options` (the password again; makes a challenge and keeps it in the session, answers JSON) and `register` (the
  * answer of the device). Adding and removing ask for the password and end all other sessions.
  */

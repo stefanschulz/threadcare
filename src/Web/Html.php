@@ -87,7 +87,7 @@ final class Html
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {
             $menu = '';
-            foreach ($links ? ['' => ['Sites', 'sites'], 'pending' => ['Updates', 'updates'], 'schedule' => ['Schedule', 'schedule'], 'vulnerabilities' => ['Security', 'security'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
+            foreach ($links ? ['' => ['Sites', 'sites'], 'pending' => ['Updates', 'updates'], 'schedule' => ['Schedule', 'schedule'], 'vulnerabilities' => ['Vulnerabilities', 'security'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
                 $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ' title="' . $label . '">' . self::icon($icon) . '<span class="label">' . $label . '</span></a>';
             }
             $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'
@@ -120,7 +120,7 @@ final class Html
     public static function systemTabs(string $current): string
     {
         $tabs = '';
-        foreach (['mail' => 'Mail', 'backup' => 'Backup', 'automatic' => 'Automatic', 'cron' => 'Cron', 'security' => 'Security', 'vulnerabilities' => 'Vulnerabilities', 'activity' => 'Activity', 'update' => 'Update'] as $part => $label) {
+        foreach (['mail' => 'Mail', 'backup' => 'Backup', 'automatic' => 'Automatic', 'cron' => 'Cron', 'security' => 'Sign-in', 'vulnerabilities' => 'Vulnerabilities', 'activity' => 'Activity', 'update' => 'Update'] as $part => $label) {
             $tabs .= '<a href="?page=system&amp;part=' . $part . '"' . ($part === $current ? ' aria-current="page"' : '') . ">$label</a>";
         }
 

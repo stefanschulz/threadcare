@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The menu entry *Security* is now *Vulnerabilities*, and *System > Security*, with the passkeys, is now *System > Sign-in*. The two had one name and nothing to do with each other.
+
 ## [1.8.1]
 
 Fixes from a review of the whole program. Among them: a Joomla 5 site with a pending update can be read again, and a session that ended stays ended. The connectors are new (Joomla 0.4.3, WordPress 0.6.2): update them on your sites.

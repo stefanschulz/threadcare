@@ -57,7 +57,7 @@ final class SitePages
                     return Response::redirect('?page=vulnerabilities');
                 }
 
-                return $this->page('Security', $security->render(time(), $flash), nav: 'vulnerabilities');
+                return $this->page('Vulnerabilities', $security->render(time(), $flash), nav: 'vulnerabilities');
             }
         }
         if ($page === 'readall' && $post) {
