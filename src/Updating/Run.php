@@ -30,6 +30,8 @@ final class Run
     public string $backupName = '';
     /** calls to the source in a row that got no answer */
     public int $backupSilent = 0;
+    /** when the first of those silent answers came */
+    public ?int $backupSilentSince = null;
     /** When the backup was first asked for; null before, and in runs from before this was noted. */
     public ?int $backupAsked = null;
     /** When the source first said that it is making the backup, after it may have waited for its turn. */
@@ -109,6 +111,7 @@ final class Run
         $run->backup = self::text($data, 'backup');
         $run->backupName = self::text($data, 'backupName');
         $run->backupSilent = self::number($data, 'backupSilent') ?? 0;
+        $run->backupSilentSince = self::number($data, 'backupSilentSince');
         $run->backupAsked = self::number($data, 'backupAsked');
         $run->backupBegan = self::number($data, 'backupBegan');
         $run->system = self::text($data, 'system');

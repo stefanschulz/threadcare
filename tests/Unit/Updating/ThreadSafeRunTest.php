@@ -73,6 +73,19 @@ final class ThreadSafeRunTest extends TestCase
         self::assertSame(["threadcare-$run->id"], $this->api->requestIds);
     }
 
+    public function testABackupSourceThatStaysSilentIsGivenUpAfterTenMinutes(): void
+    {
+        $this->api->answers = [null];
+        $run = $this->toTheBackup();
+        foreach ([3000, 3001, 3002, 3599] as $now) {
+            $run = $this->at($run, $now);
+        }
+        self::assertSame(Run::RUNNING, $run->state);
+
+        self::assertNotSame(Run::RUNNING, $this->at($run, 3600)->state);
+        self::assertSame([], $this->fake->updated);
+    }
+
     public function testACallWithoutAnAnswerIsRepeatedWithTheSameId(): void
     {
         $this->api->answers = [null, FakeThreadSafe::DONE];

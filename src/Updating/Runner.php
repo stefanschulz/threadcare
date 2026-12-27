@@ -35,7 +35,7 @@ final class Runner
     private const QUEUE_PATIENCE = 21600;
     /** How often in a row a site or a backup source may give no usable answer. */
     private const SILENT = 3;
-    /** Seconds a site has to be silent, on top of that, before its update counts as failed: in maintenance it says 503. */
+    /** Seconds it has to be silent, on top of that, before it is given up: a site in maintenance says 503. */
     private const SILENCE = 600;
     /** Seconds a job the site says it does not know is asked about, before what the site shows decides. */
     private const FORGOTTEN = 300;
@@ -321,7 +321,9 @@ final class Runner
 
             return;
         } catch (ReadFailed $e) {
-            if (++$run->backupSilent >= self::SILENT || self::late($run, $now)) {
+            $run->backupSilent++;
+            $run->backupSilentSince ??= $now;
+            if (($run->backupSilent >= self::SILENT && $now - $run->backupSilentSince >= self::SILENCE) || self::late($run, $now)) {
                 $this->noBackup($run, $now, $e->getMessage());
             } else {
                 $run->backup = "Waiting. {$e->getMessage()}";
@@ -330,6 +332,7 @@ final class Runner
             return;
         }
         $run->backupSilent = 0;
+        $run->backupSilentSince = null;
         $run->backup = $backup->text;
         $run->backupHandle = $backup->handle;
         $run->backupName = $backup->name;
