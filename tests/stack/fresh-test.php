@@ -3,6 +3,7 @@
 // The proof of stage 4 on a fresh host (docs/PHASE4.md, section 3). Started by tests/stack/fresh-test.sh in the tools container:
 // the host is the service `fresh` (Apache, 5 seconds, 64 MB, nothing installed), its /var/www is mounted here as /fresh.
 // Everything a person does goes over HTTP; the files are touched here only to arrange a state or to look at the result.
+// Packages are signed with a key made for this run, which the installed releases are given in place of the maintainer's.
 declare(strict_types=1);
 
 use ThreadCare\Auth\AccountStore;
@@ -12,9 +13,12 @@ use ThreadCare\Auth\TwoFactorStore;
 use ThreadCare\Release\Home;
 use ThreadCare\Release\Manifest;
 use ThreadCare\Release\ReleaseBuilder;
+use ThreadCare\Release\Signature;
 use ThreadCare\Release\ZipReader;
 use ThreadCare\Release\ZipWriter;
 use ThreadCare\Schedule\Cron;
+use ThreadCare\Site\Site;
+use ThreadCare\Site\SiteStore;
 use ThreadCare\Updating\Item;
 use ThreadCare\Updating\Run;
 use ThreadCare\Updating\RunStore;
@@ -48,12 +52,31 @@ function active(): ?string
     return Home::active(HOME_HERE);
 }
 
+// a key of this test in place of the one of the maintainer, the way a lost key is replaced by FTP
+$config = tempnam(sys_get_temp_dir(), 'tc-openssl-');
+file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n");
+$options = ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1', 'config' => $config];
+$pair = openssl_pkey_new($options);
+openssl_pkey_export($pair, $private, null, $options);
+$public = openssl_pkey_get_details($pair)['key'];
+unlink($config);
+
+/** every release in the home trusts the key of this test */
+function trust(): void
+{
+    global $public;
+    foreach (glob(HOME_HERE . '/releases/*/src/Release') ?: [] as $folder) {
+        file_put_contents("$folder/release-key.pem", $public);
+    }
+    give();
+}
+
 $cookie = $csrf = '';
 /**
  * @param array<string, string>|null $fields
  * @return array{string, string} body and status line
  */
-function browse(string $path, ?array $fields = null, ?string $upload = null): array
+function browse(string $path, ?array $fields = null, ?string $upload = null, string $signature = ''): array
 {
     global $cookie, $csrf;
     $http = ['ignore_errors' => true, 'timeout' => 60, 'follow_location' => 0, 'header' => "Cookie: $cookie\r\n"];
@@ -69,7 +92,8 @@ function browse(string $path, ?array $fields = null, ?string $upload = null): ar
             foreach ($fields as $name => $value) {
                 $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
             }
-            $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"package\"; filename=\"p.zip\"\r\nContent-Type: application/zip\r\n\r\n" . file_get_contents($upload) . "\r\n--tc-test--\r\n";
+            $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"package\"; filename=\"p.zip\"\r\nContent-Type: application/zip\r\n\r\n" . file_get_contents($upload) . "\r\n";
+            $http['content'] .= "--tc-test\r\nContent-Disposition: form-data; name=\"signature\"; filename=\"p.sig\"\r\nContent-Type: application/octet-stream\r\n\r\n$signature\r\n--tc-test--\r\n";
         }
     }
     $body = (string) @file_get_contents('http://fresh/' . ltrim($path, '/'), false, stream_context_create(['http' => $http]));
@@ -107,12 +131,13 @@ function code(): string
 }
 
 /** @return array{string, string} */
-function begin(string $package, ?string $sum = null): array
+function begin(string $package, ?string $signature = null): array
 {
-    global $password;
+    global $password, $private;
     browse(AT);
+    $signature ??= Signature::sign((string) file_get_contents($package), $private);
 
-    return browse(AT, ['step' => 'begin', 'sha256' => $sum ?? (string) hash_file('sha256', $package), 'password' => $password, 'code' => code()], $package);
+    return browse(AT, ['step' => 'begin', 'password' => $password, 'code' => code()], $package, $signature);
 }
 
 function unpacked(): bool
@@ -126,10 +151,10 @@ function unpacked(): bool
     return str_contains($page, 'verified and unpacked');
 }
 
-function refused(string $what, string $package, string $says, ?string $sum = null): void
+function refused(string $what, string $package, string $says, ?string $signature = null): void
 {
     $before = active();
-    [$page, $status] = begin($package, $sum);
+    [$page, $status] = begin($package, $signature);
     clearstatcache();
     check($what, !str_contains($status, ' 303') && ($says === '' || str_contains($page, $says)) && active() === $before && !is_file(HOME_HERE . '/updates/state.json'), "$status " . substr(strip_tags($page), -300));
 }
@@ -162,6 +187,7 @@ try {
     }
     check('the installation runs to its end, in 5 seconds and 64 MB a request', str_contains($page, 'ThreadCare 0.1.0 is installed'), substr(strip_tags($page), 0, 400));
     check('0.1.0 is active', active() === '0.1.0');
+    trust();
     check('the installer removed itself', !is_file(SITE . '/threadcare-install.php') && !is_file(SITE . '/threadcare-install-key.php'));
     [$page] = browse('');
     check('the setup page is shown', str_contains($page, 'Set up ThreadCare'));
@@ -181,7 +207,7 @@ try {
     cron('answers after the setup');
 
     echo "-- refusals\n";
-    refused('a package with a wrong sum is refused', $zip['0.1.1'], 'does not have this SHA-256', str_repeat('0', 64));
+    refused('a package with a signature of something else is refused', $zip['0.1.1'], 'signature does not fit', Signature::sign('something else', $private));
     $source = ZipReader::open($zip['0.1.1']);
     $remake = static function (string $version, callable $change, array $extra = []) use ($source): string {
         $writer = new ZipWriter(ReleaseBuilder::TIME);
@@ -211,8 +237,9 @@ try {
 
     echo "-- update\n";
     [$page, $status] = begin($zip['0.1.1']);
-    check('0.1.1 with its sum is taken', str_contains($status, ' 303'), "$status " . substr(strip_tags($page), -300));
+    check('0.1.1 with its signature is taken', str_contains($status, ' 303'), "$status " . substr(strip_tags($page), -300));
     check('it is unpacked in steps', unpacked());
+    trust();
     cron('answers while a package waits for the switch');
 
     $lock = fopen(DATA . '/cron.lock', 'c');
@@ -224,6 +251,8 @@ try {
         fclose($lock);
     }
 
+    $sites = new SiteStore(DATA);
+    $sites->save(new Site('example', 'Example', 'https://example.org/?threadcare=1', str_repeat('c', 64)));
     $runs = new RunStore(DATA);
     $run = new Run('20260101-000000-abcd', 'example', 'hand', time(), [new Item('plugin', 'x', '1', '2')]);
     $run->state = Run::RUNNING;
@@ -231,7 +260,8 @@ try {
     give();
     [$page] = browse(AT, ['step' => 'apply']);
     check('no switch while the update of a site is going', str_contains($page, 'update of a site is going on') && active() === '0.1.0', substr(strip_tags($page), -300));
-    exec('rm -r ' . escapeshellarg(DATA . '/runs/example'));
+    $sites->remove('example');
+    exec('rm -rf ' . escapeshellarg(DATA . '/runs/example'));
 
     [$page] = browse(AT, ['step' => 'apply']);
     check('the switch is done, checked by the host asking itself', str_contains($page, 'ThreadCare 0.1.1 is in place') && active() === '0.1.1', substr(strip_tags($page), -300));
@@ -246,6 +276,7 @@ try {
     [, $status] = begin("$work/broken.zip");
     check('the broken 0.1.2 is taken', str_contains($status, ' 303'), $status);
     check('and unpacked', unpacked());
+    trust();
     [$page] = browse(AT, ['step' => 'apply']);
     check('it is rolled back by itself', str_contains($page, 'did not answer') && active() === '0.1.1', substr(strip_tags($page), -300));
     browse(AT, ['step' => 'cancel']);

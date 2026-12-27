@@ -78,10 +78,11 @@ expect 'no second run the same day' 'none' "$(grep -q 'updates started' <<<"$(cr
 log="$(cat "$data/activity.log" 2>/dev/null)"
 expect 'the activity says the rules started it' '"event":"run.start","user":"rules"' "$log"
 expect 'and that a backup was made' '"event":"backup.done"' "$log"
-# tc-backend-only (pair-wordpress.sh) offers an update without a package, like a paid plugin without a licence: it is
-# skipped, and the run goes on
 expect 'and that the run is done' '"event":"run.done"' "$log"
-expect 'the offer without a package is skipped' '"The package could not be downloaded."' "$(cat "$data"/runs/wp/*.json)"
+# tc-backend-only (pair-wordpress.sh) offers an update without a package, like a paid plugin without a licence: the
+# rules do not take it (stage 7)
+expect 'there is an offer without a package' 'without package' "$(tc site list)"
+expect 'and the run does not take it' 'left' "$(grep -q 'tc-backend-only' "$data"/runs/wp/*.json && echo taken || echo left)"
 
 # the next day: the history is this test's own
 rm -rf "$data/runs/wp"
