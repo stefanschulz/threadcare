@@ -57,8 +57,10 @@ $config = tempnam(sys_get_temp_dir(), 'tc-openssl-');
 file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n");
 $options = ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1', 'config' => $config];
 $pair = openssl_pkey_new($options);
-openssl_pkey_export($pair, $private, null, $options);
-$public = openssl_pkey_get_details($pair)['key'];
+if ($pair === false || !openssl_pkey_export($pair, $private, null, $options) || ($details = openssl_pkey_get_details($pair)) === false) {
+    exit("Cannot make a key.\n");
+}
+$public = $details['key'];
 unlink($config);
 
 /** every release in the home trusts the key of this test */
