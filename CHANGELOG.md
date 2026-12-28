@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.9.0]
+
+ThreadCare says whether somebody is at work on a site, and automatic updates wait while somebody is. Both connectors are new (WordPress 0.7.0, Joomla 0.5.0).
+
 ### Changes
 
 - *Presence*: who is at work on the sites, asked on demand, for all sites or for one; the confirmation before an update says it too.
