@@ -1,6 +1,6 @@
 # Stage 9: is somebody working on a site?
 
-Status: planned (2026-12-28), with the decisions of section 7. Packages 0 (the spike, section 8) to 5 are built; the proof and a try on real sites (package 6) are still to come.
+Status: planned (2026-12-28), with the decisions of section 7. All packages are built and proved on the test sites; a try on real sites is still to come.
 
 Before an update, or before work ThreadCare knows nothing about (a restart of the server), one look says whether an editor or administrator is at work on a site.
 

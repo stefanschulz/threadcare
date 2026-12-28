@@ -92,6 +92,8 @@ Optional, and off until you turn it on for a site. Before you do:
 
 Then, on the page of the site, the tile *Updates*: turn on *Automatic updates*, choose minor updates or patches only and the waiting time (3 days by default, counted from the first time ThreadCare saw the version offered), and look at the window. The page of the updates says for each pending update what will happen and when. Major updates always wait, unless you set that one component to *automatic*. Details: [docs/WEB.md](docs/WEB.md).
 
+**Somebody at work.** *Presence* says on demand whether an editor or administrator is at work on your sites, and automatic updates wait while one is. Both need the Joomla connector 0.5.0 or the WordPress connector 0.7.0, or newer; a site with an older one is *unknown* and is not waited for. Before work on your server, `bin/threadcare presence` ends with 0 only when every site is free (docs/WEB.md).
+
 ## 6. Mail
 
 On the page *System*, part *Mail*: recipient, sender, daily or weekly, and `mail()` or SMTP. Send the test mail.
