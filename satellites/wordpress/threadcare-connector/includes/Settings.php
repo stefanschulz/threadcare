@@ -103,6 +103,8 @@ final class Settings
         echo '<input type="hidden" name="threadcare_pairing" value="' . ($paired ? 'off' : 'on') . '">';
         submit_button($paired ? 'Switch pairing off' : 'Switch pairing on', $paired ? 'delete' : 'primary');
         echo '</form>';
+        echo '<p>While pairing is on, the time an editor or administrator was last seen is noted for one day, so that ThreadCare '
+            . 'can say whether somebody is at work. It is told how many, never who.</p>';
         echo '<form method="post"><h2>ThreadCare may</h2>';
         wp_nonce_field('threadcare_allows');
         foreach ([

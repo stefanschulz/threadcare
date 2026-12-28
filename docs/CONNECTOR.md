@@ -116,7 +116,7 @@ The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on ans
 | `last` | int or null | when one of them was seen last, by the clock of the site |
 | `within` | int | seconds, above 0 |
 
-No names and no addresses. An answer that does not have this shape is refused, so that nothing can read as "nobody there" by mistake; a connector that does not know the call answers as it does to any unknown one, and the site is then *unknown* to ThreadCare. No connector answers it yet.
+No names and no addresses. An answer that does not have this shape is refused, so that nothing can read as "nobody there" by mistake; a connector that does not know the call answers as it does to any unknown one, and the site is then *unknown* to ThreadCare. The WordPress connector answers it from 0.7.0, the Joomla connector not yet. Who counts and what counts as work is each connector's matter (sections 6 and 7).
 
 ## 4. What is not protected
 
@@ -164,5 +164,6 @@ So for a release: the version of a connector goes up with every change of it, an
 - Updates run with WordPress's own upgraders, also in the backend. Before one, the search for plugins and themes is made anew, so that a changed download key is taken up. Refused where WordPress may not write its files directly, or PHP allows less than 64 MB or 30 s.
 - After any update WordPress installs pending translations by itself; a translation job asked for afterwards is refused, as it is no longer offered.
 - **WordPress itself** (`kind` `core`, `id` `wordpress` or `wordpress-major`) takes two steps: `update` replaces the files and leaves the job `running` with `step` `database`; `status` then brings the database up to the new code.
+- **`presence`** (from 0.7.0) counts users with `edit_posts` or `manage_options`, within 15 minutes. While pairing is on, the connector notes for each the time of the last page of the backend or the front, at most once a minute (user meta `threadcare_seen`, dropped on logout, after a day and on uninstall). Of the requests in the background only the heartbeat of a focused window counts; a post whose edit lock was refreshed within 150 s counts too. Work through the REST API or XML-RPC alone, as by an app, is not seen.
 - Jobs lie in `wp-content/uploads/threadcare/jobs/`.
 - Must-use plugins and drop-ins are not reported. A multisite is not tested.

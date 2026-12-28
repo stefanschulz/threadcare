@@ -4,7 +4,7 @@
 
 ### Changes
 
-- `bin/threadcare presence` asks the sites who is at work on them, and says by its exit code whether all are free. No connector answers yet, so every site is *unknown* until the next connector versions.
+- `bin/threadcare presence` asks the sites who is at work on them, and says by its exit code whether all are free. The WordPress connector 0.7.0 answers it: editors and administrators seen within 15 minutes, a count without names. Joomla sites are *unknown* until their connector does too.
 
 ### Fixes
 

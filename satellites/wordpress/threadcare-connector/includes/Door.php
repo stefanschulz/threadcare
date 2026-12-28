@@ -103,7 +103,9 @@ final class Door
     {
         ob_start();
         $call = self::asked();
-        if ($call->name === Call::INVENTORY) {
+        if ($call->name === Call::PRESENCE) {
+            $json = Watch::presence()->toJson();
+        } elseif ($call->name === Call::INVENTORY) {
             $json = (new Collector())->collect($backend)->toJson();
         } else {
             $updater = new Updater(new JobStore(wp_upload_dir(null, false)['basedir'] . '/threadcare/jobs'), Collector::allows(), $backend);

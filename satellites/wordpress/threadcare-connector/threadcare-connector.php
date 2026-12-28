@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ThreadCare Connector
  * Description: Lets ThreadCare read which updates are pending on this site. It installs them only if you allow it.
- * Version: 0.6.2
+ * Version: 0.7.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Stefan Schulz
@@ -20,8 +20,14 @@ require_once __DIR__ . '/includes/Collector.php';
 require_once __DIR__ . '/includes/Updater.php';
 require_once __DIR__ . '/includes/Releases.php';
 require_once __DIR__ . '/includes/Settings.php';
+require_once __DIR__ . '/includes/Watch.php';
 
 ThreadCare\WordPress\Door::watch();
+
+// who is at work: a page of the backend or the front, and the end of it
+add_action('admin_init', [ThreadCare\WordPress\Watch::class, 'note']);
+add_action('template_redirect', [ThreadCare\WordPress\Watch::class, 'note']);
+add_action('wp_logout', [ThreadCare\WordPress\Watch::class, 'left']);
 
 // before the redirects of WordPress, which run on the same hook
 add_action('template_redirect', [ThreadCare\WordPress\Door::class, 'answer'], 0);

@@ -1,7 +1,7 @@
 <?php
 
 // One signed call to a paired test site, for update-test-joomla.sh. In the tools container:
-// php update-probe.php <service> inventory|status <job>|update <job> <kind> <id> <from> <to>|extract <password>
+// php update-probe.php <service> inventory|presence|status <job>|update <job> <kind> <id> <from> <to>|extract <password>
 declare(strict_types=1);
 
 use ThreadCare\Protocol\Call;
@@ -26,6 +26,7 @@ if (($via = getenv('TC_VIA')) !== false) {
 }
 $body = match ($call) {
     'inventory' => '{"call":"inventory"}',
+    'presence' => '{"call":"presence"}',
     'status' => Call::status($argv[3]),
     'update' => Call::update(new Job($argv[3], $argv[4], $argv[5], $argv[6], $argv[7])),
     default => throw new InvalidArgumentException("Unknown call ."),
