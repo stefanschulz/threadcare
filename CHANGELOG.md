@@ -4,11 +4,11 @@
 
 ### Changes
 
-- `bin/threadcare presence` asks the sites who is at work on them, and says by its exit code whether all are free. The WordPress connector 0.7.0 answers it: editors and administrators seen within 15 minutes, a count without names. Joomla sites are *unknown* until their connector does too.
+- `bin/threadcare presence` asks the sites who is at work on them, and says by its exit code whether all are free. The connectors WordPress 0.7.0 and Joomla 0.5.0 answer it: editors and administrators seen within 15 minutes, a count without names. A site with an older connector is *unknown*.
 
 ### Fixes
 
-- Joomla: an extension that names itself by a key of its language file (*PLG_SYSTEM_…*) is listed by its English name. Connector 0.4.4.
+- Joomla: an extension that names itself by a key of its language file (*PLG_SYSTEM_…*) is listed by its English name. Connector 0.5.0.
 
 ## [1.8.2]
 

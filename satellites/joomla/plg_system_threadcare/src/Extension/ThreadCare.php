@@ -9,6 +9,7 @@ use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Router\Exception\RouteNotFoundException;
 use ThreadCare\Joomla\Inventory\Collector;
+use ThreadCare\Joomla\Presence\Watch;
 use ThreadCare\Joomla\Update\Updater;
 use ThreadCare\Protocol\Allows;
 use ThreadCare\Protocol\Call;
@@ -68,7 +69,14 @@ final class ThreadCare extends CMSPlugin implements SubscriberInterface
 
         $app->getLanguage()->load('lib_joomla', JPATH_ADMINISTRATOR);
         $allows = (string) $this->params->get('allows', Allows::REPORT);
-        if ($call->name === Call::INVENTORY) {
+        if ($call->name === Call::PRESENCE) {
+            $presence = (new Watch())->presence(time());
+            if ($presence === null) {
+                // ThreadCare reads this as "unknown": there is nothing to look at
+                throw new \RuntimeException('This site keeps no session table.', 501);
+            }
+            $json = $presence->toJson();
+        } elseif ($call->name === Call::INVENTORY) {
             $json = (new Collector())->collect($allows)->toJson();
         } else {
             $updater = new Updater(new JobStore(\dirname(__DIR__, 2) . '/data/jobs'), $allows);

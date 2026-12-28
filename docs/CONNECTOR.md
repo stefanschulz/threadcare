@@ -60,7 +60,7 @@ A component:
 |---|---|
 | `kind` | `core`, `extension` (Joomla), `plugin` (WordPress), `theme`, `translation` |
 | `id` | unique within the kind on this site, and what a later `update` will name |
-| `name` | for people; on Joomla the English name, also where the manifest has a key of a language file (from connector 0.4.4) |
+| `name` | for people; on Joomla the English name, also where the manifest has a key of a language file (from connector 0.5.0) |
 | `installed` | installed version |
 | `offered` | the version the system offers, or null |
 | `enabled` | whether it is active |
@@ -116,7 +116,7 @@ The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on ans
 | `last` | int or null | when one of them was seen last, by the clock of the site |
 | `within` | int | seconds, above 0 |
 
-No names and no addresses. An answer that does not have this shape is refused, so that nothing can read as "nobody there" by mistake; a connector that does not know the call answers as it does to any unknown one, and the site is then *unknown* to ThreadCare. The WordPress connector answers it from 0.7.0, the Joomla connector not yet. Who counts and what counts as work is each connector's matter (sections 6 and 7).
+No names and no addresses. An answer that does not have this shape is refused, so that nothing can read as "nobody there" by mistake; a connector that does not know the call answers as it does to any unknown one, and the site is then *unknown* to ThreadCare. The WordPress connector answers it from 0.7.0, the Joomla connector from 0.5.0. Who counts and what counts as work is each connector's matter (sections 6 and 7).
 
 ## 4. What is not protected
 
@@ -143,6 +143,8 @@ A change that an older side would misread raises the number. ThreadCare shows a 
 - Jobs lie in the plugin's `data/jobs/`.
 
 A system plugin that fails to load takes the whole site with it, and the command line installer too: a first build did that on Joomla 5.2. Every supported version therefore has a test site, and the tests ask for the front page with the connector enabled.
+
+- **`presence`** (from 0.5.0) reads Joomla's session table, as the dashboard does, and notes nothing itself. It counts users seen within 15 minutes who may log in to the backend or may create or edit content in `com_content`, in the backend or the frontend. A page that keeps its session alive (edit forms, some settings pages) counts while it is open. Where Joomla keeps no table (another session handler and session metadata switched off) the connector answers with status 501 instead of "nobody".
 
 ## 7. The WordPress connector
 
