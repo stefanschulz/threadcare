@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.8.2]
+
+A Joomla product of several extensions is no longer listed as vulnerable for its modules and plugins, and *Security* names one thing only. The connectors are unchanged.
+
 ### Changes
 
 - The menu entry *Security* is now *Vulnerabilities*, and *System > Security*, with the passkeys, is now *System > Sign-in*. The two had one name and nothing to do with each other.
