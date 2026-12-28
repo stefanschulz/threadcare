@@ -22,6 +22,7 @@ final class Sentences
                 'cli' => ' from the command line',
                 default => '',
             } . self::count($v['items'] ?? null, 'update'),
+            'run.held' => 'Update run held back: somebody is at work',
             'run.done' => 'Update run finished' . self::count($v['items'] ?? null, 'update'),
             'run.failed' => 'Update run failed' . self::why($v),
             'run.refused' => 'Update run refused' . self::why($v),

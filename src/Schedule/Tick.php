@@ -7,6 +7,7 @@ namespace ThreadCare\Schedule;
 use Closure;
 use ThreadCare\Activity\ActivityLog;
 use ThreadCare\Mail\Notifier;
+use ThreadCare\Remote\PresenceAsker;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Security\Ledger;
@@ -17,6 +18,7 @@ use ThreadCare\Update\NewestRelease;
 use ThreadCare\Update\PhpReleases;
 use ThreadCare\Updating\Autopilot;
 use ThreadCare\Updating\Backups;
+use ThreadCare\Updating\HeldBack;
 use ThreadCare\Updating\FailureMail;
 use ThreadCare\Updating\Runner;
 use ThreadCare\Updating\RunStore;
@@ -47,7 +49,16 @@ final class Tick
         $slow = ($this->transport)(max(30, $budget));
         $runner = new Runner($store, $runs, $slow, new SiteCheck($slow), new Backups($this->data, $slow), $activity);
         $watcher = new Watcher($store, $runs, $runner, new FailureMail($this->data, $runs, Notifier::mailer(...)));
-        $autopilot = new Autopilot($store, $runs, $runner, new TimingStore($this->data), $ledger);
+        $autopilot = new Autopilot(
+            $store,
+            $runs,
+            $runner,
+            new TimingStore($this->data),
+            $ledger,
+            new PresenceAsker($store, ($this->transport)(PresenceAsker::TIMEOUT)),
+            new HeldBack($store, $this->data, Notifier::mailer(...)),
+            $activity,
+        );
 
         $start = microtime(true);
         $ledger->update(time());

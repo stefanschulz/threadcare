@@ -5,6 +5,7 @@
 ### Changes
 
 - *Presence*: who is at work on the sites, asked on demand, for all sites or for one; the confirmation before an update says it too.
+- Automatic updates wait while somebody is at work on a site. After three windows held back, one mail says so.
 - `bin/threadcare presence` asks the same, and says by its exit code whether all are free. The connectors WordPress 0.7.0 and Joomla 0.5.0 answer it: editors and administrators seen within 15 minutes, a count without names. A site with an older connector is *unknown*.
 
 ### Fixes

@@ -72,7 +72,7 @@ final class SiteStore
     /** Everything that is kept about a site, the history of its updates with it. */
     public function remove(string $id): void
     {
-        foreach (['sites', 'readings', 'rules', 'sightings'] as $kind) {
+        foreach (['sites', 'readings', 'rules', 'sightings', 'held'] as $kind) {
             $file = $this->file($kind, $id);
             if (is_file($file)) {
                 unlink($file);
@@ -108,6 +108,26 @@ final class SiteStore
         ]);
         if ($reading->failure === null && $reading->inventory !== null && $reading->readAt !== null) {
             $this->sight($id, $reading->inventory, $reading->readAt);
+        }
+    }
+
+    /** @return array{window: int, count: int, mailed: bool}|null for a site whose automatic updates wait */
+    public function held(string $id): ?array
+    {
+        $data = $this->read('held', $id);
+
+        return is_int($data['window'] ?? null) && is_int($data['count'] ?? null)
+            ? ['window' => $data['window'], 'count' => $data['count'], 'mailed' => ($data['mailed'] ?? false) === true]
+            : null;
+    }
+
+    /** @param array{window: int, count: int, mailed: bool}|null $held */
+    public function saveHeld(string $id, ?array $held): void
+    {
+        if ($held !== null) {
+            $this->write('held', $id, $held);
+        } elseif (is_file($this->file('held', $id))) {
+            unlink($this->file('held', $id));
         }
     }
 

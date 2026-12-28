@@ -146,3 +146,5 @@ Where mail is set up, one goes out at once for what concerns a site for the firs
 *Presence* asks every site, when *Check now* is pressed, how many editors and administrators were seen in the last 15 minutes, and says above the list whether all sites are free. *Who is there?* on a site's page asks that one. The confirmation before an update by hand says it too; it is a warning, the update can be started anyway.
 
 A site that does not answer, whose connector is too old to say, or that was not asked because the request ran out of time is *unknown*, never free. Nothing of the answers is kept. Each site has 10 seconds; those that could not be read last time are asked last.
+
+**The rules wait** while somebody is at work: a site is asked just before a run would start, and no run starts while somebody is there. The next call of the cron address asks again, within the window; an update that ends a known vulnerability waits too. A site that cannot say does not wait. The activity notes it once per window, and when a site was held back in three windows in a row, one mail says so. Runs already going are not stopped, and there is no switch for it.

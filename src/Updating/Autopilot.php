@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace ThreadCare\Updating;
 
 use RuntimeException;
+use ThreadCare\Activity\Activity;
+use ThreadCare\Activity\NullActivity;
+use ThreadCare\Remote\PresenceAsker;
+use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Rules\Planner;
 use ThreadCare\Rules\TimingStore;
 use ThreadCare\Rules\Verdict;
@@ -27,6 +31,9 @@ final class Autopilot
         private readonly Runner $runner,
         private readonly TimingStore $timing,
         private readonly ?Ledger $ledger = null,
+        private readonly ?PresenceAsker $presence = null,
+        private readonly ?HeldBack $held = null,
+        private readonly Activity $activity = new NullActivity(),
     ) {
     }
 
@@ -53,8 +60,18 @@ final class Autopilot
                 }
             }
             if ($take === []) {
+                $this->held?->release($site);
                 continue;
             }
+            // asked only now, just before a run would start
+            if ($this->atWork($site)) {
+                if ($this->held?->note($site, (int) $timing->windowFor($rules)->opened($now, $timing->zone()))) {
+                    $this->activity->record('run.held', '-', '', ['site' => $site->id, 'name' => $site->name]);
+                }
+                $this->held?->mail($site, 20);
+                continue;
+            }
+            $this->held?->release($site);
             try {
                 $this->runner->create($site, $take, $now, true);
                 $started++;
@@ -64,6 +81,16 @@ final class Autopilot
         }
 
         return $started;
+    }
+
+    /** A site that cannot say does not hold the run back: an old connector would stop all automatic updates. */
+    private function atWork(Site $site): bool
+    {
+        try {
+            return ($this->presence?->ask($site)->active ?? 0) > 0;
+        } catch (ReadFailed) {
+            return false;
+        }
     }
 
     private function ranLately(Site $site, int $now): bool

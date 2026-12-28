@@ -62,8 +62,14 @@ rules closed never tcbroken/tcbroken.php tcfatal/tcfatal.php
 expect 'outside its window nothing starts' 'none' "$(grep -q 'updates started' <<<"$(cron)" && echo started || echo none)"
 expect 'and nothing is installed' '1.0.0' "$(version tcpatch)"
 
-# inside it: patch and minor by their kind, the major update waits by its kind, "never" stays
+# somebody at work (stage 9): an open post holds the run back. Who was seen by another test does not count here.
+wp eval 'delete_metadata("user", 0, "threadcare_seen", "", true); update_post_meta(1, "_edit_lock", time() . ":1");' >/dev/null
 rules open never tcbroken/tcbroken.php tcfatal/tcfatal.php
+expect 'while somebody is at work nothing starts' 'none' "$(grep -q 'updates started' <<<"$(cron)" && echo started || echo none)"
+expect 'and the activity says why' '"event":"run.held"' "$(cat "$data/activity.log" 2>/dev/null)"
+wp eval 'delete_metadata("post", 0, "_edit_lock", "", true);' >/dev/null
+
+# inside it: patch and minor by their kind, the major update waits by its kind, "never" stays
 answer="$(cron)"
 expect 'the cron address starts a run' 'updates started 1' "$answer"
 history="$(tc runs wp)"

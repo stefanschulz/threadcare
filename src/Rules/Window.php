@@ -59,6 +59,24 @@ final readonly class Window
         return $this->next($now, $zone) === $now;
     }
 
+    /** When the window that is open now began; null while it is closed. */
+    public function opened(int $now, DateTimeZone $zone): ?int
+    {
+        $today = (new DateTimeImmutable("@$now"))->setTimezone($zone)->setTime(0, 0);
+        foreach ([$today->modify('-1 day'), $today] as $day) {
+            if (!in_array((int) $day->format('N'), $this->days, true)) {
+                continue;
+            }
+            $start = self::at($day, $this->from)->getTimestamp();
+            $end = self::at($this->to > $this->from ? $day : $day->modify('+1 day'), $this->to)->getTimestamp();
+            if ($now >= $start && $now < $end) {
+                return $start;
+            }
+        }
+
+        return null;
+    }
+
     /** $now while the window is open, else when it opens next; null for a window without days. */
     public function next(int $now, DateTimeZone $zone): ?int
     {
