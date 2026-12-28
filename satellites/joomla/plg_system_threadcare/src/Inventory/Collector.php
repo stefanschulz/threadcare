@@ -7,6 +7,8 @@ namespace ThreadCare\Joomla\Inventory;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Extension\ExtensionHelper;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Language;
+use Joomla\CMS\Language\LanguageFactoryInterface;
 use Joomla\CMS\Object\CMSObject;
 use Joomla\Component\Installer\Administrator\Helper\InstallerHelper;
 use Joomla\Database\DatabaseInterface;
@@ -17,7 +19,7 @@ use ThreadCare\Protocol\Inventory;
 /** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
 final class Collector
 {
-    private const VERSION = '0.4.3';
+    private const VERSION = '0.4.4';
     /** Seconds for which the result of the last search for updates is good enough. */
     private const CACHE = 3600;
 
@@ -60,6 +62,8 @@ final class Collector
         }
 
         $components = [new Component('core', 'joomla', 'Joomla', JVERSION, $core, true)];
+        // English whatever the site speaks: the same names everywhere, and those of the vulnerability records
+        $language = Factory::getContainer()->get(LanguageFactoryInterface::class)->createLanguage('en-GB', false);
         $query = 'SELECT extension_id, name, type, element, folder, client_id, enabled, manifest_cache FROM #__extensions';
         foreach ($db->setQuery($query)->loadObjectList() as $row) {
             // what comes with Joomla is updated with the core
@@ -70,7 +74,7 @@ final class Collector
             $components[] = new Component(
                 $row->type === 'template' ? 'theme' : 'extension',
                 implode(':', [$row->type, $row->folder, $row->element, $row->client_id]),
-                mb_substr((string) ($manifest->name ?? $row->name), 0, 200),
+                mb_substr($this->name($language, $row, (string) ($manifest->name ?? $row->name)), 0, 200),
                 mb_substr((string) ($manifest->version ?? ''), 0, 100),
                 $offers[(int) $row->extension_id] ?? null,
                 (bool) $row->enabled,
@@ -95,6 +99,26 @@ final class Collector
             // Joomla 5.4 and later can update the core by itself
             version_compare(JVERSION, '5.4', '>=') && (bool) ComponentHelper::getParams('com_joomlaupdate')->get('autoupdate')
         );
+    }
+
+    /**
+     * A manifest may name its extension by a key of its language file (PLG_SYSTEM_X). The words for it are looked up
+     * where Joomla's extension manager looks; a name that is no key stays as it is.
+     */
+    private function name(Language $language, object $row, string $name): string
+    {
+        $base = (int) $row->client_id === 1 ? JPATH_ADMINISTRATOR : JPATH_SITE;
+        $element = (string) $row->element;
+        [$extension, $path] = [
+            'component' => [$element, JPATH_ADMINISTRATOR . '/components/' . $element],
+            'plugin' => ['plg_' . $row->folder . '_' . $element, JPATH_PLUGINS . '/' . $row->folder . '/' . $element],
+            'module' => [$element, $base . '/modules/' . $element],
+            'template' => ['tpl_' . $element, $base . '/templates/' . $element],
+            'library' => ['lib_' . $element, JPATH_SITE . '/libraries/' . $element],
+        ][$row->type] ?? [$element, JPATH_SITE];
+        $language->load($extension . '.sys', JPATH_ADMINISTRATOR) || $language->load($extension . '.sys', $path);
+
+        return $language->_($name);
     }
 
     /** The rule of Joomla's own update list: an extension that takes a download key and has none cannot be fetched. */

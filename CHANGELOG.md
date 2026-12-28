@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- Joomla: an extension that names itself by a key of its language file (*PLG_SYSTEM_…*) is listed by its English name. Connector 0.4.4.
+
 ## [1.8.2]
 
 A Joomla product of several extensions is no longer listed as vulnerable for its modules and plugins, and *Security* names one thing only. The connectors are unchanged.

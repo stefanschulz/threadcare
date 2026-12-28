@@ -50,6 +50,7 @@ for pair in "joomla5 8710" "joomla6 8711" "joomlafloor 8712"; do
         $d->query("UPDATE {$c->dbprefix}update_sites SET extra_query = \x27dlid=abc\x27 WHERE name = \x27tckey\x27");'
     expect 'and with a key it is not' '"offered":"1.0.1","enabled":false}' "$(keyed)"
     expect 'the inventory says the setting' '"allows":"report"' "$(probe inventory)"
+    expect 'an extension named by a language key is named in words' '"name":"System - ThreadCare' "$(probe inventory)"
     expect 'report only refuses' '"state":"refused"' "$(probe update "$(id a)" "${patch[@]}")"
 
     setting small
