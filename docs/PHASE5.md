@@ -6,7 +6,7 @@ The password and the code from the app stay as they are. A passkey is a second w
 
 ## 1. Done when
 
-- A passkey can be added, renamed and removed under *System > Security*.
+- A passkey can be added, renamed and removed under *System > Security* (called *Sign-in* since 1.8.2; the plan keeps the old name).
 - The login page offers it; one confirmation on the device (with its PIN, finger or face) logs in, without password or code.
 - The password with the code works as before, with and without passkeys.
 - `bin/threadcare admin passkey` lists and removes passkeys when the web interface cannot be reached.

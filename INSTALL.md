@@ -1,10 +1,10 @@
 # Installing ThreadCare
 
-ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a summary, and installs updates by hand on the sites that allow it (docs/WEB.md), with a backup by ThreadSafe before them if you have one.
+ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a summary and tells of known vulnerabilities, and installs updates, by hand or by rule, on the sites that allow it (docs/WEB.md), with a backup by ThreadSafe before them if you have one.
 
 ## What you need
 
-- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring`, `openssl` and `zlib`, reachable by HTTPS. Outgoing connections to your sites must be allowed; to www.php.net too, if you want the hints about newer PHP versions, and to euvdservices.enisa.europa.eu (and services.nvd.nist.gov, if chosen) for the known vulnerabilities.
+- A web host with PHP 8.4 or newer and the extensions `json`, `mbstring`, `openssl` and `zlib`, reachable by HTTPS. Outgoing connections to your sites must be allowed; to www.php.net too, if you want the hints about newer PHP versions, and to euvdservices.enisa.europa.eu (and services.nvd.nist.gov, if chosen) for the known vulnerabilities; to api.github.com and github.com for new versions of ThreadCare.
 - Something that calls one address every few minutes: a cron job of the host or a cron service.
 - Sites with Joomla 5 or 6 on PHP 8.1 or newer, or WordPress 6.0 or newer on PHP 7.4 or newer.
 
@@ -12,7 +12,7 @@ ThreadCare shows the pending updates of your Joomla and WordPress sites, mails a
 
 ### From a release (the usual way)
 
-A release has three files, on the page of the release of the repository: `threadcare-install.php` (the installer), `threadcare-X.Y.Z.zip` (the same program, for updates) and `SHA256SUMS`. Nothing is fetched from there by ThreadCare itself: you download, and you check.
+A release, on the releases page of the repository, has among its files `threadcare-install.php` (the installer), `threadcare-X.Y.Z.zip` with its signature (the same program, for updates), the two connectors and `SHA256SUMS`. To install, you need the installer; later releases the installation can fetch itself (section 7).
 
 1. Make an empty directory that the web server serves as a (sub)domain, and upload `threadcare-install.php` into it. Hosting panels often put an `index.html` of their own there: delete it. If you want, check its SHA-256 against `SHA256SUMS` before.
 2. Open `https://<your address>/threadcare-install.php`. The installer makes a file `threadcare-install-key.php` next to itself and asks for the key in it: read the file by FTP or with the file manager of the host. Only someone with access to the files can go on.
@@ -55,7 +55,7 @@ A server that cannot resolve its own name (`curl` says it could not resolve the 
 
 ## 3. Connectors on the sites
 
-The connectors are not updated with ThreadCare: they are installed, and replaced, by hand on each site. Download the two archives from the page of the release: `threadcare-connector-joomla-*.zip` for Joomla and `threadcare-connector-wordpress-*.zip` for WordPress. They are also inside `threadcare-X.Y.Z.zip` and on the host in `<home>/releases/X.Y.Z/connectors/`. A clone builds them with `php tools/build-connector.php joomla` and `… wordpress` into `dist/`. The release notes say when a connector has a new version.
+The connectors are not part of an update of ThreadCare. Each is installed once by hand; later versions the site finds itself, like the update of any extension or plugin, so ThreadCare lists them and can install them where the site allows it (Joomla connector 0.3.0 and WordPress connector 0.4.0 or newer). For the first installation, download the two archives from the page of the release: `threadcare-connector-joomla-*.zip` for Joomla and `threadcare-connector-wordpress-*.zip` for WordPress. They are also inside `threadcare-X.Y.Z.zip` and on the host in `<home>/releases/X.Y.Z/connectors/`. A clone builds them with `php tools/build-connector.php joomla` and `… wordpress` into `dist/`. The release notes say when a connector has a new version.
 
 - **Joomla:** install the archive; after the first installation, *Set up ThreadCare* leads to the plugin. Set *Status* to *Enabled* and *Pairing* to *Yes*, save, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site. Switch Joomla's automatic core updates off.
 - **WordPress:** upload and activate the plugin, follow *Set up ThreadCare* (or *Settings > ThreadCare*), switch pairing on, copy the pairing string. *ThreadCare may* stays on *Report only* until you want it to update this site.
@@ -132,5 +132,5 @@ ThreadCare is tried on Apache with PHP's own limits of 5 seconds and 64 MB, on t
 ## Keeping it
 
 - **Back up `data/`** (in the home), and keep the copy private: it holds the secrets of the connectors and the SMTP password.
-- **Connectors:** install a new archive over the old one; pairing stays. A connector older than 0.2.0 (Joomla) or 0.3.0 (WordPress) can be read but not updated through.
+- **Connectors:** they are updated like other extensions (section 3); a new archive installed over the old one works too. Pairing stays. A connector older than 0.2.0 (Joomla) or 0.3.0 (WordPress) can be read but not updated through.
 - **Locked out:** `php <home>/bin/threadcare admin password`, `php <home>/bin/threadcare admin two-factor off`. Without a shell: delete `data/two-factor.json` to set up the second factor again, or `data/account.json` to start over with the setup page (the sites stay).
