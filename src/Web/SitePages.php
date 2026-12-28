@@ -60,6 +60,9 @@ final class SitePages
                 return $this->page('Vulnerabilities', $security->render(time(), $flash), nav: 'vulnerabilities');
             }
         }
+        if ($page === 'presence' && $this->request->query('id') === null) {
+            return $this->page('Presence', $flash . (new PresenceView($this->store, $this->transport))->page($post, $this->csrf), nav: 'presence');
+        }
         if ($page === 'readall' && $post) {
             $session['flash'] = $this->readAll()->toSession();
 
@@ -123,6 +126,12 @@ final class SitePages
         }
         if ($page === 'edit' && $post) {
             return $this->edit($site, $session);
+        }
+        if ($page === 'presence' && $post) {
+            $answer = (new PresenceView($this->store, $this->transport))->ask([$site])[$site->id];
+            $session['flash'] = PresenceView::notice($answer)->toSession();
+
+            return Response::redirect('?page=site&id=' . $site->id);
         }
         if ($page === 'check' && $post) {
             $session['flash'] = $this->check($site)->toSession();
@@ -205,7 +214,10 @@ final class SitePages
             . Html::editor('name', 'Name of the site', '?page=edit&id=' . $site->id,
                 '<label>Name<input name="name" required maxlength="100" value="' . Html::e($site->name) . '"></label>', $this->csrf);
 
-        return Html::page($site->name, $body, $this->csrf, $error === '' ? 200 : 400, true, '', Html::pen('name', 'Rename'));
+        $there = '<form method="post" action="?page=presence&amp;id=' . Html::e($site->id) . '">' . Html::token($this->csrf)
+            . '<button data-busy="Asking…" title="Is somebody at work on this site?">Who is there?</button></form>';
+
+        return Html::page($site->name, $body, $this->csrf, $error === '' ? 200 : 400, true, '', Html::pen('name', 'Rename') . $there);
     }
 
     private function updatesPage(Site $site, string $flash): Response

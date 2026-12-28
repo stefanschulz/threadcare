@@ -18,6 +18,7 @@ use ThreadCare\Mail\MailSettings;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Pairing;
+use ThreadCare\Protocol\Presence;
 use ThreadCare\Remote\Transport;
 use ThreadCare\Site\SiteStore;
 use ThreadCare\Updating\Item;
@@ -43,6 +44,8 @@ final class AppTest extends TestCase implements Transport
     private string $cookie = '';
     /** What happens while the site is being asked, the request that asks it still running. */
     private ?Closure $during = null;
+    /** How many the site says are at work; null for a connector that cannot say. */
+    private ?int $presence = 0;
 
     protected function setUp(): void
     {
@@ -59,6 +62,10 @@ final class AppTest extends TestCase implements Transport
         [$during, $this->during] = [$this->during, null];
         if ($during !== null) {
             $during();
+        }
+
+        if (str_contains($body, '"presence"')) {
+            return $this->presence === null ? [404, ''] : [200, (new Presence($this->presence, time(), 900))->toJson()];
         }
 
         return [200, (new Inventory('0.1.0', 'joomla', '5.4.10', '8.3.0', -1, 0, [
@@ -433,6 +440,33 @@ final class AppTest extends TestCase implements Transport
         preg_match('/name="csrf" value="([0-9a-f]+)"/', $page, $match);
 
         return $match[1] ?? '';
+    }
+
+    public function testWhoIsAtWorkIsAskedOnDemandAndNeverGuessed(): void
+    {
+        $this->logIn();
+        $csrf = $this->csrf($this->call('GET', 'add')->body);
+        $this->call('POST', 'add', ['csrf' => $csrf, 'name' => 'x', 'pairing' => $this->pairing()]);
+
+        $page = $this->call('GET', 'presence')->body;
+        self::assertStringContainsString('Check now', $page);
+        self::assertStringNotContainsString('free', $page);
+        self::assertStringContainsString('All sites are free.', $this->call('POST', 'presence', ['csrf' => $csrf])->body);
+
+        $this->presence = 2;
+        self::assertStringContainsString('Somebody is at work on 1 site.', $this->call('POST', 'presence', ['csrf' => $csrf])->body);
+        self::assertSame(303, $this->call('POST', 'presence', ['csrf' => $csrf], query: ['id' => 'x'])->status);
+        self::assertStringContainsString('2 people are at work', $this->call('GET', 'site', query: ['id' => 'x'])->body);
+        $confirm = $this->call('POST', 'confirm', ['csrf' => $csrf, 'c0' => 'extension x'], query: ['id' => 'x'])->body;
+        self::assertStringContainsString('2 people are at work', $confirm);
+        self::assertStringContainsString('Update now', $confirm);
+
+        $this->presence = null;
+        $page = $this->call('POST', 'presence', ['csrf' => $csrf])->body;
+        self::assertStringContainsString('1 site cannot say.', $page);
+        self::assertStringNotContainsString('All sites are free.', $page);
+
+        self::assertSame(403, $this->call('POST', 'presence')->status);
     }
 
     public function testTheChosenSchemeIsKeptInACookie(): void

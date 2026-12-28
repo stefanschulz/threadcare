@@ -71,6 +71,13 @@ final class UpdatesPage
         $hidden = '';
         $n = 0;
         $selected = $this->selected();
+        $asked = [];
+        foreach ($this->sites() as [$site]) {
+            if (($selected[$site->id] ?? []) !== []) {
+                $asked[] = $site;
+            }
+        }
+        $there = $this->updates->presenceStatement($asked);
         foreach ($this->sites() as [$site, $choice]) {
             $list = '';
             foreach ($choice->options as $option) {
@@ -81,7 +88,7 @@ final class UpdatesPage
                 }
             }
             if ($list !== '') {
-                $rows .= '<section class="tile wide"><header><h2>' . Html::e($site->name) . '</h2></header><ul class="choose">' . $list . '</ul>' . $this->updates->backupStatement($site) . '</section>';
+                $rows .= '<section class="tile wide"><header><h2>' . Html::e($site->name) . '</h2></header><ul class="choose">' . $list . '</ul>' . $this->updates->backupStatement($site) . ($there[$site->id] ?? '') . '</section>';
             }
         }
         if ($rows === '') {

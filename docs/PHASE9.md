@@ -51,7 +51,7 @@ An open tab is not work, except where something is being edited in it. What coun
 
 ### 3.4 ThreadCare
 
-- **Pages:** an entry *Presence* in the menu; a line with *Check now* on the page of a site; the warning on the confirmation. The sites are asked one after the other with a short time limit (10 s), step by step as *Read all* does.
+- **Pages:** an entry *Presence* in the menu; a line with *Check now* on the page of a site; the warning on the confirmation. The sites are asked one after the other with a short time limit (10 s), within the time of one request; a site not reached is unknown. Nothing is kept, so there is no going on where it stopped as with *Read all*.
 - **Rules:** `Autopilot` asks only when it is about to start a run. Somebody at work: no run now, noted once per window in the activity. An answer that cannot be had does **not** hold the run back. An update that ends a known vulnerability waits too. After three windows in which a site was held back, one mail says so.
 - **Runs already going** are not stopped.
 

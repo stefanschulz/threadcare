@@ -181,8 +181,22 @@ final class RunPages
 
         return Html::page('Update ' . $site->name, '<p>These are updated, one after the other:</p><ul class="choose">' . $rows . '</ul>'
             . $this->backupStatement($site)
+            . $this->presenceStatement([$site])[$site->id]
             . '<form method="post" action="?page=start&amp;id=' . $id . '">' . Html::token($this->csrf) . $hidden
             . '<button data-busy="Starting…">Update now</button></form><p><a href="?page=updates&amp;id=' . $id . '">Do not update</a></p>', $this->csrf, 200, true);
+    }
+
+    /**
+     * For a page of confirmation: whether somebody is at work. A warning, the update can be started anyway.
+     *
+     * @param list<Site> $sites
+     * @return array<string, string> by site id
+     */
+    public function presenceStatement(array $sites): array
+    {
+        $answers = (new PresenceView($this->store, $this->transport))->ask($sites);
+
+        return array_map(static fn ($answer): string => Html::notice(PresenceView::text($answer), PresenceView::kind($answer)), $answers);
     }
 
     private function step(Site $site, string $id): void

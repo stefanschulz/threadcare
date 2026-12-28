@@ -17,6 +17,7 @@ final class Html
     /** Icons of the menu, from ThreadSafe. */
     private const ICONS = [
         'sites' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+        'presence' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
         'updates' => '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5M5 20h14"/>',
         'security' => '<path d="M12 3l7 3v5c0 4.6-3 8.3-7 10-4-1.7-7-5.4-7-10V6z"/><path d="M12 8v5M12 16v.5"/>',
         'schedule' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -87,7 +88,7 @@ final class Html
             $frame = '<header class="bar">' . $mark . '</header>' . $main;
         } else {
             $menu = '';
-            foreach ($links ? ['' => ['Sites', 'sites'], 'pending' => ['Updates', 'updates'], 'schedule' => ['Schedule', 'schedule'], 'vulnerabilities' => ['Vulnerabilities', 'security'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
+            foreach ($links ? ['' => ['Sites', 'sites'], 'pending' => ['Updates', 'updates'], 'schedule' => ['Schedule', 'schedule'], 'presence' => ['Presence', 'presence'], 'vulnerabilities' => ['Vulnerabilities', 'security'], 'system' => ['System', 'system']] : [] as $page => [$label, $icon]) {
                 $menu .= '<a href="' . ($page === '' ? './' : "?page=$page") . '"' . ($page === $nav ? ' aria-current="page"' : '') . ' title="' . $label . '">' . self::icon($icon) . '<span class="label">' . $label . '</span></a>';
             }
             $frame = '<div class="app"><header class="side">' . $mark . '<span class="version">' . self::e(Version::CURRENT) . '</span>'
