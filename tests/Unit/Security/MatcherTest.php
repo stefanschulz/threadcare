@@ -40,6 +40,32 @@ final class MatcherTest extends TestCase
         self::assertSame(['J4 joomla fixed', 'J1 component::com_exampleforms:1', 'J3 plugin:system:exframework:0', 'J5 component::com_lpn:1'], $affected);
     }
 
+    /** A product of several extensions: its modules and plugins carry numbers of their own, the component carries its version. */
+    public function testTheModulesAndPluginsOfAComponentFollowItsVersion(): void
+    {
+        $affected = $this->match('joomla', [
+            self::record('J1', 'Example Forms component for Joomla', '1.0.0-4.4.7'),
+            self::record('J2', 'Example Forms component for Joomla', '5.0.0-5.2.9'),
+            // concerns the plugin alone: the component is not looked up under it
+            self::record('J3', 'Example Forms Button (plg_exampleforms)', '1.0.0-1.0.5'),
+            self::record('J4', 'Lone Gallery extension for Joomla', '1.0.0-2.0'),
+        ], [
+            new Component('extension', 'component::com_exampleforms:1', 'COM_EXAMPLEFORMS', '5.2.7', null, true),
+            new Component('extension', 'module::mod_exampleforms:0', 'mod_exampleforms', '1.0', null, true),
+            new Component('extension', 'plugin:system:exampleforms:0', 'PLG_SYSTEM_EXAMPLEFORMS', '1.0', null, true),
+            new Component('extension', 'plugin:editors-xtd:exampleforms:0', 'PLG_EDITORS-XTD_EXAMPLEFORMS', '1.0', null, true),
+            // no component of this name: the plugin is all there is to judge
+            new Component('extension', 'plugin:content:lonegallery:0', 'plg_content_lonegallery', '1.0', null, true),
+        ]);
+
+        self::assertEqualsCanonicalizing([
+            'J2 component::com_exampleforms:1',
+            'J3 plugin:system:exampleforms:0',
+            'J3 plugin:editors-xtd:exampleforms:0',
+            'J4 plugin:content:lonegallery:0',
+        ], $affected);
+    }
+
     public function testWordPress(): void
     {
         $affected = $this->match('wordpress', [

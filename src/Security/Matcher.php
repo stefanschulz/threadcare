@@ -44,12 +44,17 @@ final class Matcher
         $affected = [];
         foreach ($inventories as $site => $inventory) {
             $affected[$site] = [];
+            $leaders = self::leaders($inventory);
             foreach ($inventory->components as $component) {
                 $found = [];
                 foreach (Names::ofComponent($component, $inventory->system) as $key) {
                     $found += $index[$inventory->system][$key] ?? [];
                 }
+                $leader = $leaders[self::product($component, 'plugin', 'module') ?? ''] ?? [];
                 foreach ($found as $finding) {
+                    if (self::concerns($finding, $leader, $inventory->system)) {
+                        continue;
+                    }
                     $match = self::check($finding, $component, $inventory->system);
                     if ($match !== null) {
                         $affected[$site][] = $match;
@@ -60,6 +65,39 @@ final class Matcher
         }
 
         return $affected;
+    }
+
+    /**
+     * A Joomla product often comes as a component with modules and plugins of its name, which carry numbers of their own
+     * ("1.0" beside the component's "5.2.7"). What concerns the component, or the package, is judged by its version alone.
+     *
+     * @return array<string, list<string>> the keys they are looked for under, by product
+     */
+    private static function leaders(Inventory $inventory): array
+    {
+        $leaders = [];
+        foreach ($inventory->system === 'joomla' ? $inventory->components : [] as $component) {
+            $product = self::product($component, 'component', 'package');
+            if ($product !== null) {
+                $leaders[$product] = array_merge($leaders[$product] ?? [], Names::ofComponent($component, 'joomla'));
+            }
+        }
+
+        return $leaders;
+    }
+
+    /** The product a Joomla extension of one of these types belongs to by its element: "com_x", "mod_x" and "x" are one. */
+    private static function product(Component $component, string ...$types): ?string
+    {
+        [$type, , $element] = explode(':', $component->id) + [1 => '', 2 => ''];
+
+        return in_array($type, $types, true) && $element !== '' ? Names::key($element) : null;
+    }
+
+    /** @param list<string> $keys */
+    private static function concerns(Finding $finding, array $keys, string $system): bool
+    {
+        return $keys !== [] && array_any($finding->reports, static fn (array $report): bool => array_intersect(Names::ofEntry($report['entry'], $system), $keys) !== []);
     }
 
     /**

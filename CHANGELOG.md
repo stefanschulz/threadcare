@@ -6,6 +6,10 @@
 
 - The menu entry *Security* is now *Vulnerabilities*, and *System > Security*, with the passkeys, is now *System > Sign-in*. The two had one name and nothing to do with each other.
 
+### Fixes
+
+- Joomla: the modules and plugins of a product are no longer listed as vulnerable because they carry a version number of their own, such as *1.0*, beside a component that is not affected. Since 1.8.1 such a *1.0* counts as *1.0.0*, which made them show up. The wrong findings move to *No longer there* once the site is read again.
+
 ## [1.8.1]
 
 Fixes from a review of the whole program. Among them: a Joomla 5 site with a pending update can be read again, and a session that ended stays ended. The connectors are new (Joomla 0.4.3, WordPress 0.6.2): update them on your sites.
