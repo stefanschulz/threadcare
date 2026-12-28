@@ -24,6 +24,7 @@ php bin/threadcare site add "My site" --pairing-file=pairing.txt   # or paste th
 php bin/threadcare site list
 php bin/threadcare site show my-site
 php bin/threadcare check                                            # read all sites now
+php bin/threadcare presence                                         # is somebody at work on a site? (stage 9, not in the connectors yet)
 ```
 
 Sites and what was read from them lie in `data/` (or the directory named by `THREADCARE_DATA`). The files under `data/sites/` hold the connector secrets: keep them private, and delete the pairing file after use.

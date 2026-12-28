@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- `bin/threadcare presence` asks the sites who is at work on them, and says by its exit code whether all are free. No connector answers yet, so every site is *unknown* until the next connector versions.
+
 ### Fixes
 
 - Joomla: an extension that names itself by a key of its language file (*PLG_SYSTEM_…*) is listed by its English name. Connector 0.4.4.

@@ -105,6 +105,19 @@ The Joomla connector from 0.2.0 on and the WordPress connector from 0.3.0 on ans
 - **The order of `update`:** the job is noted first (`running`, `step` `prepare`), then the site searches for updates, which can take longer than a server lets a request last; asked meanwhile, the site knows the job. After the search the job goes on, or ends as `refused` where something speaks against it. A request that dies during the search leaves the job `refused`: nothing was changed. Joomla connectors before 0.4.2 and WordPress connectors before 0.6.2 note the job only after the search; ThreadCare therefore takes *no such job* for *not yet*, asks for five minutes, and then settles it by what the site shows, after the check that follows every update.
 - **The site sets the limit:** with `small`, only patch and minor updates run; what cannot be classified waits, like a major update. The site classifies with the same code as ThreadCare (`satellites/shared/Classification.php`).
 
+## 3b. The call `presence`
+
+`{"call":"presence"}` asks who is at work on the site, now ([stage 9](PHASE9.md)). It changes nothing. The answer is `200` with `application/json`:
+
+| Field | Type | Content |
+|---|---|---|
+| `protocol` | int | `1` |
+| `active` | int | editors and administrators seen within the last `within` seconds |
+| `last` | int or null | when one of them was seen last, by the clock of the site |
+| `within` | int | seconds, above 0 |
+
+No names and no addresses. An answer that does not have this shape is refused, so that nothing can read as "nobody there" by mistake; a connector that does not know the call answers as it does to any unknown one, and the site is then *unknown* to ThreadCare. No connector answers it yet.
+
 ## 4. What is not protected
 
 The answer is not signed: it relies on HTTPS. ThreadCare checks its content and treats every text in it as untrusted. Over plain HTTP the list of a site's versions can be read and forged on the way; HTTP is meant for local test sites only. A core update of Joomla would send the password of `extract.php` in clear, in the answer and in every call of that file, which nothing else protects: ThreadCare refuses it for a site paired with `http://`.

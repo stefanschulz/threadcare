@@ -31,6 +31,7 @@ use ThreadCare\Release\Check;
 use ThreadCare\Release\Preflight;
 use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\Checker;
+use ThreadCare\Remote\PresenceAsker;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\StreamTransport;
 use ThreadCare\Remote\Transport;
@@ -63,6 +64,7 @@ final class Application
         threadcare site show <id>                            the pending updates of one site
         threadcare site remove <id>
         threadcare check [<id>]                              read one site, or all of them, now
+        threadcare presence [<id>]                           who is at work: exit 0 nobody, 1 somebody, 2 unknown
         threadcare cron                                      the address to call regularly, and when it was called
         threadcare cron run                                  do what a call of the address does, for a crontab
         threadcare site set <id> backup <source>|-           none (update without a backup), threadsafe:<connection>/<profile>
@@ -132,6 +134,7 @@ final class Application
             ($args[0] ?? '') === 'runs' && count($args) === 2 && $this->data !== null => $this->runs($this->data, $args[1]),
             ($args[0] ?? '') === 'tick' && count($args) === 3 && $this->data !== null => $this->tick($this->data, $args[1], $args[2]),
             ($args[0] ?? '') === 'check' && count($args) <= 2 => $this->check($args[1] ?? null),
+            ($args[0] ?? '') === 'presence' && count($args) <= 2 => $this->presence($args[1] ?? null),
             $args === ['cron', 'run'] && $this->cron !== null && $this->data !== null => $this->cronRun($this->cron, $this->data),
             $args === ['cron'] && $this->cron !== null => $this->cron($this->cron),
             $args === ['admin', 'password'] && $this->data !== null => $this->password($this->data),
@@ -422,6 +425,37 @@ final class Application
         }
 
         return $code;
+    }
+
+    /** For a script before work on the server: only 0 says that nobody is in the way. */
+    private function presence(?string $id): int
+    {
+        $sites = $id === null ? $this->store->all() : array_filter([$this->store->find($id)]);
+        if ($id !== null && $sites === []) {
+            return $this->fail("No such site.\n");
+        }
+        // somebody may wait for the answer: a site gets less time than for a reading
+        $transport = $this->transport instanceof StreamTransport ? new StreamTransport(PresenceAsker::TIMEOUT) : $this->transport;
+        $asker = new PresenceAsker($this->store, $transport);
+        $busy = $unknown = false;
+        foreach ($sites as $site) {
+            try {
+                $presence = $asker->ask($site);
+            } catch (ReadFailed $e) {
+                $unknown = true;
+                $this->line("$site->id: unknown - " . self::clean($e->getMessage()));
+                continue;
+            }
+            if ($presence->active === 0) {
+                $this->line("$site->id: free");
+                continue;
+            }
+            $busy = true;
+            $seen = $presence->last === null ? '' : ', last seen ' . max(0, intdiv(time() - $presence->last, 60)) . ' min ago';
+            $this->line("$site->id: $presence->active at work$seen");
+        }
+
+        return $busy ? 1 : ($unknown ? 2 : 0);
     }
 
     private function cron(Cron $cron): int

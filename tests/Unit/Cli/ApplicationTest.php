@@ -17,6 +17,7 @@ use ThreadCare\Cli\Application;
 use ThreadCare\Protocol\Component;
 use ThreadCare\Protocol\Inventory;
 use ThreadCare\Protocol\Pairing;
+use ThreadCare\Protocol\Presence;
 use ThreadCare\Remote\ApiTransport;
 use ThreadCare\Remote\ReadFailed;
 use ThreadCare\Remote\Transport;
@@ -73,6 +74,32 @@ final class ApplicationTest extends TestCase implements Transport, ApiTransport
         self::assertStringContainsString('fresh', $this->command(['site', 'list'])[1]);
         self::assertStringNotContainsString("\x1b", $this->command(['site', 'show', 'my-site'])[1]);
         self::assertStringContainsString('my-site-2', $this->command(['site', 'add', 'My Site'], "$pairing\n")[1]);
+    }
+
+    public function testPresenceTellsByItsExitCodeWhetherAllSitesAreFree(): void
+    {
+        $this->command(['site', 'add', 'a'], Pairing::encode('https://example.org/', str_repeat('c', 64)));
+
+        $this->answer = [200, (new Presence(0, null, 900))->toJson()];
+        [$code, $out] = $this->command(['presence']);
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('a: free', $out);
+
+        $this->answer = [200, (new Presence(2, time() - 180, 900))->toJson()];
+        [$code, $out] = $this->command(['presence', 'a']);
+        self::assertSame(1, $code, $out);
+        self::assertStringContainsString('a: 2 at work, last seen 3 min ago', $out);
+
+        // a connector from before this call answers as if it were not there
+        $this->answer = [404, ''];
+        [$code, $out] = $this->command(['presence']);
+        self::assertSame(2, $code, $out);
+        self::assertStringContainsString('a: unknown', $out);
+        self::assertStringNotContainsString('free', $out);
+
+        $this->answer = null;
+        self::assertSame(2, $this->command(['presence'])[0]);
+        self::assertSame(2, $this->command(['presence', 'nothing'])[0]);
     }
 
     public function testASiteIsNotRemovedWhileAnUpdateRuns(): void

@@ -1,6 +1,6 @@
 # Stage 9: is somebody working on a site?
 
-Status: planned (2026-12-28), with the decisions of section 7. Nothing is built.
+Status: planned (2026-12-28), with the decisions of section 7. Nothing is built. The spike (package 0) is done: section 8.
 
 Before an update, or before work ThreadCare knows nothing about (a restart of the server), one look says whether an editor or administrator is at work on a site.
 
@@ -44,7 +44,10 @@ Joomla shows logged-in users on the dashboard of each site; WordPress shows noth
 - **Joomla:** its own session table (user, time), as the dashboard does.
 - **WordPress** keeps no time of last activity. The connector notes it on requests of the users of 3.2, at most once a minute, one value per user, and drops values older than a day. It is the first thing the connector does outside a call of ThreadCare.
 
-An open tab is not work. WordPress (heartbeat) and Joomla (keep-alive) send requests by themselves as long as a tab is open. They should not count, except where they belong to a post being edited. What can be told apart is what the spike has to show.
+An open tab is not work, except where something is being edited in it. What counts, after the spike (section 8):
+
+- **Joomla:** the time of the session as it is. What keeps an unused tab alive runs on forms, not on the dashboard or in lists.
+- **WordPress:** pages loaded by these users; heartbeat requests only where they say that the window has the focus (`has_focus`); and posts whose edit lock WordPress has refreshed within its 150 s.
 
 ### 3.4 ThreadCare
 
@@ -81,3 +84,21 @@ Both connectors get a new version.
 3. **Updates that end a known vulnerability** wait too, within the window.
 4. **A site where somebody is always there:** no forced run; after three windows held back, one mail.
 5. **No switch per site:** holding back is on with the rules.
+
+## 8. The spike (2026-12-28)
+
+**Joomla 6, measured** on the test site:
+
+- The session table shows a login in the backend (`client_id` 1) and one in the frontend (`client_id` 0), with the time of the last request.
+- A request of the keep-alive (`com_ajax`) sets that time anew, so it cannot be told from work.
+- With the session handler `filesystem` the backend login still appears in the table (`session_metadata`, on by default). The frontend was not tried with that handler.
+
+**Joomla 6, read:** the keep-alive script is used by edit forms, and by some settings and tool pages (configuration, media, templates); not by the dashboard or the lists. An idle settings page therefore counts as work. That is accepted.
+
+**WordPress 7, read** in its source, not measured in a browser:
+
+- The heartbeat runs on the pages of the backend and sends `has_focus` and `screen_id`.
+- Without mouse or keyboard for 5 minutes it takes the window as unfocused; after 10 minutes it stops, after 60 where stopping is off, as in the post editor.
+- An open editor refreshes the meta value `_edit_lock` of its post (time and user). This is kept by WordPress itself, without the connector.
+
+Not looked at: Joomla 5, older WordPress, the block editor's own saving requests, a session lifetime below 15 minutes, and cache or security plugins. Packages 2 and 3 try these in their stack tests as far as the test sites allow.

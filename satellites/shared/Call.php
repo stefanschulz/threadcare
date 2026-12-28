@@ -8,12 +8,13 @@ namespace ThreadCare\Protocol;
 
 use InvalidArgumentException;
 
-/** The body of a request: {"call":"inventory"}, "update" with what to update, or "status" of a job. */
+/** The body of a request: {"call":"inventory"}, "update" with what to update, "status" of a job, or "presence". */
 final class Call
 {
     public const INVENTORY = 'inventory';
     public const UPDATE = 'update';
     public const STATUS = 'status';
+    public const PRESENCE = 'presence';
 
     /** @var string */
     public $name;
@@ -34,7 +35,7 @@ final class Call
     {
         $data = json_decode($body, true);
         $name = is_array($data) ? ($data['call'] ?? null) : null;
-        if ($name === self::INVENTORY) {
+        if ($name === self::INVENTORY || $name === self::PRESENCE) {
             return new self($name, null, null);
         }
         if ($name === self::STATUS) {

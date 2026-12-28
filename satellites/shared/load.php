@@ -15,5 +15,6 @@ require_once __DIR__ . '/Classification.php';
 require_once __DIR__ . '/Allows.php';
 require_once __DIR__ . '/Job.php';
 require_once __DIR__ . '/Call.php';
+require_once __DIR__ . '/Presence.php';
 require_once __DIR__ . '/JobStore.php';
 require_once __DIR__ . '/SecretFile.php';
