@@ -143,7 +143,7 @@ Where mail is set up, one goes out at once for what concerns a site for the firs
 
 ## Somebody at work
 
-*Presence* asks every site, when *Check now* is pressed, how many editors and administrators were seen in the last 15 minutes, and says above the list whether all sites are free. *Who is there?* on a site's page asks that one. The confirmation before an update by hand says it too; it is a warning, the update can be started anyway.
+*Presence* asks, when *Check now* is pressed, the sites that are ticked, or all that the filter (*All*, *Joomla*, *WordPress*) shows when none is,  how many editors and administrators were seen in the last 15 minutes, and says above the list whether all sites are free. *Who is there?* on a site's page asks that one. The confirmation before an update by hand says it too; it is a warning, the update can be started anyway.
 
 A site that does not answer, whose connector is too old to say, or that was not asked because the request ran out of time is *unknown*, never free. Nothing of the answers is kept. Each site has 10 seconds; those that could not be read last time are asked last.
 

@@ -453,6 +453,11 @@ final class AppTest extends TestCase implements Transport
         self::assertStringNotContainsString('free', $page);
         self::assertStringContainsString('All sites are free.', $this->call('POST', 'presence', ['csrf' => $csrf])->body);
 
+        // the site of this test is a Joomla site
+        $ticked = $this->call('POST', 'presence', ['csrf' => $csrf, 's_x' => '1', 'show' => 'joomla'])->body;
+        self::assertStringContainsString('All sites are free.', $ticked);
+        self::assertStringContainsString('name="s_x" value="1" aria-label="Select x" checked', $ticked);
+        self::assertStringContainsString('There was no site to ask.', $this->call('POST', 'presence', ['csrf' => $csrf, 'show' => 'wordpress'])->body);
         $this->presence = 2;
         self::assertStringContainsString('Somebody is at work on 1 site.', $this->call('POST', 'presence', ['csrf' => $csrf])->body);
         self::assertSame(303, $this->call('POST', 'presence', ['csrf' => $csrf], query: ['id' => 'x'])->status);

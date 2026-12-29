@@ -282,6 +282,15 @@ table.schedule th:nth-child(2), table.schedule td:nth-child(2) { width: 4rem; mi
 table.schedule th:nth-child(6), table.schedule td:nth-child(6) { width: 8rem; min-width: 8rem; white-space: nowrap; }
 
 /* the activity */
+/* who is at work on the sites */
+table.presence { min-width: 34rem; margin-top: 1rem; }
+table.presence td small { display: block; margin-top: .25rem; color: var(--faint); overflow-wrap: anywhere; }
+table.presence th:nth-child(1), table.presence td:nth-child(1) { width: 2.6rem; }
+table.presence td:nth-child(3) { width: 40%; }
+table.presence th:nth-child(4), table.presence td:nth-child(4), table.presence th:nth-child(5), table.presence td:nth-child(5) { white-space: nowrap; }
+#p-joomla:checked ~ .scroll tbody tr:not(.joomla), #p-wordpress:checked ~ .scroll tbody tr:not(.wordpress) { display: none; }
+#p-all:checked ~ .filter label[for="p-all"], #p-joomla:checked ~ .filter label[for="p-joomla"], #p-wordpress:checked ~ .filter label[for="p-wordpress"] { color: var(--on-fill); background: var(--fill); border-color: var(--edge); }
+#p-all:focus-visible ~ .filter label[for="p-all"], #p-joomla:focus-visible ~ .filter label[for="p-joomla"], #p-wordpress:focus-visible ~ .filter label[for="p-wordpress"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 table.activity { min-width: 40rem; }
 table.activity td.when { white-space: nowrap; color: var(--muted); font-family: var(--mono); font-size: .85rem; }
 table.activity td.bad { color: var(--bad); }

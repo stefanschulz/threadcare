@@ -56,10 +56,20 @@ final class PresenceView
         if ($answer->active === 0) {
             return 'Nobody is at work.';
         }
-        $minutes = $answer->last === null ? null : intdiv(max(0, time() - $answer->last), 60);
-        $seen = $minutes === null ? '' : ', last seen ' . ($minutes === 0 ? 'just now' : "$minutes min ago");
+        $ago = self::ago($answer);
+        $seen = $ago === null ? '' : ", last seen $ago";
 
         return ($answer->active === 1 ? '1 person is at work' : "$answer->active people are at work") . "$seen.";
+    }
+
+    private static function ago(Presence $answer): ?string
+    {
+        if ($answer->active === 0 || $answer->last === null) {
+            return null;
+        }
+        $minutes = intdiv(max(0, time() - $answer->last), 60);
+
+        return $minutes === 0 ? 'just now' : "$minutes min ago";
     }
 
     /** "ok" only for a site that says that nobody is there. */
@@ -73,27 +83,57 @@ final class PresenceView
         return self::kind($answer) === 'ok' ? Notice::ok(self::text($answer)) : Notice::warning(self::text($answer));
     }
 
-    /** The page of all sites. $asked is null until "Check now" was pressed. */
-    public function page(bool $asked, string $csrf): string
+    private const SYSTEMS = ['all' => 'All', 'joomla' => 'Joomla', 'wordpress' => 'WordPress'];
+
+    /**
+     * The page of all sites. "Check now" asks the sites that are ticked; with none ticked, all that the filter shows. The
+     * filter needs no script, as on the overview, and is sent with the form, so that it bounds what is asked.
+     */
+    public function page(Request $request, string $csrf): string
     {
         $sites = $this->store->all();
         if ($sites === []) {
             return '<p>There are no sites yet.</p>';
         }
-        $answers = $asked ? $this->ask($sites) : [];
+        $asked = $request->isPost();
+        $show = (string) $request->post('show');
+        $show = isset(self::SYSTEMS[$show]) ? $show : 'all';
+        $system = $count = [];
+        foreach ($sites as $site) {
+            $system[$site->id] = $this->store->reading($site->id)->inventory->system ?? '';
+        }
+        foreach (array_keys(self::SYSTEMS) as $key) {
+            $count[$key] = $key === 'all' ? count($sites) : count(array_keys($system, $key, true));
+        }
+        $shown = array_values(array_filter($sites, static fn (Site $s): bool => $show === 'all' || $system[$s->id] === $show));
+        $ticked = array_values(array_filter($shown, static fn (Site $s): bool => $request->post("s_$s->id") === '1'));
+        $chosen = $ticked === [] ? $shown : $ticked;
+        $answers = $asked ? $this->ask($chosen) : [];
+
         $busy = $unknown = 0;
         $rows = '';
         foreach ($sites as $site) {
             $answer = $answers[$site->id] ?? null;
-            $badge = '';
+            $state = '<span class="badge">not asked</span>';
+            $people = $seen = '–';
             if ($answer !== null) {
-                $state = !$answer instanceof Presence ? 'unknown' : ($answer->active === 0 ? 'free' : 'at work');
-                $busy += $state === 'at work' ? 1 : 0;
-                $unknown += $state === 'unknown' ? 1 : 0;
-                $badge = '<span class="badge ' . self::kind($answer) . '">' . $state . '</span><small>' . Html::e(self::text($answer)) . '</small>';
+                $word = !$answer instanceof Presence ? 'unknown' : ($answer->active === 0 ? 'free' : 'at work');
+                $busy += $word === 'at work' ? 1 : 0;
+                $unknown += $word === 'unknown' ? 1 : 0;
+                $state = '<span class="badge ' . self::kind($answer) . '">' . $word . '</span>';
+                if ($answer instanceof Presence) {
+                    $people = (string) $answer->active;
+                    $seen = self::ago($answer) ?? $seen;
+                } else {
+                    $state .= '<small>' . Html::e($answer) . '</small>';
+                }
             }
-            $rows .= '<li><span><a href="?page=site&amp;id=' . Html::e($site->id) . '">' . Html::e($site->name) . '</a></span>' . $badge . '</li>';
+            $rows .= '<tr class="' . Html::e($system[$site->id]) . '"><td><input type="checkbox" name="s_' . Html::e($site->id) . '" value="1" aria-label="Select '
+                . Html::e($site->name) . '"' . ($request->post("s_$site->id") === '1' ? ' checked' : '') . '></td>'
+                . '<th scope="row"><a href="?page=site&amp;id=' . Html::e($site->id) . '">' . Html::e($site->name) . '</a></th>'
+                . '<td>' . $state . '</td><td>' . $people . '</td><td>' . Html::e($seen) . '</td></tr>';
         }
+
         $said = '';
         if ($asked) {
             $parts = [];
@@ -103,11 +143,28 @@ final class PresenceView
             if ($unknown > 0) {
                 $parts[] = $unknown . ($unknown === 1 ? ' site cannot say.' : ' sites cannot say.');
             }
-            $said = Html::notice($parts === [] ? 'All sites are free.' : implode(' ', $parts), $parts === [] ? 'ok' : 'warning');
+            // "all sites" only when really all of them were asked
+            $free = match (true) {
+                $chosen === [] => 'There was no site to ask.',
+                count($chosen) === count($sites) => 'All sites are free.',
+                $ticked !== [] => count($ticked) === 1 ? 'The selected site is free.' : 'The ' . count($ticked) . ' selected sites are free.',
+                default => 'All ' . self::SYSTEMS[$show] . ' sites are free.',
+            };
+            $said = Html::notice($parts === [] ? $free : implode(' ', $parts), $parts === [] && $chosen !== [] ? 'ok' : 'warning');
+        }
+
+        $radios = '';
+        $filter = '<div class="filter"><span class="filter-label">Show</span>';
+        foreach (self::SYSTEMS as $key => $label) {
+            // the radio buttons stand before the bar and the table, so that the stylesheet can reach both from them
+            $radios .= '<input class="f" type="radio" name="show" value="' . $key . '" id="p-' . $key . '"' . ($key === $show ? ' checked' : '') . '>';
+            $filter .= '<label for="p-' . $key . '">' . $label . ' <b>' . $count[$key] . '</b></label>';
         }
 
         return $said . '<p>Editors and administrators seen within the last 15 minutes. Who types for longer without the editor saving can be missed.</p>'
-            . '<form method="post" action="?page=presence">' . Html::token($csrf) . '<button data-busy="Asking the sites…">Check now</button></form>'
-            . '<ul class="steps">' . $rows . '</ul>';
+            . '<form method="post" action="?page=presence">' . Html::token($csrf) . $radios . $filter . '</div>'
+            . '<div class="scroll"><table class="presence"><thead><tr><th></th><th>Site</th><th>State</th><th>At work</th><th>Last seen</th></tr></thead><tbody>'
+            . $rows . '</tbody></table></div>'
+            . '<div class="bulk"><button data-busy="Asking the sites…">Check now</button><span>With none ticked, all sites shown are asked.</span></div></form>';
     }
 }

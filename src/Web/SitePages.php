@@ -61,7 +61,7 @@ final class SitePages
             }
         }
         if ($page === 'presence' && $this->request->query('id') === null) {
-            return $this->page('Presence', $flash . (new PresenceView($this->store, $this->transport))->page($post, $this->csrf), nav: 'presence');
+            return $this->page('Presence', $flash . (new PresenceView($this->store, $this->transport))->page($this->request, $this->csrf), nav: 'presence');
         }
         if ($page === 'readall' && $post) {
             $session['flash'] = $this->readAll()->toSession();

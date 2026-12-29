@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- *Presence* is a table like the *Schedule*: state, how many are at work and when last seen, side by side. The sites to ask can be ticked, or limited to Joomla or WordPress.
+
 ## [1.9.0]
 
 ThreadCare says whether somebody is at work on a site, and automatic updates wait while somebody is. Both connectors are new (WordPress 0.7.0, Joomla 0.5.0).
