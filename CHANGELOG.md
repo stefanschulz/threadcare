@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.9.1]
+
+*Presence* is a table now, and you choose which sites are asked. The connectors are unchanged.
+
 ### Changes
 
 - *Presence* is a table like the *Schedule*: state, how many are at work and when last seen, side by side. The sites to ask can be ticked, or limited to Joomla or WordPress.
