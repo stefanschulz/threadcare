@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- With a Joomla connector before 0.6.0, *Installed* showed a package beside its component, as a second line of the same name. It is now found by its name.
+
 ## [1.10.0]
 
 On Joomla sites, a product of several extensions is one line in *Installed*. The Joomla connector is new (0.6.0).

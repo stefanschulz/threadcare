@@ -55,6 +55,27 @@ final class InstalledTest extends TestCase
         self::assertSame(['Convert mail', 'Convert module', 'Convert system'], self::names($lines[0]['folded']));
     }
 
+    public function testWithoutThePackageFieldAPackageIsFoundByItsName(): void
+    {
+        // as a connector before 0.6.0 sends it: no part names its package
+        $lines = Installed::lines(self::inventory(
+            self::one('package::pkg_x:0', 'X Extension Package', '3.0', '3.1'),
+            self::one('component::com_x:1', 'X Editor', '3.0'),
+            self::one('plugin:editors:x:0', 'Editor - X', '3.0'),
+            self::one('package::pkg_link:0', 'Link', '2.0'),
+            self::one('plugin:system:link:0', 'System - Link', '2.0'),
+            self::one('package::pkg_de-DE:0', 'German Language Pack', '6.0'),
+            self::one('language::de-DE:0', 'German (DE)', '6.0'),
+            self::one('language::de-DE:1', 'German (DE)', '6.0'),
+        ));
+
+        self::assertSame(['German Language Pack', 'Link', 'X Editor'], array_map(static fn (array $l): string => $l['head']->name, $lines));
+        $lines = array_slice($lines, 1);
+        self::assertSame(['System - Link'], self::names($lines[0]['folded']));
+        self::assertSame(['Editor - X'], self::names($lines[1]['folded']));
+        self::assertSame('3.1', $lines[1]['offer']?->offered);
+    }
+
     public function testAPartWithAnOfferIsNeverFolded(): void
     {
         $lines = Installed::lines(self::inventory(

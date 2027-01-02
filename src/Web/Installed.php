@@ -31,13 +31,33 @@ final class Installed
             }
         }
 
+        // which package each extension came with, as far as the connector says
+        $packageOf = [];
+        foreach ($inventory->components as $component) {
+            if (self::type($component) !== 'package' && isset($packages[$component->package ?? ''])) {
+                $packageOf[$component->id] = (string) $component->package;
+            }
+        }
+        // a package nothing names (a connector before 0.6.0) takes the component of its own name, as if that had named it
+        $named = [];
+        foreach (array_diff_key($packages, array_flip($packageOf)) as $id => $package) {
+            foreach ($inventory->components as $component) {
+                if (self::type($component) === 'component' && !isset($packageOf[$component->id]) && self::nameKey($component) === self::nameKey($package)) {
+                    $packageOf[$component->id] = $id;
+                }
+            }
+        }
+        // where there is no component of that name, the package itself gathers the parts that carry it
+        foreach ($packages as $id => $package) {
+            $named[self::nameKey($package)] = $id;
+        }
+
         // every component by its group: the id of its package, or its own
         $groups = [];
-        $named = [];
         $others = [];
         foreach ($inventory->components as $component) {
-            $package = self::type($component) !== 'package' && isset($packages[$component->package ?? '']) ? $component->package : null;
-            if ($joomla && $package === null && in_array(self::type($component), ['plugin', 'module', 'library'], true)) {
+            $package = $packageOf[$component->id] ?? null;
+            if ($joomla && $package === null && in_array(self::type($component), ['plugin', 'module', 'library', 'language'], true)) {
                 $others[] = $component;
 
                 continue;
@@ -105,7 +125,7 @@ final class Installed
         return explode(':', $component->id)[0];
     }
 
-    /** "x" of "component::com_x:1" and of "module::mod_x:0". */
+    /** "x" of "component::com_x:1", of "module::mod_x:0" and of "package::pkg_x:0". */
     private static function nameKey(Component $component): string
     {
         return Names::key(explode(':', $component->id)[2] ?? '');
