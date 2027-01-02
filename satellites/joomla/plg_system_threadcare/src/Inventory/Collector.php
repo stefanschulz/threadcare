@@ -19,7 +19,7 @@ use ThreadCare\Protocol\Inventory;
 /** Reads what is installed and what Joomla's own update check offers (docs/PHASE0.md, spike 2). */
 final class Collector
 {
-    private const VERSION = '0.5.0';
+    private const VERSION = '0.6.0';
     /** Seconds for which the result of the last search for updates is good enough. */
     private const CACHE = 3600;
 
@@ -64,21 +64,29 @@ final class Collector
         $components = [new Component('core', 'joomla', 'Joomla', JVERSION, $core, true)];
         // English whatever the site speaks: the same names everywhere, and those of the vulnerability records
         $language = Factory::getContainer()->get(LanguageFactoryInterface::class)->createLanguage('en-GB', false);
-        $query = 'SELECT extension_id, name, type, element, folder, client_id, enabled, manifest_cache FROM #__extensions';
-        foreach ($db->setQuery($query)->loadObjectList() as $row) {
-            // what comes with Joomla is updated with the core
-            if (ExtensionHelper::checkIfCoreExtension($row->type, $row->element, (int) $row->client_id, $row->folder)) {
-                continue;
+        $query = 'SELECT extension_id, package_id, name, type, element, folder, client_id, enabled, manifest_cache FROM #__extensions';
+        // what comes with Joomla is updated with the core
+        $rows = array_filter($db->setQuery($query)->loadObjectList(), static function (object $row): bool {
+            return !ExtensionHelper::checkIfCoreExtension($row->type, $row->element, (int) $row->client_id, $row->folder);
+        });
+        // the packages that are reported, by their number: what came with one of them names it
+        $packages = [];
+        foreach ($rows as $row) {
+            if ($row->type === 'package') {
+                $packages[(int) $row->extension_id] = $this->id($row);
             }
+        }
+        foreach ($rows as $row) {
             $manifest = json_decode((string) $row->manifest_cache);
             $components[] = new Component(
                 $row->type === 'template' ? 'theme' : 'extension',
-                implode(':', [$row->type, $row->folder, $row->element, $row->client_id]),
+                $this->id($row),
                 mb_substr($this->name($language, $row, (string) ($manifest->name ?? $row->name)), 0, 200),
                 mb_substr((string) ($manifest->version ?? ''), 0, 100),
                 $offers[(int) $row->extension_id] ?? null,
                 (bool) $row->enabled,
-                !isset($offers[(int) $row->extension_id]) || $this->obtainable($row, $keys[(int) $row->extension_id] ?? '')
+                !isset($offers[(int) $row->extension_id]) || $this->obtainable($row, $keys[(int) $row->extension_id] ?? ''),
+                $packages[(int) $row->package_id] ?? null
             );
         }
 
@@ -99,6 +107,11 @@ final class Collector
             // Joomla 5.4 and later can update the core by itself
             version_compare(JVERSION, '5.4', '>=') && (bool) ComponentHelper::getParams('com_joomlaupdate')->get('autoupdate')
         );
+    }
+
+    private function id(object $row): string
+    {
+        return implode(':', [$row->type, $row->folder, $row->element, $row->client_id]);
     }
 
     /**

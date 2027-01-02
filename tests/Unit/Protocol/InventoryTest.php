@@ -21,6 +21,19 @@ final class InventoryTest extends TestCase
         self::assertEquals($sent, Inventory::fromJson($sent->toJson()));
     }
 
+    public function testThePackageOfAPartSurvivesTheWayAndAnOlderConnectorSendsNone(): void
+    {
+        $part = new Component('extension', 'plugin:system:x:0', 'X', '1.0.0', null, true, true, 'package::pkg_x:0');
+        self::assertSame('package::pkg_x:0', Component::fromArray($part->toArray())->package);
+
+        $alone = (new Component('extension', 'plugin:system:y:0', 'Y', '1.0.0', null, true))->toArray();
+        self::assertArrayNotHasKey('package', $alone);
+        self::assertNull(Component::fromArray($alone)->package);
+
+        $this->expectException(InvalidArgumentException::class);
+        Component::fromArray(['package' => 268] + $alone);
+    }
+
     public function testAnOfferThatIsNotNewerIsNone(): void
     {
         self::assertNull((new Component('core', 'joomla', 'Joomla', '5.4.12', '5.4.12', true))->offered);

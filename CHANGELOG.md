@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The Joomla connector (0.6.0) says which package an extension came with.
+
 ## [1.9.1]
 
 *Presence* is a table now, and you choose which sites are asked. The connectors are unchanged.

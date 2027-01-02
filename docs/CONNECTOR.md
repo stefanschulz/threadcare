@@ -65,10 +65,13 @@ A component:
 | `offered` | the version the system offers, or null |
 | `enabled` | whether it is active |
 | `obtainable` | only sent when `false`: an update is offered, but its package cannot be had |
+| `package` | on Joomla, the `id` of the package it came with; only sent where there is one (from connector 0.6.0) |
 
 An offer that is not newer than the installed version counts as none. Translations are the exception: they are renewed under the same version.
 
 `obtainable` is false where the system would have nothing to download, mostly for want of a licence or download key (from Joomla connector 0.4.0 and WordPress connector 0.6.0). The key itself never leaves the site. The core and translations are always taken as obtainable, and so is everything from an older connector.
+
+`package` names another component of the same inventory, of the extensions that are reported: a package of Joomla's own is not named. WordPress sends none.
 
 ## 3a. The calls `update` and `status`
 

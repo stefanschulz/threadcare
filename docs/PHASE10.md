@@ -1,6 +1,6 @@
 # Stage 10: a product of several extensions as one
 
-Status: planned (2027-01-02), with the decisions of section 7. Nothing is built.
+Status: planned (2027-01-02), with the decisions of section 7. Nothing is built. The spike (package 0) is done: section 8.
 
 The list of what is installed on a Joomla site shows one product as one line, and its parts when asked for.
 
@@ -70,3 +70,15 @@ The connector could leave the parts out. It reports them all the same: a part ca
 2. **A package's line** carries the component's name and version where the package has exactly one component, else the package's.
 3. **"n active"** in the facts of a site counts lines, as the list does.
 4. **Vulnerabilities** do not use the package in this stage: stage 8 already judges the modules and plugins of a product by its name.
+
+## 8. The spike (2027-01-02)
+
+Measured on the Joomla 6 test site with a dummy package of a component and two plugins, one plugin with an update server of its own. The dummy was removed again.
+
+- **`package_id`** is set for the component and both plugins to the package's id; the package itself has 0. So do the languages of Joomla's own language pack, `pkg_en-GB`.
+- **A part with its own update server** gets its own offer, beside the offer for the package.
+- **Updating that part alone** works and keeps `package_id`; its version then differs from the package's.
+- **Updating the package** keeps `package_id` and brings all parts to its version.
+- **An offer for a package** whose update file names no `<client>` is not linked to the installed package (`extension_id` 0). The connector does not report such an offer. Whether Joomla's own update list shows it was not looked at. It is no matter of this stage.
+
+Nothing of section 3 changes. Not measured: a component that installs its plugins by script (`package_id` is only set by the package installer), and Joomla 5.
