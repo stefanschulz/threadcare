@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.10.2]
+
+One line less where a Joomla site listed an extension twice. The connectors are unchanged.
+
 ### Changes
 
 - The release tells the website the connectors' names and descriptions in plain words, for the update lists of the sites.
