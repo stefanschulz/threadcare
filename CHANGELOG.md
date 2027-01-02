@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.10.0]
+
+On Joomla sites, a product of several extensions is one line in *Installed*. The Joomla connector is new (0.6.0).
+
 ### Changes
 
 - On a Joomla site, *Installed* shows a package, or a component with its modules and plugins, as one line with its parts behind it. A part with an update is always shown. *n active* counts these lines.
