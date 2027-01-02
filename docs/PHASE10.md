@@ -1,6 +1,6 @@
 # Stage 10: a product of several extensions as one
 
-Status: planned (2027-01-02), with the decisions of section 7. Nothing is built. The spike (package 0) is done: section 8.
+Status: built (2027-01-02, packages 0 to 3), with the decisions of section 7 and what the spike found (section 8). Not yet tried on a real site.
 
 The list of what is installed on a Joomla site shows one product as one line, and its parts when asked for.
 
