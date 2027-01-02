@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- The release tells the website the connectors' names and descriptions in plain words, for the update lists of the sites.
+
 ### Fixes
 
 - *Installed* shows two extensions of one name and version as one line.

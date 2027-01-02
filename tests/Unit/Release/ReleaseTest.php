@@ -111,6 +111,17 @@ final class ReleaseTest extends TestCase
         ]], json_decode($json, true));
     }
 
+    public function testExtendantIsToldWhatPeopleAreToReadAboutAConnector(): void
+    {
+        $this->put('satellites/joomla/plg_system_threadcare/language/en-GB/plg_system_threadcare.sys.ini', "PLG_SYSTEM_THREADCARE=\"System - X\"\nPLG_SYSTEM_THREADCARE_DESCRIPTION=\"Reads (updates).\"\n");
+        $this->put('satellites/wordpress/threadcare-connector/threadcare-connector.php', "<?php\n/**\n * Plugin Name: X Connector\n * Description: Reads them.\n * Version: 4.5.6\n */\n");
+
+        $packages = json_decode($this->builder()->extendant(), true)['packages'];
+
+        self::assertSame(['System - X', 'Reads (updates).'], [$packages[0]['name'], $packages[0]['description']]);
+        self::assertSame(['X Connector', 'Reads them.'], [$packages[1]['name'], $packages[1]['description']]);
+    }
+
     public function testTheLauncherIsExecutableAndTheRestIsNot(): void
     {
         $manifest = Manifest::of(ZipReader::fromBytes($this->builder()->build('1.0.0')->bytes));

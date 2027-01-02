@@ -87,10 +87,35 @@ final class ReleaseBuilder
             }
             [, $system, $version] = $match;
             $packages[] = ['type' => $system, 'element' => $system === 'joomla' ? 'threadcare' : 'threadcare-connector', 'version' => $version, 'zip' => $name]
-                + ($system === 'joomla' ? ['targetplatform' => '[56]\\..*'] : []);
+                + ($system === 'joomla' ? ['targetplatform' => '[56]\\..*'] : [])
+                + $this->words($system);
         }
 
         return json_encode(['type' => 'download', 'element' => 'threadcare', 'name' => 'ThreadCare', 'packages' => $packages], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+    }
+
+    /**
+     * What people are to read about a connector, in plain words: a system's list of updates shows what the update file says,
+     * and the website cannot resolve the language keys of a manifest.
+     *
+     * @return array{name?: string, description?: string} what the connector's own files say
+     */
+    private function words(string $system): array
+    {
+        if ($system === 'joomla') {
+            $file = "$this->root/satellites/joomla/plg_system_threadcare/language/en-GB/plg_system_threadcare.sys.ini";
+            $strings = is_file($file) ? (parse_ini_string($this->read($file), false, INI_SCANNER_RAW) ?: []) : [];
+            $found = ['name' => $strings['PLG_SYSTEM_THREADCARE'] ?? null, 'description' => $strings['PLG_SYSTEM_THREADCARE_DESCRIPTION'] ?? null];
+        } else {
+            $php = $this->read("$this->root/satellites/wordpress/threadcare-connector/threadcare-connector.php");
+            $found = [
+                'name' => preg_match('/^ \* Plugin Name: (.+?)\s*$/m', $php, $m) === 1 ? $m[1] : null,
+                'description' => preg_match('/^ \* Description: (.+?)\s*$/m', $php, $m) === 1 ? $m[1] : null,
+            ];
+        }
+
+        // INI_SCANNER_RAW keeps the quotes of a value
+        return array_filter(array_map(static fn (mixed $value): string => is_string($value) ? trim($value, '"') : '', $found), static fn (string $value): bool => $value !== '');
     }
 
     /** @return array<string, string> the installable archives of the two connectors, by name */
