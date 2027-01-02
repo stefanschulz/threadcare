@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.10.1]
+
+A fix for the grouped list of a Joomla site. The connectors are unchanged.
+
 ### Fixes
 
 - With a Joomla connector before 0.6.0, *Installed* showed a package beside its component, as a second line of the same name. It is now found by its name.
