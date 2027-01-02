@@ -82,9 +82,41 @@ final class Installed
             array_keys($groups),
             array_values($groups),
         );
+        $lines = $joomla ? self::namesakes($lines) : $lines;
         usort($lines, static fn (array $a, array $b): int => self::order($a['head']) <=> self::order($b['head']));
 
         return $lines;
+    }
+
+    /**
+     * Two lines of one name and version are one product, whatever their elements say: one of them is a part of the other.
+     * The one with an offer keeps the line.
+     *
+     * @param list<array{head: Component, offer: Component|null, open: list<Component>, folded: list<Component>}> $lines
+     * @return list<array{head: Component, offer: Component|null, open: list<Component>, folded: list<Component>}>
+     */
+    private static function namesakes(array $lines): array
+    {
+        usort($lines, static fn (array $a, array $b): int => ($a['offer'] === null) <=> ($b['offer'] === null));
+        $kept = [];
+        foreach ($lines as $line) {
+            $head = $line['head'];
+            $key = $head->kind === 'core' ? $head->id : strtolower($head->name) . "\n" . $head->installed;
+            if (!isset($kept[$key])) {
+                $kept[$key] = $line;
+
+                continue;
+            }
+            $kept[$key][$head->offered === null ? 'folded' : 'open'][] = $head;
+            // an offer that stood in that line for another than its head, its package, stays in sight
+            if ($line['offer'] !== null && $line['offer'] !== $head) {
+                $kept[$key]['open'][] = $line['offer'];
+            }
+            array_push($kept[$key]['open'], ...$line['open']);
+            array_push($kept[$key]['folded'], ...$line['folded']);
+        }
+
+        return array_values($kept);
     }
 
     /**

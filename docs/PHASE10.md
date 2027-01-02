@@ -39,6 +39,8 @@ A component belongs under its package by rule 1, and is then the package's part.
 
 A package that no extension names, as all do with a connector before 0.6.0, is found by its name too: it counts as the package of the component of that name, and where there is none it gathers the plugins, modules, libraries and languages that carry it. Added after 1.10.0, where such a package stood beside its component, as a second line of the same name.
 
+Last, two lines of one name and version become one, whatever their elements (a second such line was still seen after 1.10.1).
+
 The second rule is a guess. It changes only what is folded together, so a wrong one costs a click.
 
 ### 3.3 The list

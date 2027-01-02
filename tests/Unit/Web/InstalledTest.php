@@ -76,6 +76,20 @@ final class InstalledTest extends TestCase
         self::assertSame('3.1', $lines[1]['offer']?->offered);
     }
 
+    public function testTwoOfOneNameAndVersionAreOneLine(): void
+    {
+        $lines = Installed::lines(self::inventory(
+            self::one('library::syw:0', 'Library', '2.7.1'),
+            self::one('file::file_other:0', 'Library', '2.7.1', '2.8'),
+            self::one('file::file_old:0', 'Strapper', '1.0'),
+            self::one('file::file_new:0', 'Strapper', '2.0'),
+        ));
+
+        self::assertSame(['Library', 'Strapper', 'Strapper'], array_map(static fn (array $l): string => $l['head']->name, $lines));
+        self::assertSame('2.8', $lines[0]['offer']?->offered);
+        self::assertSame(['Library'], self::names($lines[0]['folded']));
+    }
+
     public function testAPartWithAnOfferIsNeverFolded(): void
     {
         $lines = Installed::lines(self::inventory(

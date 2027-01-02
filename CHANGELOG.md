@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- *Installed* shows two extensions of one name and version as one line.
+
 ## [1.10.1]
 
 A fix for the grouped list of a Joomla site. The connectors are unchanged.
