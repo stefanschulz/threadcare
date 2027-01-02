@@ -44,6 +44,7 @@ The second rule is a guess. It changes only what is folded together, so a wrong 
 - The line of a group is the package or component: its name, version and offer.
 - Behind "+ n parts": name, kind, version and offer of each, and whether it is disabled.
 - A part with an offer stands visible below the line, not folded.
+- Under a component's name, the offer in the line is the package's, and the component's where the package has none. Where the package's version is another than the component's, the line says it ("package 1.0.0").
 - The number above the list counts lines, and so does *n active* in the facts of the site: a group is one, active where its line is.
 
 ## 4. Risks

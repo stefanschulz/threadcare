@@ -4,7 +4,8 @@
 
 ### Changes
 
-- The Joomla connector (0.6.0) says which package an extension came with.
+- On a Joomla site, *Installed* shows a package, or a component with its modules and plugins, as one line with its parts behind it. A part with an update is always shown. *n active* counts these lines.
+- The Joomla connector (0.6.0) says which package an extension came with. Without it the parts are grouped by name.
 
 ## [1.9.1]
 

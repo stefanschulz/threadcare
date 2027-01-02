@@ -118,29 +118,25 @@ final class Overview
         }
         $body .= $settings . '</div>';
         if ($inventory !== null) {
-            $components = $inventory->components;
-            usort($components, static fn (Component $a, Component $b): int => [$a->kind !== 'core', $a->kind, strtolower($a->name)]
-                <=> [$b->kind !== 'core', $b->kind, strtolower($b->name)]);
             $items = '';
             $count = 0;
             $core = false;
-            foreach ($components as $c) {
-                $newer = $c->offered === null ? '<span></span><span></span>'
-                    : self::offer($c->offered, Classifier::classify($inventory->system, $c)->value);
+            foreach (Installed::lines($inventory) as $line) {
+                $head = $line['head'];
+                $newer = self::newer($inventory->system, $line['offer']);
                 // the core is installed once, however many offers there are (WordPress: its branch and a newer release)
-                if ($c->kind === 'core' && $core) {
+                if ($head->kind === 'core' && $core) {
                     // the core stands first: its row takes the first offer there is, a second one goes below
-                    if ($c->offered !== null) {
+                    if ($head->offered !== null) {
                         $none = '<span></span><span></span></li>';
                         $items = str_ends_with($items, $none) ? substr($items, 0, -strlen($none)) . $newer . '</li>'
                             : substr($items, 0, -strlen('</li>')) . '<span class="more"></span><span class="more"></span>' . $newer . '</li>';
                     }
                     continue;
                 }
-                $core = $core || $c->kind === 'core';
+                $core = $core || $head->kind === 'core';
                 $count++;
-                $items .= '<li><span>' . Html::e($c->name) . '<small>' . Html::e($c->kind) . ($c->enabled ? '' : ', disabled') . '</small>' . self::hint($c) . '</span>'
-                    . '<span class="ver">' . Html::e($c->installed) . '</span>' . $newer . '</li>';
+                $items .= self::installed($inventory->system, $head, $line['offer'], self::parts($inventory->system, $line['open'], $line['folded']));
             }
             $body .= '<section class="tile wide"><header><h2>Installed</h2><span class="badge">' . $count . '</span></header>'
                 . '<ul class="installed">' . $items . '</ul></section>';
@@ -173,13 +169,11 @@ final class Overview
         $system = $inventory->system ?? '';
         $core = [];
         $extensions = [];
-        $active = 0;
+        // a folded group counts as the one line it is
+        $active = $inventory === null ? 0 : count(array_filter(Installed::lines($inventory), static fn (array $line): bool => $line['head']->kind !== 'core' && $line['head']->enabled));
         $major = 0;
         $without = 0;
         foreach ($inventory->components ?? [] as $component) {
-            if ($component->kind !== 'core' && $component->enabled) {
-                $active++;
-            }
             if ($component->offered === null) {
                 continue;
             }
@@ -315,6 +309,37 @@ final class Overview
     private static function offer(string $version, string $kind, string $installed = ''): string
     {
         return '<span class="ver">' . Html::e(ltrim("$installed → ")) . Html::e($version) . '</span><span class="badge k-' . $kind . '">' . $kind . '</span>';
+    }
+
+    private static function newer(string $system, ?Component $offer): string
+    {
+        return $offer === null || $offer->offered === null ? '<span></span><span></span>'
+            : self::offer($offer->offered, Classifier::classify($system, $offer)->value);
+    }
+
+    private static function installed(string $system, Component $head, ?Component $offer, string $parts = ''): string
+    {
+        // the offer of a package may count otherwise than the component the line is named after
+        $package = $offer !== null && $offer !== $head && $offer->installed !== $head->installed ? ', package ' . $offer->installed : '';
+
+        return '<li><span>' . Html::e($head->name) . '<small>' . Html::e($head->kind . $package) . ($head->enabled ? '' : ', disabled') . '</small>'
+            . self::hint($offer ?? $head) . '</span><span class="ver">' . Html::e($head->installed) . '</span>' . self::newer($system, $offer) . $parts . '</li>';
+    }
+
+    /**
+     * @param list<Component> $open with an offer, always seen
+     * @param list<Component> $folded
+     */
+    private static function parts(string $system, array $open, array $folded): string
+    {
+        $list = static fn (array $parts): string => $parts === [] ? '' : '<ul class="installed parts">'
+            . implode('', array_map(static fn (Component $part): string => self::installed($system, $part, $part->offered === null ? null : $part), $parts)) . '</ul>';
+        $html = $list($open);
+        if ($folded !== []) {
+            $html .= '<details><summary>+ ' . count($folded) . (count($folded) === 1 ? ' part' : ' parts') . '</summary>' . $list($folded) . '</details>';
+        }
+
+        return $html === '' ? '' : '<div class="of">' . $html . '</div>';
     }
 
     private static function hint(Component $component): string

@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ThreadCare\Web;
+
+use ThreadCare\Protocol\Component;
+use ThreadCare\Protocol\Inventory;
+use ThreadCare\Security\Names;
+
+/**
+ * The lines of what is installed on a site. On Joomla a product is often several extensions: a package, or a component
+ * with its modules and plugins. It is one line here, with its parts behind it (stage 10). Only the list is folded; what
+ * is updated, and how, knows every extension.
+ */
+final class Installed
+{
+    /**
+     * "head" is what the line is named after, "offer" the one whose update stands in the line (null: none), "open" the
+     * parts with an offer, which are never folded away, and "folded" the rest.
+     *
+     * @return list<array{head: Component, offer: Component|null, open: list<Component>, folded: list<Component>}>
+     */
+    public static function lines(Inventory $inventory): array
+    {
+        $joomla = $inventory->system === 'joomla';
+        $packages = [];
+        foreach ($joomla ? $inventory->components : [] as $component) {
+            if (self::type($component) === 'package') {
+                $packages[$component->id] = $component;
+            }
+        }
+
+        // every component by its group: the id of its package, or its own
+        $groups = [];
+        $named = [];
+        $others = [];
+        foreach ($inventory->components as $component) {
+            $package = self::type($component) !== 'package' && isset($packages[$component->package ?? '']) ? $component->package : null;
+            if ($joomla && $package === null && in_array(self::type($component), ['plugin', 'module', 'library'], true)) {
+                $others[] = $component;
+
+                continue;
+            }
+            $group = $package ?? $component->id;
+            $groups[$group][] = $component;
+            if ($joomla && self::type($component) === 'component') {
+                $named[self::nameKey($component)] = $group;
+            }
+        }
+        unset($named['']);
+
+        // without a package, a part goes under the component whose name it or its plugin folder carries
+        foreach ($others as $component) {
+            [, $folder] = explode(':', $component->id) + [1 => ''];
+            $group = $named[self::nameKey($component)] ?? $named[Names::key($folder)] ?? $component->id;
+            $groups[$group][] = $component;
+        }
+
+        $lines = array_map(
+            static fn (string $group, array $members): array => self::line($packages[$group] ?? null, $group, $members),
+            array_keys($groups),
+            array_values($groups),
+        );
+        usort($lines, static fn (array $a, array $b): int => self::order($a['head']) <=> self::order($b['head']));
+
+        return $lines;
+    }
+
+    /**
+     * @param list<Component> $members the package among them, if there is one
+     * @return array{head: Component, offer: Component|null, open: list<Component>, folded: list<Component>}
+     */
+    private static function line(?Component $package, string $group, array $members): array
+    {
+        if ($package !== null) {
+            // a package with exactly one component is known by that component
+            $components = array_values(array_filter($members, static fn (Component $c): bool => self::type($c) === 'component'));
+            $head = count($components) === 1 ? $components[0] : $package;
+        } else {
+            $head = array_values(array_filter($members, static fn (Component $c): bool => $c->id === $group))[0];
+        }
+        $offer = $package?->offered !== null ? $package : ($head->offered !== null ? $head : null);
+
+        $parts = array_values(array_filter($members, static fn (Component $c): bool => $c !== $package && ($c !== $head || ($offer !== $head && $head->offered !== null))));
+        usort($parts, static fn (Component $a, Component $b): int => self::order($a) <=> self::order($b));
+
+        return [
+            'head' => $head,
+            'offer' => $offer,
+            'open' => array_values(array_filter($parts, static fn (Component $c): bool => $c->offered !== null)),
+            'folded' => array_values(array_filter($parts, static fn (Component $c): bool => $c->offered === null)),
+        ];
+    }
+
+    /** @return array{bool, string, string} the core first, then by kind and name */
+    private static function order(Component $component): array
+    {
+        return [$component->kind !== 'core', $component->kind, strtolower($component->name)];
+    }
+
+    /** "plugin" of "plugin:system:x:0". */
+    private static function type(Component $component): string
+    {
+        return explode(':', $component->id)[0];
+    }
+
+    /** "x" of "component::com_x:1" and of "module::mod_x:0". */
+    private static function nameKey(Component $component): string
+    {
+        return Names::key(explode(':', $component->id)[2] ?? '');
+    }
+}

@@ -211,6 +211,12 @@ button.tile.new { width: 100%; background: transparent; border: 1px solid var(--
 .installed { list-style: none; margin: .7rem 0 0; padding: 0; border-top: 1px solid var(--line); }
 .installed li { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 7rem 4.6rem; gap: .5rem; align-items: baseline; padding: .35rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .installed small { margin-left: .5rem; color: var(--faint); }
+.installed li > .of { grid-column: 1 / -1; }
+.installed li > .of details { margin: .2rem 0 0; }
+.installed li > .of summary { cursor: pointer; width: max-content; padding-left: 1rem; color: var(--faint); font-size: .8rem; }
+.installed.parts { margin: .3rem 0 0; border-top: 0; }
+.installed.parts li { padding: .15rem 0; border-bottom: 0; font-size: .85rem; }
+.installed.parts li > span:first-child { padding-left: 1rem; }
 
 @media (max-width: 40rem) {
     .installed li { grid-template-columns: auto auto minmax(0, 1fr); }
