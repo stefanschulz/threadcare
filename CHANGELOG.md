@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [1.10.3]
+
+The Joomla connector is new (0.6.1), so that a site's update list shows its name and a description.
+
+### Changes
+
+- Joomla connector 0.6.1: the same code under a new version, for the website to write its update file anew.
+
 ## [1.10.2]
 
 One line less where a Joomla site listed an extension twice. The connectors are unchanged.
